@@ -24,7 +24,7 @@ import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
-import org.fptn.vpn.Constants;
+import org.fptn.vpn.core.common.Constants;
 import org.fptn.vpn.utils.CountryFlags;
 
 import java.util.Objects;
@@ -53,6 +53,9 @@ public class ServerEntity {
     private String countryCode;
     private String md5ServerFingerprint;
     private boolean censured;
+    private int tokenId;
+    private int sortIndex;
+    private boolean favorite;
 
     @Ignore // not save in DB (Room ORM annotation)
     @Getter
@@ -102,6 +105,30 @@ public class ServerEntity {
         return flag != null ? name + " " + flag : name;
     }
 
+    public int getTokenId() {
+        return tokenId;
+    }
+
+    public void setTokenId(int tokenId) {
+        this.tokenId = tokenId;
+    }
+
+    public int getSortIndex() {
+        return sortIndex;
+    }
+
+    public void setSortIndex(int sortIndex) {
+        this.sortIndex = sortIndex;
+    }
+
+    public boolean isFavorite() {
+        return favorite;
+    }
+
+    public void setFavorite(boolean favorite) {
+        this.favorite = favorite;
+    }
+
     public static final ServerEntity AUTO = ServerEntity.builder()
             .id(Constants.SELECTED_SERVER_ID_AUTO)
             .selected(false)
@@ -113,5 +140,8 @@ public class ServerEntity {
             .countryCode(null)
             .md5ServerFingerprint(null)
             .censured(false)
+            .tokenId(0)
+            .sortIndex(0)
+            .favorite(false)
             .build();
 }

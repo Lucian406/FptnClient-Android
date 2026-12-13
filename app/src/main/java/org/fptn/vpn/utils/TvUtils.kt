@@ -18,25 +18,21 @@
  * Website: https://fptn.org
  */
 
-package org.fptn.vpn.enums;
+package org.fptn.vpn.utils
 
-import com.elvishew.xlog.LogLevel;
+import android.content.Context
+import android.content.pm.PackageManager
 
-public enum AppLogLevel {
-    VERBOSE(LogLevel.VERBOSE),
-    DEBUG(LogLevel.DEBUG),
-    INFO(LogLevel.INFO),
-    WARN(LogLevel.WARN),
-    ERROR(LogLevel.ERROR),
-    NONE(LogLevel.NONE);
-
-    private final int xLogLevel;
-
-    AppLogLevel(int xLogLevel) {
-        this.xLogLevel = xLogLevel;
-    }
-
-    public int getXLogLevel() {
-        return xLogLevel;
-    }
-}
+/**
+ * True on Android TV hardware only.
+ *
+ * Hardware-based (PackageManager.FEATURE_LEANBACK), so it never flips true on
+ * phones in cast/desktop mode or under MIUI uiMode quirks — unlike
+ * Configuration.uiMode, which is a runtime config and can report
+ * UI_MODE_TYPE_TELEVISION on a phone mirroring to an external display.
+ *
+ * Matches the detection used by SettingsBackupManager for TV-specific
+ * settings overrides (force landscape, system font size).
+ */
+fun Context.isTv(): Boolean =
+    packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)

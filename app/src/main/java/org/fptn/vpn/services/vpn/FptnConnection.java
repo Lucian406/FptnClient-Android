@@ -57,8 +57,8 @@ import org.fptn.vpn.utils.DataRateCalculator;
 import org.fptn.vpn.utils.NetworkUtils;
 import org.fptn.vpn.utils.IPUtils;
 import org.fptn.vpn.ui.perappvpn.AppInfo;
-import org.fptn.vpn.exception.ErrorCode;
-import org.fptn.vpn.exception.PVNClientException;
+import org.fptn.vpn.vpnclient.exception.ErrorCode;
+import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -83,6 +83,8 @@ import inet.ipaddr.IPAddress;
 import inet.ipaddr.IPAddressString;
 import lombok.Getter;
 import lombok.Setter;
+
+import org.fptn.vpn.network.DomainWildcard;
 
 public class FptnConnection extends Thread implements Splitter.Bridge {
     private static final String TAG = FptnConnection.class.getSimpleName();
@@ -152,6 +154,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final ConnectivityManager connectivityManager;
     private final DomainBlocker domainBlocker; // null when ad blocking and domain blacklist are disabled
     private final Set<String> bypassDomains; // null when split tunneling is off
+    private final List<DomainWildcard> bypassWildcards; // null when split tunneling is off
     private final Map<Integer, Long> bypassAddresses; // outlives reconnects
     private volatile Splitter splitter;
     private final String customDnsIpv4; // null when custom DNS is disabled
@@ -177,6 +180,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                           final ConnectivityManager connectivityManager,
                           final DomainBlocker domainBlocker,
                           final Set<String> bypassDomains,
+                          final List<DomainWildcard> bypassWildcards,
                           final Map<Integer, Long> bypassAddresses,
                           final String customDnsIpv4,
                           final DnsServers preFetchedDnsServers) {
@@ -190,6 +194,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         this.connectivityManager = connectivityManager;
         this.domainBlocker = domainBlocker;
         this.bypassDomains = bypassDomains;
+        this.bypassWildcards = bypassWildcards;
         this.bypassAddresses = bypassAddresses;
         this.customDnsIpv4 = customDnsIpv4;
         this.maxReconnectCount = maxReconnectCount;
@@ -219,8 +224,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         try {
             sendConnectionStateToService(ConnectionState.CONNECTING);
 
-            if (bypassDomains != null && !bypassDomains.isEmpty()) {
-                splitter = new Splitter(bypassDomains, bypassAddresses, this);
+            if ((bypassDomains != null && !bypassDomains.isEmpty())
+                    || (bypassWildcards != null && !bypassWildcards.isEmpty())) {
+                splitter = new Splitter(bypassDomains, bypassWildcards, bypassAddresses, this);
             }
 
             setupTun();
@@ -295,10 +301,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 int length = inputStream.read(byteBuffer);
 
                 IPPacket packet = new IPPacket(byteBuffer, length);
-                if (packet.isOk() && splitter != null && splitter.handleOutbound(packet)) {
-                    continue;
-                }
-
+                // Blacklist has priority over split-tunnel bypass: if a domain is
+                // explicitly blocked, it must be blocked regardless of bypass list.
                 if (packet.isOk() && domainBlocker != null) {
                     byte[] blockedResponse = domainBlocker.processPacket(packet);
                     if (blockedResponse == null) {
@@ -310,6 +314,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                         }
                         continue;
                     }
+                }
+
+                if (packet.isOk() && splitter != null && splitter.handleOutbound(packet)) {
+                    continue;
                 }
 
                 uploadRate.update(length);
