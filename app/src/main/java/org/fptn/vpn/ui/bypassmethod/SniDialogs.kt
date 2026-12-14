@@ -33,6 +33,7 @@ import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.common.ServerDropdown
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
@@ -67,6 +68,7 @@ fun AutoSelectSniDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 16.dp)
+                            .tvFocusHighlight(cornerRadius = 8.dp)
                             .clickable { resetChecked = !resetChecked },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -142,6 +144,7 @@ fun EditSniDialog(
                         ) {
                             filteredSuggestions.forEach { suggestion ->
                                 DropdownMenuItem(
+                                    modifier = Modifier.tvFocusHighlight(cornerRadius = 8.dp),
                                     text = { Text(suggestion) },
                                     onClick = {
                                         text = suggestion

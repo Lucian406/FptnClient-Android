@@ -55,6 +55,7 @@ fun ServerDropdown(
                 .legacyDrawableBackground(
                     if (expanded) R.drawable.spinner_background_down else R.drawable.spinner_background_up,
                 )
+                .tvFocusHighlight()
                 .clickable(enabled = enabled) { expanded = true },
         ) {
             val selectedPing = servers.firstOrNull { it.id == selected.id }?.pingMs
@@ -74,6 +75,7 @@ fun ServerDropdown(
                 servers.forEach { server ->
                     key(server.id, server.pingMs) {
                         DropdownMenuItem(
+                            modifier = Modifier.tvFocusHighlight(cornerRadius = 8.dp),
                             text = { ServerRow(server = server, pingValue = server.pingMs, showFavorite = showFavorite, onFavoriteToggle = onFavoriteToggle) },
                             onClick = {
                                 onSelect(server)

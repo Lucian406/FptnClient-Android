@@ -47,6 +47,7 @@ import org.fptn.vpn.database.entity.TokenEntity
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.MultilineTextInputDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.common.TokenImportError
@@ -365,6 +366,7 @@ private fun TokenCard(
                     color = if (isDeleteDisabled) White.copy(alpha = 0.3f) else White.copy(alpha = 0.7f),
                     fontSize = 14.sp,
                     modifier = Modifier
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable(enabled = !isDeleteDisabled, onClick = onDeleteClick)
                         .padding(8.dp)
                 )

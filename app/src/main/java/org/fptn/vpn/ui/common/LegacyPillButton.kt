@@ -38,9 +38,13 @@ fun LegacyPillButton(
         text = text,
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.5f)
             .legacyDrawableBackground(backgroundDrawable)
+            // Focus observer must precede the focus target (see TvFocus.kt): highlight first,
+            // then clickable. The background comes before the highlight so the yellow draws on
+            // top of it instead of underneath.
+            .tvFocusHighlight(cornerRadius = 100.dp) // matches the round_back_secondary_*_100 drawables
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(contentPadding),
         style = TextStyle(
             color = textColor,

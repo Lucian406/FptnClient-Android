@@ -22,7 +22,11 @@ package org.fptn.vpn;
 
 import android.app.Activity;
 import android.app.Application;
+import android.app.UiModeManager;
+import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -46,12 +50,33 @@ public class App extends Application {
     }
 
     // Android TV is always landscape — force allowLandscape on first launch so the user
-    // doesn't have to find and enable the toggle in Experimental Settings.
+    // doesn't have to find and enable the toggle in Experimental Settings. Same test as
+    // applyOrientation() below.
     private void applyTvDefaults() {
-        android.content.pm.PackageManager pm = getPackageManager();
-        if (!pm.hasSystemFeature("android.hardware.touchscreen")) {
+        if (isTvLike(this)) {
             SharedPrefUtils.saveAllowLandscape(this, true);
         }
+    }
+
+    // "TV-like" = any single signal is enough. Covers certified Android TV (leanback),
+    // TV-type hardware (television), touch-less set-top boxes, and — the case that bites
+    // in the field — boxes whose firmware declares a touchscreen but run the TV system
+    // UI: those also ship FEATURE_LEANBACK-less ROMs, so UiModeManager is the signal that
+    // actually fires there. A phone matches none of these (UI-side code keeps using the
+    // hardware-only TvUtils.isTv() leanback check on purpose).
+    private boolean isTvLike(@NonNull Context context) {
+        PackageManager pm = context.getPackageManager();
+        if (pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)) {
+            return true;
+        }
+        if (!pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+            return true;
+        }
+        UiModeManager uiModeManager =
+                (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
+        return uiModeManager != null
+                && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
     }
 
     // Portrait is the manifest baseline; on tablets (or when the user opts in) we
@@ -78,9 +103,20 @@ public class App extends Application {
     }
 
     private void applyOrientation(@NonNull Activity activity) {
-        final int orientation = SharedPrefUtils.getAllowLandscape(activity)
-                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        // TV screens are always landscape: force landscape on TV-like hardware regardless of
+        // the phone-side "allow landscape" preference. SCREEN_ORIENTATION_LANDSCAPE (not
+        // UNSPECIFIED) is deliberate: sensor-less boxes with a portrait-natural display stay
+        // letterboxed portrait under UNSPECIFIED, so free rotation can't deliver what a TV
+        // needs — and some boxes report a touchscreen, which made the previous touch-less
+        // test miss them entirely.
+        final int orientation;
+        if (isTvLike(activity)) {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        } else if (SharedPrefUtils.getAllowLandscape(activity)) {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        } else {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        }
         try {
             activity.setRequestedOrientation(orientation);
         } catch (IllegalStateException ignored) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import org.fptn.vpn.utils.isTv
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -68,6 +69,7 @@ import org.fptn.vpn.ui.common.MultilineTextInputDialog
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.foundation.Canvas
@@ -316,6 +318,7 @@ fun ExperimentalSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable { showDomainBlacklistDialog = true }
                 )
 
@@ -587,6 +590,7 @@ fun ExperimentalSettingsScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
                         .padding(vertical = 3.dp),
                 )
@@ -610,6 +614,7 @@ fun ExperimentalSettingsScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .tvFocusHighlight(cornerRadius = 8.dp)
                             .clickable(enabled = tileButtonEnabled) { requestQuickSettingsTile() }
                             .padding(vertical = 3.dp),
                     )
@@ -700,6 +705,7 @@ fun ExperimentalSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp)
+                    .tvFocusHighlight(cornerRadius = 8.dp)
                     .clickable { resetToDefault() }
                     .padding(vertical = 3.dp),
             )
@@ -766,22 +772,28 @@ private fun CardDescription(text: String) {
 
 @Composable
 private fun SwitchRow(text: String, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
+    // One interaction source feeds BOTH the Switch and the highlight: the Switch emits
+    // Focus/Unfocus into it while the D-pad moves focus around, so the highlight always
+    // reflects the real focus state (same pattern as DiscreteSeekBar below).
+    val switchInteractions = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp)
+            .tvFocusHighlight(interactionSource = switchInteractions, cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = text, 
+            text = text,
             color = if (enabled) White else White.copy(alpha = 0.5f),
-            fontSize = 14.sp, 
+            fontSize = 14.sp,
             modifier = Modifier.weight(1f)
         )
         Switch(
-            checked = checked, 
+            checked = checked,
             enabled = enabled,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
+            interactionSource = switchInteractions,
         )
     }
 }
@@ -821,12 +833,20 @@ private fun DiscreteSeekBar(
         val currentOnProgressChange by rememberUpdatedState(onProgressChange)
         val currentEnabled by rememberUpdatedState(enabled)
 
+        // One interaction source feeds BOTH the focusable and the highlight: the interaction
+        // stream is exactly what the focus ripple listens to, so the highlight always reflects
+        // D-pad focus (an onFocusEvent-based observer proved unreliable for this element).
+        val seekbarInteractions = remember { MutableInteractionSource() }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .alpha(if (enabled) 1f else 0.5f)
-                .focusable(enabled)
+                // The seekbar is D-pad focusable (left/right adjust the value) but had no focus
+                // visual at all — highlight it so TV users can see which slider is selected.
+                .tvFocusHighlight(interactionSource = seekbarInteractions, cornerRadius = 12.dp)
+                .focusable(enabled, interactionSource = seekbarInteractions)
                 .onKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && currentEnabled) {
                         when (event.key) {
