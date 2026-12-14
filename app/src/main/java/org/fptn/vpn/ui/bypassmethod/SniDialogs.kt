@@ -63,7 +63,14 @@ fun AutoSelectSniDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Column {
                     Text(stringResource(R.string.select_server_for_autoselect), modifier = Modifier.padding(bottom = 16.dp))
-                    ServerDropdown(servers = servers, selected = selected, onSelect = { selected = it })
+                    // Favorites are a home-screen concept: this picker only selects the
+                    // scan target, so never show the (non-interactive) star icons here.
+                    ServerDropdown(
+                        servers = servers,
+                        selected = selected,
+                        onSelect = { selected = it },
+                        showFavorite = false,
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
