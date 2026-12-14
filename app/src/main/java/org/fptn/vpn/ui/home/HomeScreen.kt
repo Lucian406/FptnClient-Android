@@ -82,6 +82,7 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.utils.PermissionsUtils
@@ -475,6 +476,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable {
                             connectAfterBackgroundSetup = false
                             visitedPin = false
@@ -543,6 +545,11 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .size(buttonSize)
+                                    // The button is a round PNG with `indication = null` (no ripple at
+                                    // all), so without this the Connect button is invisible to D-pad
+                                    // focus. Highlight goes before clickable — the focus observer must
+                                    // be an ancestor of the focus target (see TvFocus.kt).
+                                    .tvFocusHighlight(circle = true)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,

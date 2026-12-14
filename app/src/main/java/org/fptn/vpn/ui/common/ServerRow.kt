@@ -105,7 +105,8 @@ fun ServerRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (showStar) {
                         val toggleModifier = if (onFavoriteToggle != null) {
-                            Modifier.clickable { onFavoriteToggle.invoke(server) }
+                            Modifier.tvFocusHighlight(cornerRadius = 6.dp)
+                                .clickable { onFavoriteToggle.invoke(server) }
                         } else {
                             Modifier
                         }

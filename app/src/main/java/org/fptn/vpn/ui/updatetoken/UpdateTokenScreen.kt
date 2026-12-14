@@ -62,6 +62,7 @@ import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Black
 import org.fptn.vpn.ui.theme.Hint
 import org.fptn.vpn.ui.theme.Primary
@@ -243,6 +244,7 @@ fun UpdateTokenScreen(
                         tint = Primary,
                         modifier = Modifier
                             .size(24.dp)
+                            .tvFocusHighlight(cornerRadius = 6.dp)
                             .clickable { onPaste() },
                     )
                     Icon(
@@ -252,6 +254,7 @@ fun UpdateTokenScreen(
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .size(24.dp)
+                            .tvFocusHighlight(cornerRadius = 6.dp)
                             .clickable { tokenText = TextFieldValue("") },
                     )
                 }

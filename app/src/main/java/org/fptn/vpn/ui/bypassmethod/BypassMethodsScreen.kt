@@ -67,6 +67,7 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.ui.theme.White
@@ -313,6 +314,7 @@ fun BypassMethodsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .tvFocusHighlight(cornerRadius = 12.dp)
                             .clickable(enabled = !sniCheckingActive) { showEditSniDialog = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -441,7 +443,8 @@ fun BypassMethodsScreen(
                             .legacyDrawableBackground(if (toggleChecked) R.drawable.round_back_secondary_100 else R.drawable.round_back_secondary_cancel_100)
                             .then(
                                 if (sniCount > 0 || toggleChecked) {
-                                    Modifier.clickable { onAutoSelectClicked() }
+                                    Modifier.tvFocusHighlight()
+                                        .clickable { onAutoSelectClicked() }
                                 } else {
                                     Modifier
                                 },
@@ -545,6 +548,7 @@ private fun BypassMethodRadioRow(label: String, selected: Boolean, onSelect: () 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .tvFocusHighlight(cornerRadius = 12.dp)
             .selectable(selected = selected, enabled = enabled, onClick = onSelect)
             .padding(top = 1.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

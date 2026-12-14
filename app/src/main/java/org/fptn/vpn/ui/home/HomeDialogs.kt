@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 
 /**
  * All the dialogs `HomeScreen` can show, extracted out of it so its own composable body stays
@@ -201,6 +202,7 @@ private fun SetupChecklistRow(icon: Int, title: String, description: String? = n
         modifier = Modifier
             .fillMaxWidth()
             .legacyDrawableBackground(R.drawable.round_settings_back_white10_20)
+            .tvFocusHighlight()
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -266,6 +268,7 @@ private fun ConnectFailedHelpRow(text: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .legacyDrawableBackground(R.drawable.round_settings_back_white10_20)
+            .tvFocusHighlight()
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,

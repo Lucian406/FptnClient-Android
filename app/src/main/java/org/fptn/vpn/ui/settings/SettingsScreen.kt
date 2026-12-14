@@ -54,6 +54,7 @@ import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.utils.PermissionsUtils
@@ -253,6 +254,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp)
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable { showClearLogsConfirm = true },
                 )
             }
@@ -268,6 +270,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable { sponsorsExpanded = !sponsorsExpanded },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -497,6 +500,7 @@ private fun SettingsNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .tvFocusHighlight(cornerRadius = 12.dp)
                 .clickable(onClick = onClick)
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,

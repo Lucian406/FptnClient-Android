@@ -82,6 +82,7 @@ fun <T> LegacySpinner(
                     .legacyDrawableBackground(
                         if (expanded) R.drawable.spinner_background_up else R.drawable.spinner_background_down,
                     )
+                    .tvFocusHighlight()
                     .clickable(enabled = enabled) { expanded = true }
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -111,6 +112,7 @@ fun <T> LegacySpinner(
                 ) {
                     items.forEach { item ->
                         DropdownMenuItem(
+                            modifier = Modifier.tvFocusHighlight(cornerRadius = 8.dp),
                             text = { Text(label(item), color = Color.Black) },
                             onClick = {
                                 onSelect(item)

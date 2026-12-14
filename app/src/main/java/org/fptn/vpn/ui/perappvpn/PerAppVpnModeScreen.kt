@@ -59,6 +59,7 @@ import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.MultilineTextInputDialog
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.TealAccent
 import org.fptn.vpn.ui.theme.White
@@ -179,6 +180,7 @@ fun PerAppVpnModeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 8.dp)
+                        .tvFocusHighlight(cornerRadius = 8.dp)
                         .clickable { showSplitTunnelDialog = true }
                 )
 
@@ -392,6 +394,7 @@ private fun PerAppVpnModeRadioRow(label: String, info: String, selected: Boolean
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .tvFocusHighlight(cornerRadius = 12.dp)
             .selectable(selected = selected, onClick = onSelect)
             .padding(top = 3.dp),
     ) {

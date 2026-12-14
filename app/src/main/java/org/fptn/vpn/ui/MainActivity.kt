@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         overridePendingTransition(0, 0)
 
+        // Orientation is controlled from a single place: App.applyOrientation() re-applies it on
+        // every activity create/resume, so setting it here would be overridden right away.
+
         val requestedRoute = intent.getStringExtra(EXTRA_ROUTE)
         val startRoute = requestedRoute?.let { validateRouteForSession(it) } ?: AppRoute.SPLASH
         setContent {
