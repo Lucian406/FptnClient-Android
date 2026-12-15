@@ -12,6 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -27,6 +30,20 @@ import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.utils.CountryFlags
+
+/**
+ * D-pad wiring for one dropdown row, built by [ServerDropdown]. The default directional focus
+ * search would drop from a row's NAME into that row's star (the star sits on the second line,
+ * directly below the name), so the flow is wired explicitly: DOWN/UP walk the NAME column only,
+ * LEFT steps into the row's star, RIGHT returns to the name, and DOWN on a star continues with
+ * the NEXT row's name. [star] is null for rows without one (Auto, favorites disabled).
+ */
+data class ServerRowFocusWiring(
+    val name: FocusRequester,
+    val nameUp: FocusRequester?,
+    val nameDown: FocusRequester?,
+    val star: FocusRequester?,
+)
 
 /**
  * Compose port of `ServerEntityAdapter`'s row (`home_list_recycler_server_item.xml`): a real
@@ -47,6 +64,7 @@ fun ServerRow(
     showFavorite: Boolean = true,
     onFavoriteToggle: ((ServerEntity) -> Unit)? = null,
     onSelect: (() -> Unit)? = null,
+    wiring: ServerRowFocusWiring? = null,
 ) {
     // Force LTR for the whole composable to prevent emoji/text overlap in RTL languages
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -61,6 +79,7 @@ fun ServerRow(
                         modifier = Modifier
                             .weight(1f)
                             .tvFocusHighlight(cornerRadius = 12.dp)
+                            .nameFocusWiring(wiring)
                             .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -89,6 +108,7 @@ fun ServerRow(
                     modifier = Modifier
                         .weight(1f)
                         .tvFocusHighlight(cornerRadius = 12.dp)
+                        .nameFocusWiring(wiring)
                         .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -135,6 +155,7 @@ fun ServerRow(
                             modifier = Modifier
                                 .padding(start = 2.dp)
                                 .size(28.dp)
+                                .starFocusWiring(wiring)
                                 .then(toggleModifier),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -163,6 +184,37 @@ fun ServerRow(
             }
         }
     }
+}
+
+/**
+ * D-pad wiring for the row's NAME area: DOWN/UP stay in the name column (they never drop into
+ * this row's star, which sits directly below the name), LEFT steps into the star. No-op without
+ * [wiring] (the collapsed selected row is not part of the dropdown's focus flow).
+ */
+private fun Modifier.nameFocusWiring(wiring: ServerRowFocusWiring?): Modifier {
+    if (wiring == null) return this
+    return focusRequester(wiring.name)
+        .focusProperties {
+            up = wiring.nameUp ?: FocusRequester.Cancel
+            down = wiring.nameDown ?: FocusRequester.Cancel
+            left = wiring.star ?: FocusRequester.Cancel
+        }
+}
+
+/**
+ * D-pad wiring for the row's star: RIGHT returns to the name, DOWN/UP continue along the name
+ * column (DOWN lands on the next row's NAME, not on the next star). No-op when the row has no
+ * star (Auto, favorites disabled).
+ */
+private fun Modifier.starFocusWiring(wiring: ServerRowFocusWiring?): Modifier {
+    val star = wiring?.star ?: return this
+    return focusRequester(star)
+        .focusProperties {
+            right = wiring.name
+            up = wiring.nameUp ?: FocusRequester.Cancel
+            down = wiring.nameDown ?: FocusRequester.Cancel
+            left = FocusRequester.Cancel
+        }
 }
 
 private val FavoritesGold = Color(0xFFFFC107)

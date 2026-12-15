@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -73,7 +74,12 @@ fun ServerDropdown(
             containerColor = Color.White,
         ) {
             CompositionLocalProvider(LocalDensity provides density) {
-                servers.forEach { server ->
+                // One FocusRequester per focusable area per row: focusProperties wires the D-pad
+                // flow explicitly (see ServerRowFocusWiring) — the default search would drop
+                // from a name into that row's star, since the star sits on the line below it.
+                val nameRequesters = remember(servers) { List(servers.size) { FocusRequester() } }
+                val starRequesters = remember(servers, showFavorite) { List(servers.size) { FocusRequester() } }
+                servers.forEachIndexed { index, server ->
                     key(server.id, server.pingMs) {
                         DropdownMenuItem(
                             // The item itself must not be focusable: on TV, D-pad focus has to
@@ -91,6 +97,12 @@ fun ServerDropdown(
                                         onSelect(server)
                                         expanded = false
                                     },
+                                    wiring = ServerRowFocusWiring(
+                                        name = nameRequesters[index],
+                                        nameUp = nameRequesters.getOrNull(index - 1),
+                                        nameDown = nameRequesters.getOrNull(index + 1),
+                                        star = if (showFavorite && !server.IsAuto()) starRequesters[index] else null,
+                                    ),
                                 )
                             },
                             onClick = {
