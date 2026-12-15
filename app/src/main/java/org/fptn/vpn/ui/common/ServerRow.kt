@@ -12,6 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -29,11 +32,29 @@ import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.utils.CountryFlags
 
 /**
+ * D-pad wiring for one dropdown row, built by [ServerDropdown]. The default directional focus
+ * search would drop from a row's NAME into that row's star (the star sits on the second line,
+ * directly below the name), so the flow is wired explicitly: DOWN/UP walk the NAME column only,
+ * LEFT steps into the row's star, RIGHT returns to the name, and DOWN on a star continues with
+ * the NEXT row's name. [star] is null for rows without one (Auto, favorites disabled).
+ */
+data class ServerRowFocusWiring(
+    val name: FocusRequester,
+    val nameUp: FocusRequester?,
+    val nameDown: FocusRequester?,
+    val star: FocusRequester?,
+)
+
+/**
  * Compose port of `ServerEntityAdapter`'s row (`home_list_recycler_server_item.xml`): a real
  * server gets a flag emoji, name, an optional censored icon, and (once pinged) a ping line below
  * (colored emoji + "Nms", "---  ---  ---" for unreachable) — two lines tall. The "Auto"
  * pseudo-server has no second line, so its logo and label are enlarged instead, making its single
  * line match a pinged real server's total two-line height rather than leaving dead space below.
+ *
+ * `onSelect` and `onFavoriteToggle` turn parts of the row into independent focusables: on TV the
+ * D-pad must reach BOTH the name area (select) and the star (favorite toggle), so they are kept
+ * as sibling focusables — a focusable nested inside another focusable is unreachable there.
  */
 @Composable
 fun ServerRow(
@@ -42,6 +63,8 @@ fun ServerRow(
     modifier: Modifier = Modifier,
     showFavorite: Boolean = true,
     onFavoriteToggle: ((ServerEntity) -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
+    wiring: ServerRowFocusWiring? = null,
 ) {
     // Force LTR for the whole composable to prevent emoji/text overlap in RTL languages
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -52,51 +75,69 @@ fun ServerRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (server.IsAuto()) {
-                    Box(modifier = Modifier.size(width = 40.dp, height = 62.dp), contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_logo),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(Primary),
-                            modifier = Modifier.size(40.dp),
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .tvFocusHighlight(cornerRadius = 12.dp)
+                            .nameFocusWiring(wiring)
+                            .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(width = 40.dp, height = 62.dp), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_logo),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(Primary),
+                                modifier = Modifier.size(40.dp),
+                            )
+                        }
+                        Text(
+                            text = server.name,
+                            color = Primary,
+                            fontSize = 22.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 5.dp),
                         )
+                    }
+                    return@Row
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .nameFocusWiring(wiring)
+                        .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val flag = CountryFlags.getCountryFlagByCountryCode(server.countryCode)
+                    if (!flag.isNullOrEmpty()) {
+                        Box(modifier = Modifier.size(width = 32.dp, height = 38.dp), contentAlignment = Alignment.Center) {
+                            Text(text = flag, fontSize = 20.sp, textAlign = TextAlign.Center)
+                        }
                     }
                     Text(
                         text = server.name,
                         color = Primary,
-                        fontSize = 22.sp,
+                        fontSize = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 5.dp),
                     )
-                    return@Row
-                }
-                val flag = CountryFlags.getCountryFlagByCountryCode(server.countryCode)
-                if (!flag.isNullOrEmpty()) {
-                    Box(modifier = Modifier.size(width = 32.dp, height = 38.dp), contentAlignment = Alignment.Center) {
-                        Text(text = flag, fontSize = 20.sp, textAlign = TextAlign.Center)
+                    if (server.isCensured) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_logo),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(Primary),
+                            modifier = Modifier
+                                .padding(start = 4.dp, end = 20.dp)
+                                .size(40.dp),
+                        )
                     }
-                }
-                Text(
-                    text = server.name,
-                    color = Primary,
-                    fontSize = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = if (flag.isNullOrEmpty()) 0.dp else 5.dp),
-                )
-                if (server.isCensured) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(Primary),
-                        modifier = Modifier
-                            .padding(start = 4.dp, end = 20.dp)
-                            .size(40.dp),
-                    )
                 }
             }
             val ping = if (server.IsAuto()) 0L else pingValue
@@ -114,6 +155,7 @@ fun ServerRow(
                             modifier = Modifier
                                 .padding(start = 2.dp)
                                 .size(28.dp)
+                                .starFocusWiring(wiring)
                                 .then(toggleModifier),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -142,6 +184,37 @@ fun ServerRow(
             }
         }
     }
+}
+
+/**
+ * D-pad wiring for the row's NAME area: DOWN/UP stay in the name column (they never drop into
+ * this row's star, which sits directly below the name), LEFT steps into the star. No-op without
+ * [wiring] (the collapsed selected row is not part of the dropdown's focus flow).
+ */
+private fun Modifier.nameFocusWiring(wiring: ServerRowFocusWiring?): Modifier {
+    if (wiring == null) return this
+    return focusRequester(wiring.name)
+        .focusProperties {
+            up = wiring.nameUp ?: FocusRequester.Cancel
+            down = wiring.nameDown ?: FocusRequester.Cancel
+            left = wiring.star ?: FocusRequester.Cancel
+        }
+}
+
+/**
+ * D-pad wiring for the row's star: RIGHT returns to the name, DOWN/UP continue along the name
+ * column (DOWN lands on the next row's NAME, not on the next star). No-op when the row has no
+ * star (Auto, favorites disabled).
+ */
+private fun Modifier.starFocusWiring(wiring: ServerRowFocusWiring?): Modifier {
+    val star = wiring?.star ?: return this
+    return focusRequester(star)
+        .focusProperties {
+            right = wiring.name
+            up = wiring.nameUp ?: FocusRequester.Cancel
+            down = wiring.nameDown ?: FocusRequester.Cancel
+            left = FocusRequester.Cancel
+        }
 }
 
 private val FavoritesGold = Color(0xFFFFC107)
