@@ -35,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -91,15 +90,18 @@ fun PerAppVpnModeScreen(
     var splitTunnelAdvancedEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsAdvancedModeEnabled(context)) }
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
-    // Bumped after mutating an AppInfo in place (it's a plain mutable Java object shared with
-    // the ViewModel, not Compose state), to force the derived list below to recompute.
-    var toggleVersion by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
     }
 
-    val displayApps = remember(apps, mode, searchQuery, toggleVersion) {
+    // NOTE: deliberately NOT keyed on the toggles. Re-sorting on every toggle teleports the
+    // toggled row to the active/inactive section, which drops D-pad focus onto a random
+    // neighbor (up or down); with two installed apps sharing a label (e.g. two InviZible Pro
+    // builds) the focus/row swap makes the next OK press toggle the other same-named app.
+    // Each row's switch reads AppInfo's state-backed isAllowed/isDisallowed flags, so it
+    // re-renders in place and focus stays on the row.
+    val displayApps = remember(apps, mode, searchQuery) {
         apps
             .filter { searchQuery.isEmpty() || it.label.contains(searchQuery, ignoreCase = true) }
             .sortedWith(
@@ -114,7 +116,6 @@ fun PerAppVpnModeScreen(
             PerAppVpnMode.EXCEPT_DISALLOWED -> app.isDisallowed = !app.isDisallowed
             else -> Unit
         }
-        toggleVersion++
         viewModel.saveSelectedApps()
     }
 
