@@ -34,6 +34,10 @@ import org.fptn.vpn.utils.CountryFlags
  * (colored emoji + "Nms", "---  ---  ---" for unreachable) — two lines tall. The "Auto"
  * pseudo-server has no second line, so its logo and label are enlarged instead, making its single
  * line match a pinged real server's total two-line height rather than leaving dead space below.
+ *
+ * `onSelect` and `onFavoriteToggle` turn parts of the row into independent focusables: on TV the
+ * D-pad must reach BOTH the name area (select) and the star (favorite toggle), so they are kept
+ * as sibling focusables — a focusable nested inside another focusable is unreachable there.
  */
 @Composable
 fun ServerRow(
@@ -42,6 +46,7 @@ fun ServerRow(
     modifier: Modifier = Modifier,
     showFavorite: Boolean = true,
     onFavoriteToggle: ((ServerEntity) -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     // Force LTR for the whole composable to prevent emoji/text overlap in RTL languages
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -52,51 +57,67 @@ fun ServerRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (server.IsAuto()) {
-                    Box(modifier = Modifier.size(width = 40.dp, height = 62.dp), contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_logo),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(Primary),
-                            modifier = Modifier.size(40.dp),
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .tvFocusHighlight(cornerRadius = 12.dp)
+                            .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(width = 40.dp, height = 62.dp), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_logo),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(Primary),
+                                modifier = Modifier.size(40.dp),
+                            )
+                        }
+                        Text(
+                            text = server.name,
+                            color = Primary,
+                            fontSize = 22.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 5.dp),
                         )
+                    }
+                    return@Row
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(cornerRadius = 12.dp)
+                        .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val flag = CountryFlags.getCountryFlagByCountryCode(server.countryCode)
+                    if (!flag.isNullOrEmpty()) {
+                        Box(modifier = Modifier.size(width = 32.dp, height = 38.dp), contentAlignment = Alignment.Center) {
+                            Text(text = flag, fontSize = 20.sp, textAlign = TextAlign.Center)
+                        }
                     }
                     Text(
                         text = server.name,
                         color = Primary,
-                        fontSize = 22.sp,
+                        fontSize = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 5.dp),
                     )
-                    return@Row
-                }
-                val flag = CountryFlags.getCountryFlagByCountryCode(server.countryCode)
-                if (!flag.isNullOrEmpty()) {
-                    Box(modifier = Modifier.size(width = 32.dp, height = 38.dp), contentAlignment = Alignment.Center) {
-                        Text(text = flag, fontSize = 20.sp, textAlign = TextAlign.Center)
+                    if (server.isCensured) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_logo),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(Primary),
+                            modifier = Modifier
+                                .padding(start = 4.dp, end = 20.dp)
+                                .size(40.dp),
+                        )
                     }
-                }
-                Text(
-                    text = server.name,
-                    color = Primary,
-                    fontSize = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = if (flag.isNullOrEmpty()) 0.dp else 5.dp),
-                )
-                if (server.isCensured) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(Primary),
-                        modifier = Modifier
-                            .padding(start = 4.dp, end = 20.dp)
-                            .size(40.dp),
-                    )
                 }
             }
             val ping = if (server.IsAuto()) 0L else pingValue

@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -75,8 +76,23 @@ fun ServerDropdown(
                 servers.forEach { server ->
                     key(server.id, server.pingMs) {
                         DropdownMenuItem(
-                            modifier = Modifier.tvFocusHighlight(cornerRadius = 8.dp),
-                            text = { ServerRow(server = server, pingValue = server.pingMs, showFavorite = showFavorite, onFavoriteToggle = onFavoriteToggle) },
+                            // The item itself must not be focusable: on TV, D-pad focus has to
+                            // reach the two sibling focusables inside the row (name area =
+                            // select, star = favorite toggle); a focusable item would swallow
+                            // the focus and make the star unreachable.
+                            modifier = Modifier.focusProperties { canFocus = false },
+                            text = {
+                                ServerRow(
+                                    server = server,
+                                    pingValue = server.pingMs,
+                                    showFavorite = showFavorite,
+                                    onFavoriteToggle = onFavoriteToggle,
+                                    onSelect = {
+                                        onSelect(server)
+                                        expanded = false
+                                    },
+                                )
+                            },
                             onClick = {
                                 onSelect(server)
                                 expanded = false
