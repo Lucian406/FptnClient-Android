@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -543,10 +544,12 @@ private fun SettingsNavRow(
 
 @Composable
 private fun PermissionRow(icon: Int, label: String, granted: Boolean, onRequest: () -> Unit) {
+    val switchInteractions = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = 2.dp)
+            .tvFocusHighlight(interactionSource = switchInteractions, cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -564,6 +567,7 @@ private fun PermissionRow(icon: Int, label: String, granted: Boolean, onRequest:
         Switch(
             checked = granted,
             onCheckedChange = { if (!granted) onRequest() },
+            interactionSource = switchInteractions,
         )
     }
 }

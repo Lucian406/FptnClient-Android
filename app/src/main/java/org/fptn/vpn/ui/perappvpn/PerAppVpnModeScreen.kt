@@ -67,6 +67,7 @@ import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
 private const val TAG = "PerAppVpnModeScreen"
 
@@ -184,10 +185,12 @@ fun PerAppVpnModeScreen(
                         .clickable { showSplitTunnelDialog = true }
                 )
 
+                val splitTunnelSwitchInteractions = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 8.dp)
+                        .tvFocusHighlight(interactionSource = splitTunnelSwitchInteractions, cornerRadius = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -207,13 +210,16 @@ fun PerAppVpnModeScreen(
                                 SharedPrefUtils.saveSplitTunnelDomainsAdvancedModeEnabled(context, false)
                             }
                         },
+                        interactionSource = splitTunnelSwitchInteractions,
                     )
                 }
 
+                val advancedSwitchInteractions = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .tvFocusHighlight(interactionSource = advancedSwitchInteractions, cornerRadius = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -229,6 +235,7 @@ fun PerAppVpnModeScreen(
                             splitTunnelAdvancedEnabled = it
                             SharedPrefUtils.saveSplitTunnelDomainsAdvancedModeEnabled(context, it)
                         },
+                        interactionSource = advancedSwitchInteractions,
                     )
                 }
 
@@ -310,10 +317,12 @@ fun PerAppVpnModeScreen(
                         },
                     )
                 }
+                val systemAppsSwitchInteractions = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                        .tvFocusHighlight(interactionSource = systemAppsSwitchInteractions, cornerRadius = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -329,6 +338,7 @@ fun PerAppVpnModeScreen(
                             showSystemApps = it
                             viewModel.setShowSystemApps(it)
                         },
+                        interactionSource = systemAppsSwitchInteractions,
                     )
                 }
 
@@ -421,10 +431,12 @@ private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
         mode == PerAppVpnMode.EXCEPT_DISALLOWED -> app.isDisallowed
         else -> false
     }
+    val switchInteractions = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp),
+            .padding(8.dp)
+            .tvFocusHighlight(interactionSource = switchInteractions, cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val icon = remember(app.packageName) { app.icon?.toBitmapCompat() }
@@ -450,6 +462,7 @@ private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
             checked = checked,
             onCheckedChange = { onToggle() },
             enabled = !forcedExcluded,
+            interactionSource = switchInteractions,
         )
     }
 }
