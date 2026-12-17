@@ -29,6 +29,9 @@ import org.fptn.vpn.R
  * lose sight of it (the app also always reopens directly on BypassMethodsScreen while checking is
  * active — see `SplashScreen`'s `sniActive` routing). Every other screen leaves both at the
  * default (always enabled).
+ *
+ * The Share item is hidden when "Hide share button" is on in Additional settings;
+ * ShareButtonState.hidden is Compose state, so toggling the switch recomposes the bar live.
  */
 @Composable
 fun BottomNavBar(
@@ -42,6 +45,10 @@ fun BottomNavBar(
     settingsEnabled: Boolean = true,
 ) {
     val selectedItemId = if (isHomeScreen) R.id.menuHome else R.id.menuSettings
+    // ShareButtonState.hidden is Compose state: reading it here subscribes this composable to
+    // it, so flipping the switch in Additional settings recomposes the bar live on this
+    // screen, and every other screen picks the fresh value up on navigation.
+    val hideShareButton = ShareButtonState.hidden
 
     AndroidView(
         modifier = modifier.fillMaxWidth(),
@@ -78,6 +85,7 @@ fun BottomNavBar(
             }
             view.menu.findItem(R.id.menuHome)?.isEnabled = homeEnabled
             view.menu.findItem(R.id.menuSettings)?.isEnabled = settingsEnabled
+            view.menu.findItem(R.id.menuShare)?.isVisible = !hideShareButton
 
             view.setOnItemSelectedListener { item ->
                 when (item.itemId) {

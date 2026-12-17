@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.alpha
+import org.fptn.vpn.ui.common.ShareButtonState
 import org.fptn.vpn.ui.theme.FontScaleState
 private const val TAG = "ExperimentalSettingsScreen"
 private val ATTEMPTS_COUNT_VALUES = intArrayOf(5, 15, 35, Int.MAX_VALUE)
@@ -188,6 +189,8 @@ fun ExperimentalSettingsScreen(
 
         autoStartOnBoot = false
         SharedPrefUtils.saveAutoStartOnBoot(context, false)
+
+        ShareButtonState.set(context, false)
 
         XLog.tag(TAG).i("Experimental settings reset to default")
         Toast.makeText(context, R.string.reset_to_default_success, Toast.LENGTH_SHORT).show()
@@ -693,6 +696,16 @@ fun ExperimentalSettingsScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            ExperimentalCard(paddingBottom = 8.dp) {
+                CardTitle(stringResource(R.string.share_button_title))
+                CardDescription(stringResource(R.string.share_button_hide_description))
+                SwitchRow(
+                    text = stringResource(R.string.hide_share_button_enable),
+                    checked = ShareButtonState.hidden,
+                    onCheckedChange = { ShareButtonState.set(context, it) },
                 )
             }
 

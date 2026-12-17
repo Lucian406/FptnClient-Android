@@ -397,6 +397,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="auto_start_on_boot_hint_before">在某些设备上（</string>
     <string name="auto_start_on_boot_hint_oems">小米、华为、三星等</string>
     <string name="auto_start_on_boot_hint_after">）您需要在设备设置中手动允许自动启动。</string>
+
+    <!-- Share button -->
+    <string name="share_button_title">分享按钮</string>
+    <string name="share_button_hide_description">隐藏底部导航栏中的分享按钮。</string>
+    <string name="hide_share_button_enable">隐藏分享按钮</string>
     <string name="token_import_from_file">从文件导入</string>
     <string name="token_import_error_not_txt">仅支持 .txt 文件</string>
     <string name="token_import_error_read">无法读取文件</string>
