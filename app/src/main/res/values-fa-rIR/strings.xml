@@ -385,6 +385,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="auto_start_on_boot_hint_before">در برخی دستگاه‌ها (</string>
     <string name="auto_start_on_boot_hint_oems">شیائومی، هواوی، سامسونگ و غیره</string>
     <string name="auto_start_on_boot_hint_after">) باید شروع خودکار را به طور دستی در تنظیمات دستگاه اجازه دهید.</string>
+
+    <!-- Share button -->
+    <string name="share_button_title">دکمه اشتراک‌گذاری</string>
+    <string name="share_button_hide_description">دکمه اشتراک‌گذاری را در نوار ناوبری پایین پنهان می‌کند.</string>
+    <string name="hide_share_button_enable">پنهان کردن دکمه اشتراک‌گذاری</string>
     <string name="token_import_from_file">ورود از فایل</string>
     <string name="token_import_error_not_txt">فقط فایل‌های .txt پشتیبانی می‌شوند</string>
     <string name="token_import_error_read">خواندن فایل ناموفق بود</string>

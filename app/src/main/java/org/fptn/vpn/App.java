@@ -47,6 +47,8 @@ public class App extends Application {
         // Load the font size state before MainActivity starts composition.
         // FontScaleState is a Compose state singleton; reading it in MainActivity is reactive.
         org.fptn.vpn.ui.theme.FontScaleState.INSTANCE.load(this);
+        // Same idea: BottomNavBar reads ShareButtonState.hidden reactively in Compose.
+        org.fptn.vpn.ui.common.ShareButtonState.INSTANCE.load(this);
     }
 
     // Android TV is always landscape — force allowLandscape on first launch so the user

@@ -295,6 +295,18 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.SHOW_SYSTEM_APPS_SHARED_PREF_KEY + " = " + show);
     }
 
+    /* Share button visibility (bottom navigation bar) */
+    public static boolean getHideShareButton(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.HIDE_SHARE_BUTTON_PREF_KEY, false);
+    }
+
+    public static void saveHideShareButton(Context context, boolean hide) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.HIDE_SHARE_BUTTON_PREF_KEY, hide).apply();
+        XLog.tag(TAG).d("Saved " + Constants.HIDE_SHARE_BUTTON_PREF_KEY + " = " + hide);
+    }
+
     /* Ad blocking */
     public static boolean getAdBlockEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);

@@ -383,6 +383,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="auto_start_on_boot_hint_before">На некоторых устройствах (</string>
     <string name="auto_start_on_boot_hint_oems">Xiaomi, Huawei, Samsung и др.</string>
     <string name="auto_start_on_boot_hint_after">) необходимо вручную разрешить автозапуск в настройках устройства.</string>
+
+    <!-- Share button -->
+    <string name="share_button_title">Кнопка «Поделиться»</string>
+    <string name="share_button_hide_description">Скрывает кнопку «Поделиться» в нижней панели навигации.</string>
+    <string name="hide_share_button_enable">Скрыть кнопку «Поделиться»</string>
     <string name="token_import_from_file">Импорт из файла</string>
     <string name="token_import_error_not_txt">Поддерживаются только .txt файлы</string>
     <string name="token_import_error_read">Не удалось прочитать файл</string>
