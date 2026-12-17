@@ -578,25 +578,31 @@ fun ExperimentalSettingsScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                 )
-                Text(
-                    text = stringResource(R.string.kill_switch_system_hint),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                Text(
-                    text = stringResource(R.string.kill_switch_system_button),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 14.sp,
-                    textDecoration = TextDecoration.Underline,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .tvFocusHighlight(cornerRadius = 8.dp)
-                        .clickable { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
-                        .padding(vertical = 3.dp),
-                )
+                // TV: the "Open VPN settings in Android" link starts
+                // Settings.ACTION_VPN_SETTINGS, which does not resolve on Android TV and
+                // crashes with ActivityNotFoundException when pressed; the Always-on VPN
+                // hint above it points at that same link, so on TV both stay phone-only.
+                if (!isTv) {
+                    Text(
+                        text = stringResource(R.string.kill_switch_system_hint),
+                        color = White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.kill_switch_system_button),
+                        color = White.copy(alpha = 0.7f),
+                        fontSize = 14.sp,
+                        textDecoration = TextDecoration.Underline,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvFocusHighlight(cornerRadius = 8.dp)
+                            .clickable { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                            .padding(vertical = 3.dp),
+                    )
+                }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isTv) {
