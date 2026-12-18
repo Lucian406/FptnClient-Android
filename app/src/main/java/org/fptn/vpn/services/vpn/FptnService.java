@@ -158,10 +158,18 @@ public class FptnService extends VpnService {
     // before attempting a connection anyway. Kept short so we never rely on Android's
     // validation probe (which is routinely blocked in censored networks) — it is only a hint.
     private static final long VALIDATED_GRACE_PERIOD_MS = 2000L;
+    // Probe cadence while WAITING_FOR_NETWORK sits on a link that was already up but never
+    // validated (dead uplink / captive portal). One attempt per 10s instead of hammering the
+    // reconnect loop once per second; the wait ends instantly if the network validates.
+    private static final long UNVALIDATED_PROBE_DELAY_MS = 10000L;
     private final Handler restoreHandler = new Handler(Looper.getMainLooper());
     // Delayed re-check after a tracked network is lost (see onLost in registerNetworkCallback).
     private final Handler networkLostCheckHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean waitProceeded = new AtomicBoolean(false);
+    // Whether WAITING_FOR_NETWORK was entered while the link was already up but unvalidated.
+    // Decides how the wait callback schedules the first attempt: a network that just appeared
+    // gets the short grace period, a persistently unvalidated link gets the slow probe.
+    private volatile boolean waitEnteredWithUnvalidatedNetwork = false;
     private final Runnable proceedAfterGraceRunnable = this::proceedFromWait;
 
     // Pending Intent for launch MainActivity when notification tapped
@@ -271,10 +279,14 @@ public class FptnService extends VpnService {
         }
         if (restoringSession && Objects.equals(exception.errorCode, ErrorCode.CONNECT_TO_SERVER_ERROR)) {
             int failedServerId = current.getServerEntity().getId();
-            // Network dropped again — stay in the waiting loop rather than giving up.
-            if (!NetworkUtils.isOnline(connectivityManager)) {
-                XLog.tag(TAG).i("Reconnect couldn't re-establish, offline — waiting for network [server=%d]",
-                        failedServerId);
+            // Network dropped again — stay in the waiting loop rather than giving up. A link that
+            // is up but unvalidated counts as down too: the session just failed on it, and probing
+            // a dead uplink once per second is what produced endless "attempt N" notifications.
+            if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
+                XLog.tag(TAG).i("Reconnect couldn't re-establish, network unusable [server=%d, online=%b, validated=%b] — waiting",
+                        failedServerId,
+                        NetworkUtils.isOnline(connectivityManager),
+                        NetworkUtils.isNetworkValidated(connectivityManager));
                 enterWaitingForNetwork(failedServerId);
                 return;
             }
@@ -518,6 +530,9 @@ public class FptnService extends VpnService {
                 pendingServerId = intent.getIntExtra(SELECTED_SERVER, SELECTED_SERVER_ID_AUTO);
                 updateNotificationWithMessage(getString(R.string.waiting_for_network), "");
                 setConnectionState(ConnectionState.WAITING_FOR_NETWORK, null);
+                // Cold start parked fully offline: nothing matched the network request yet, so
+                // whatever appears later is a fresh network (short grace period, no slow probe).
+                waitEnteredWithUnvalidatedNetwork = false;
                 registerNetworkWaitCallback();
                 return START_STICKY;
             }
@@ -705,6 +720,10 @@ public class FptnService extends VpnService {
     public void enterWaitingForNetwork(int serverId) {
         XLog.tag(TAG).i("Network offline — entering WAITING_FOR_NETWORK [pendingServerId=%d]", serverId);
         restoringSession = true;
+        // A link that is up but unvalidated (dead uplink / captive portal) parks here too, and
+        // the wait callback must then probe it slowly instead of resuming after the grace period.
+        waitEnteredWithUnvalidatedNetwork =
+                NetworkUtils.isOnline(connectivityManager) && !NetworkUtils.isNetworkValidated(connectivityManager);
         // A genuine network-loss episode gives the server a fresh set of retries once it returns.
         restoreRetryCount.set(0);
         // Drop ALL pending restore work: a delayed same-server retry firing while we sit in
@@ -733,6 +752,12 @@ public class FptnService extends VpnService {
                 if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
                     XLog.tag(TAG).i("Network available and validated — resuming connection");
                     proceedFromWait();
+                } else if (waitEnteredWithUnvalidatedNetwork) {
+                    // Registration-time callback for the same link that was already up (but never
+                    // validated) when the wait began. Probe it slowly instead of hammering — the
+                    // reconnect loop that parked here just failed on it moments ago.
+                    XLog.tag(TAG).i("Link up but unvalidated — probing in %dms", UNVALIDATED_PROBE_DELAY_MS);
+                    scheduleUnvalidatedProbe();
                 } else {
                     // The link is up but Android hasn't validated it yet. Don't block on validation —
                     // it is frequently unreachable under censorship. Wait a short grace period for
@@ -749,9 +774,27 @@ public class FptnService extends VpnService {
                     proceedFromWait();
                 }
             }
+
+            @Override
+            public void onLost(@NonNull Network network) {
+                super.onLost(network);
+                // The dead link we were probing is gone entirely: whatever appears next is a
+                // fresh network and gets the short grace period again.
+                waitEnteredWithUnvalidatedNetwork = false;
+                restoreHandler.removeCallbacks(proceedAfterGraceRunnable);
+            }
         };
         connectivityManager.registerNetworkCallback(NetworkUtils.createNetworkRequest(), networkWaitCallback);
-        XLog.tag(TAG).i("Waiting for network connectivity [pendingServerId=%d]", pendingServerId);
+        XLog.tag(TAG).i("Waiting for network connectivity [pendingServerId=%d, unvalidatedLink=%b]",
+                pendingServerId, waitEnteredWithUnvalidatedNetwork);
+    }
+
+    // Arms one slow probe of a persistently unvalidated link. The failure paths re-enter
+    // WAITING_FOR_NETWORK after each failed probe, so the cadence becomes one attempt per
+    // UNVALIDATED_PROBE_DELAY_MS until the network validates (instant resume) or dies.
+    private void scheduleUnvalidatedProbe() {
+        restoreHandler.removeCallbacks(proceedAfterGraceRunnable);
+        restoreHandler.postDelayed(proceedAfterGraceRunnable, UNVALIDATED_PROBE_DELAY_MS);
     }
 
     // Resume a pending connection attempt once — guarded so the validated-now path and the
@@ -894,7 +937,7 @@ public class FptnService extends VpnService {
                         // user-initiated connect is allowed to fail hard.
                         if (restoringSession) {
                             XLog.tag(TAG).w("Auto-select failed during reconnect: %s — continuing recovery", e.getMessage());
-                            if (!NetworkUtils.isOnline(connectivityManager)) {
+                            if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
                                 enterWaitingForNetwork(SELECTED_SERVER_ID_AUTO);
                             } else {
                                 submittedConnectionAttempt = executorService.submit(this::handleFallbackToAllServers);
@@ -1179,11 +1222,14 @@ public class FptnService extends VpnService {
 
             int maxReconnectCount = SharedPrefUtils.getReconnectAttemptsCount(this);
             while (!Thread.currentThread().isInterrupted()) {
-                // Offline: scanning 52 servers every second is pointless and drains the battery
-                // (inviting an OEM process kill). Park in WAITING_FOR_NETWORK and resume via the
-                // network callback instead.
-                if (!NetworkUtils.isOnline(connectivityManager)) {
-                    XLog.tag(TAG).i("Fallback: network offline — suspending scan, waiting for network");
+                // Offline, or the link is up but unvalidated (dead uplink / captive portal):
+                // scanning every server each second is pointless and drains the battery (inviting
+                // an OEM process kill). Park in WAITING_FOR_NETWORK and resume via the network
+                // callback instead.
+                if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
+                    XLog.tag(TAG).i("Fallback: network unusable [online=%b, validated=%b] — suspending scan, waiting",
+                            NetworkUtils.isOnline(connectivityManager),
+                            NetworkUtils.isNetworkValidated(connectivityManager));
                     enterWaitingForNetwork(SELECTED_SERVER_ID_AUTO);
                     return;
                 }
