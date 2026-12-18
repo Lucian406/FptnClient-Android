@@ -104,4 +104,14 @@ public class NetworkUtils {
                 .orElse(false);
     }
 
+    // Link is up but Android hasn't validated it (no real uplink, captive portal, or the
+    // validation probe is blocked by censorship). Reconnect paths treat this like offline:
+    // probing a dead uplink once per second produced endless "attempt N" notifications.
+    public static boolean isNetworkValidated(ConnectivityManager connectivityManager) {
+        return Optional.ofNullable(connectivityManager.getActiveNetwork())
+                .map(connectivityManager::getNetworkCapabilities)
+                .map(networkCapabilities -> networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                .orElse(false);
+    }
+
 }
