@@ -126,6 +126,7 @@ fun BackgroundSetupDialog(
     batteryGranted: Boolean,
     pinDone: Boolean,
     isXiaomi: Boolean,
+    isTv: Boolean,
     onRequestNotifications: () -> Unit,
     onRequestBattery: () -> Unit,
     onOpenPin: () -> Unit,
@@ -160,15 +161,21 @@ fun BackgroundSetupDialog(
                         done = notificationsGranted,
                         onClick = onRequestNotifications,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SetupChecklistRow(
-                        icon = R.drawable.eco_battery_24,
-                        title = stringResource(R.string.background_setup_battery_title),
-                        description = stringResource(R.string.background_setup_battery_desc),
-                        done = batteryGranted,
-                        onClick = onRequestBattery,
-                    )
-                    if (isXiaomi) {
+                    // TV: battery optimization does not exist there and the request intent
+                    // does not resolve — the row stays phone-only.
+                    if (!isTv) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        SetupChecklistRow(
+                            icon = R.drawable.eco_battery_24,
+                            title = stringResource(R.string.background_setup_battery_title),
+                            description = stringResource(R.string.background_setup_battery_desc),
+                            done = batteryGranted,
+                            onClick = onRequestBattery,
+                        )
+                    }
+                    // MIUI app pinning lives in com.miui.securitycenter, which does not
+                    // exist on Android TV — even on Xiaomi boxes. Phone-only.
+                    if (isXiaomi && !isTv) {
                         Spacer(modifier = Modifier.height(8.dp))
                         SetupChecklistRow(
                             icon = R.drawable.ic_baseline_settings_24,
@@ -183,7 +190,8 @@ fun BackgroundSetupDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDone, enabled = notificationsGranted && batteryGranted) {
+                // TV: the battery row is hidden, so "Done" must not depend on it.
+                TextButton(onClick = onDone, enabled = notificationsGranted && (isTv || batteryGranted)) {
                     Text(stringResource(R.string.background_setup_done))
                 }
             }

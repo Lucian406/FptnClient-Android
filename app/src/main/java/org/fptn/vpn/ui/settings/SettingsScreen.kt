@@ -224,12 +224,16 @@ fun SettingsScreen(
                     )
                 }
                 Column(modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 4.dp)) {
-                    PermissionRow(
-                        icon = R.drawable.eco_battery_24,
-                        label = stringResource(R.string.battery_optimization_request_dialog_title),
-                        granted = batteryOptimizationGranted,
-                        onRequest = { showBatteryOptimizationDialog = true },
-                    )
+                    // TV: battery optimization does not exist there and the request intent
+                    // does not resolve — the row (and its dialog) stay phone-only.
+                    if (!isTv) {
+                        PermissionRow(
+                            icon = R.drawable.eco_battery_24,
+                            label = stringResource(R.string.battery_optimization_request_dialog_title),
+                            granted = batteryOptimizationGranted,
+                            onRequest = { showBatteryOptimizationDialog = true },
+                        )
+                    }
                     PermissionRow(
                         icon = R.drawable.cloud_back_up_24,
                         label = stringResource(R.string.background_data_request_dialog_title),
