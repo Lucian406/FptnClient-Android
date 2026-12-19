@@ -96,6 +96,7 @@ public final class SettingsBackupManager {
         Boolean autoStartOnBoot;
         Boolean favoritesEnabled;
         Boolean autoFavoritesEnabled;
+        Boolean autoFallbackFavoritesEnabled;
     }
 
     private static class BackupAppRule {
@@ -145,6 +146,7 @@ public final class SettingsBackupManager {
         settings.autoStartOnBoot = SharedPrefUtils.getAutoStartOnBoot(context);
         settings.favoritesEnabled = SharedPrefUtils.getFavoritesEnabled(context);
         settings.autoFavoritesEnabled = SharedPrefUtils.getAutoFavoritesEnabled(context);
+        settings.autoFallbackFavoritesEnabled = SharedPrefUtils.getAutoFallbackFavoritesEnabled(context);
 
         backup.settings = settings;
 
@@ -280,6 +282,9 @@ public final class SettingsBackupManager {
         }
         if (settings.autoFavoritesEnabled != null) {
             SharedPrefUtils.saveAutoFavoritesEnabled(context, settings.autoFavoritesEnabled);
+        }
+        if (settings.autoFallbackFavoritesEnabled != null) {
+            SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, settings.autoFallbackFavoritesEnabled);
         }
 
         // TV overrides: force settings that make sense for TV, regardless of what
