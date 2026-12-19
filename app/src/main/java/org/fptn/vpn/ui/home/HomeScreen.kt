@@ -191,7 +191,9 @@ fun HomeScreen(
 
     val toggleButtonOffPainter = painterResource(R.drawable.toggle_button_off)
     val toggleButtonOnPainter = painterResource(R.drawable.toggle_button_on)
-    val needsBackgroundSetup = !notificationsGranted || !batteryGranted
+    // TV: no battery optimization (and its request intent does not resolve) — it never
+    // gates the background-setup prompt or the connected warning there.
+    val needsBackgroundSetup = !notificationsGranted || (!isTv && !batteryGranted)
     val showPermissionWarning = connectionState == ConnectionState.CONNECTED && needsBackgroundSetup
     val activeState = connectionState.isActiveState
 
@@ -688,6 +690,7 @@ fun HomeScreen(
             batteryGranted = batteryGranted,
             pinDone = pinDone,
             isXiaomi = isXiaomi,
+            isTv = isTv,
             onRequestNotifications = { requestNotifications() },
             onRequestBattery = {
                 SharedPrefUtils.saveBatteryOptimizationRequested(context, true)
