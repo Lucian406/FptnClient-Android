@@ -125,6 +125,17 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.AUTO_FAVORITES_ENABLED_SHARED_PREF_KEY + " = " + enabled);
     }
 
+    public static boolean getAutoFallbackFavoritesEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.AUTO_FALLBACK_FAVORITES_ENABLED_PREF_KEY, false);
+    }
+
+    public static void saveAutoFallbackFavoritesEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.AUTO_FALLBACK_FAVORITES_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.AUTO_FALLBACK_FAVORITES_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
     public static boolean getReconnectOnChangeNetworkTypeEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         return sharedPreferences.getBoolean(Constants.RECONNECT_ON_CHANGE_NETWORK_TYPE_ENABLED_SHARED_PREF_KEY, true);

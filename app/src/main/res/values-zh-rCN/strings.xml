@@ -207,6 +207,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorites_settings_description">在列表中收藏服务器：收藏项将置顶显示在服务器菜单中，自动模式将只在收藏的服务器中选择。</string>
     <string name="favorites_enable">启用收藏服务器</string>
     <string name="favorites_auto_only">自动模式（仅限收藏服务器）</string>
+    <string name="favorites_auto_fallback">自动切换到收藏服务器</string>
+    <string name="favorites_auto_fallback_requires_fallback">请在“自动切换到可用服务器”区域开启“连接丢失时切换服务器”。</string>
     <string name="searching_for_server">正在搜索服务器...</string>
     <string name="custom_dns_title">自定义 DNS:</string>
     <string name="custom_dns_description">使用自定义 DNS 服务器。</string>
@@ -259,6 +261,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="reconnect_attempts_description">Kill-switch 在这些尝试用尽时触发。</string>
     <string name="auto_fallback_title">自动切换到可用服务器:</string>
     <string name="auto_fallback_enable">连接丢失时切换服务器</string>
+    <string name="auto_fallback_favorites_note">连接丢失时将仅在收藏服务器中选择。</string>
     <string name="auto_fallback_threshold_label">切换服务器前的尝试次数:</string>
     <string name="auto_fallback_threshold_value">"%d"</string>
 

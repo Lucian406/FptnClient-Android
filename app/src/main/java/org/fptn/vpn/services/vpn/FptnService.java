@@ -1243,6 +1243,14 @@ public class FptnService extends VpnService {
                         .build());
 
                 List<ServerEntity> serverEntities = appDatabase.serverDAO().getVisibleServerList(false);
+                if (SharedPrefUtils.getAutoFallbackFavoritesEnabled(this)) {
+                    // Fallback-favorites: restrict the scan pool to starred servers. An empty
+                    // pool falls back to all servers (same rule as auto-select favorites).
+                    List<ServerEntity> favoriteServers = appDatabase.serverDAO().getFavoriteVisibleServers();
+                    if (!favoriteServers.isEmpty()) {
+                        serverEntities = favoriteServers;
+                    }
+                }
                 try {
                     SpeedTestResult loginResult = SpeedTestUtils.findServerByLogin(serverEntities, sniHostname, bypassCensorshipMethod, sniSpoofingMode);
                     if (loginResult == null || Thread.currentThread().isInterrupted()) {

@@ -282,6 +282,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorites_settings_description">Star servers in the list — favorites float to the top of the server menu, and Auto can connect only among them.</string>
     <string name="favorites_enable">Enable favorite servers</string>
     <string name="favorites_auto_only">Auto — favorites only</string>
+    <string name="favorites_auto_fallback">Auto-switch to favorite servers</string>
+    <string name="favorites_auto_fallback_requires_fallback">Enable “Switch server on connection loss” in the “Auto-fallback to available servers” section.</string>
     <string name="searching_for_server">Searching for server...</string>
     <string name="custom_dns_title">Custom DNS:</string>
     <string name="custom_dns_description">Use a custom DNS server.</string>
@@ -334,6 +336,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="reconnect_attempts_description">Kill-switch activates when these attempts are exhausted.</string>
     <string name="auto_fallback_title">Auto-fallback to available servers:</string>
     <string name="auto_fallback_enable">Switch server on connection loss</string>
+    <string name="auto_fallback_favorites_note">Only favorite servers will be selected on connection loss.</string>
     <string name="auto_fallback_threshold_label">Attempts before switching server:</string>
     <string name="auto_fallback_threshold_value">"%d"</string>
 

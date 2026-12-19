@@ -71,6 +71,7 @@ import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -127,6 +128,7 @@ fun ExperimentalSettingsScreen(
     var resetServerAfterDisconnectOnException by remember { mutableStateOf(SharedPrefUtils.getResetSelectedServerOnExceptionEnabled(context)) }
     var favoritesEnabled by remember { mutableStateOf(SharedPrefUtils.getFavoritesEnabled(context)) }
     var autoFavoritesEnabled by remember { mutableStateOf(SharedPrefUtils.getAutoFavoritesEnabled(context)) }
+    var autoFallbackFavoritesEnabled by remember { mutableStateOf(SharedPrefUtils.getAutoFallbackFavoritesEnabled(context)) }
     var connectFailedHelpEnabled by remember { mutableStateOf(SharedPrefUtils.getConnectFailedHelpEnabled(context)) }
     var autoFallbackEnabled by remember { mutableStateOf(SharedPrefUtils.getAutoFallbackEnabled(context)) }
     var fallbackThresholdProgress by remember { mutableFloatStateOf(initialFallbackThresholdProgress(context)) }
@@ -156,6 +158,7 @@ fun ExperimentalSettingsScreen(
         resetServerAfterDisconnectOnException = false
         connectFailedHelpEnabled = true
         autoFallbackEnabled = true
+        autoFallbackFavoritesEnabled = false
         fallbackThresholdProgress = 3f
         useSystemFontSize = true
         fontScaleProgress = Constants.FONT_SCALE_DEFAULT_INDEX.toFloat()
@@ -186,6 +189,7 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveAutoFallbackThreshold(context, FALLBACK_THRESHOLD_VALUES[3])
         SharedPrefUtils.saveFavoritesEnabled(context, false)
         SharedPrefUtils.saveAutoFavoritesEnabled(context, false)
+        SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, false)
 
         autoStartOnBoot = false
         SharedPrefUtils.saveAutoStartOnBoot(context, false)
@@ -444,6 +448,17 @@ fun ExperimentalSettingsScreen(
                         SharedPrefUtils.saveAutoFallbackEnabled(context, it)
                     },
                 )
+                // Mirrors the favorites-only choice made in the favorites card — when on,
+                // connection-loss switching scans starred servers only.
+                if (autoFallbackEnabled && autoFallbackFavoritesEnabled) {
+                    Text(
+                        text = stringResource(R.string.auto_fallback_favorites_note),
+                        color = if (isTv) Yellow else White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
                 if (autoFallbackEnabled) {
                     DiscreteSeekBar(
                         label = stringResource(R.string.auto_fallback_threshold_label),
@@ -664,6 +679,8 @@ fun ExperimentalSettingsScreen(
                         if (!it) {
                             autoFavoritesEnabled = false
                             SharedPrefUtils.saveAutoFavoritesEnabled(context, false)
+                            autoFallbackFavoritesEnabled = false
+                            SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, false)
                         }
                     },
                 )
@@ -676,6 +693,27 @@ fun ExperimentalSettingsScreen(
                         SharedPrefUtils.saveAutoFavoritesEnabled(context, it)
                     },
                 )
+                SwitchRow(
+                    text = stringResource(R.string.favorites_auto_fallback),
+                    checked = autoFallbackFavoritesEnabled,
+                    enabled = favoritesEnabled && autoFallbackEnabled,
+                    onCheckedChange = {
+                        autoFallbackFavoritesEnabled = it
+                        SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, it)
+                    },
+                )
+                // Disabled-toggle explainer: switching servers on connection loss is off, so the
+                // toggle above cannot be used until that master switch is on. Same styling as the
+                // ∞-attempts warning — single line spacing (17.sp at 12.sp), TV uses the app yellow.
+                if (!autoFallbackEnabled) {
+                    Text(
+                        text = stringResource(R.string.favorites_auto_fallback_requires_fallback),
+                        color = if (isTv) Yellow else White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
             }
 
             ExperimentalCard(paddingBottom = 8.dp) {
