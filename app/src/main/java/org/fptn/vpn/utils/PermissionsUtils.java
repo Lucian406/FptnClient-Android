@@ -142,11 +142,13 @@ public class PermissionsUtils {
         if (powerManager != null) {
             isGranted = powerManager.isIgnoringBatteryOptimizations(context.getPackageName());
         }
-        // MIUI (Xiaomi/Redmi/POCO all report MANUFACTURER=xiaomi) runs its own battery manager;
-        // isIgnoringBatteryOptimizations() stays false even after the user grants the exemption.
-        // Trusting it would nag on every connect and never let the first-run flow complete, so once
-        // we have sent the user to the system dialog we treat the exemption as handled here.
-        if (!isGranted && isXiaomi() && SharedPrefUtils.isBatteryOptimizationRequested(context)) {
+        // OEM skins (MIUI, vivo OriginOS, HyperOS, ...) run their own battery managers and
+        // isIgnoringBatteryOptimizations() can stay false even after the user has allowed
+        // background activity in the vendor's own screen (e.g. vivo "Background power
+        // management"). Trusting it would nag on every connect and never let the first-run
+        // flow complete, so once we have sent the user to the system request flow we treat
+        // the exemption as handled on any device, not just MIUI.
+        if (!isGranted && SharedPrefUtils.isBatteryOptimizationRequested(context)) {
             isGranted = true;
         }
         XLog.tag(TAG).i("Battery optimization exemption [granted=%b, manufacturer=%s, brand=%s, model=%s]",

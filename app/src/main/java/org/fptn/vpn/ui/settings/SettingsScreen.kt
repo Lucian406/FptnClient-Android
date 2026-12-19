@@ -461,8 +461,8 @@ fun SettingsScreen(
 
 @SuppressLint("BatteryLife")
 private fun requestBatteryOptimizationExemption(context: android.content.Context) {
-    // On MIUI the OS never reports the exemption back — record that we asked so the
-    // toggle can settle to granted instead of always showing off.
+    // OEM skins may never report the exemption back (MIUI, vivo OriginOS, ...) — record
+    // that we asked so the toggle can settle to granted instead of always showing off.
     SharedPrefUtils.saveBatteryOptimizationRequested(context, true)
     val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
     intent.data = Uri.parse("package:" + context.packageName)
