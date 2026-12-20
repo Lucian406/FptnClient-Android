@@ -116,6 +116,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorite_server_toggle">切换服务器收藏</string>
     <string name="find_fastest_server_timeout">查找最快服务器的时间已过。</string>
     <string name="all_servers_are_unreachable">所有服务器当前不可达。</string>
+    <string name="no_favorite_servers">尚未添加任何收藏服务器。</string>
     <string name="connect_to_server_error">服务器不可用!请尝试使用其他服务器。</string>
     <string name="dns_server_error">网络错误: 无法从服务器获取 DNS 信息。</string>
     <string name="vpn_interface_error">无法创建 VPN 接口。</string>
