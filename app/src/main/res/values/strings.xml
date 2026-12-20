@@ -118,6 +118,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorite_server_toggle">Toggle favorite server</string>
     <string name="find_fastest_server_timeout">The time limit to find the fastest server has expired.</string>
     <string name="all_servers_are_unreachable">All servers are currently unreachable.</string>
+    <string name="no_favorite_servers">No favorite servers added.</string>
     <string name="connect_to_server_error">Server is unavailable! Please try using a different server.</string>
     <string name="dns_server_error">Network error: Failed to retrieve DNS information from the server.</string>
     <string name="vpn_interface_error">Failed to create the VPN interface.</string>

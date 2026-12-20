@@ -26,6 +26,7 @@ enum class ErrorCode(
     SERVER_LIST_NULL_OR_EMPTY("server_list_is_empty"),
     FIND_FASTEST_SERVER_TIMEOUT("find_fastest_server_timeout"),
     ALL_SERVERS_UNREACHABLE("all_servers_are_unreachable"),
+    NO_FAVORITE_SERVERS("no_favorite_servers"),
     NO_ACTIVE_INTERNET_CONNECTIONS("no_active_internet_connections"),
     CONNECT_TO_SERVER_ERROR("connect_to_server_error"),
     RECONNECTING_FAILED("reconnecting_failed"),

@@ -912,13 +912,16 @@ public class FptnService extends VpnService {
                         updateNotificationWithMessage(getString(R.string.connecting_auto), "");
                         List<ServerEntity> serverEntities = appDatabase.serverDAO().getVisibleServerList(false);
                         if (SharedPrefUtils.getAutoFavoritesEnabled(this)) {
-                            // Auto-favorites: restrict the login-test pool to starred servers. An empty
-                            // pool falls back to all servers; a non-empty pool failing the login test is
-                            // terminal here — no retry over all servers (reconnect recovery is untouched).
+                            // Auto-favorites: restrict the login-test pool to starred servers. With no
+                            // stars added the restriction cannot be honored — fail with a clear error
+                            // instead of silently connecting outside the favorites (the fallback scan
+                            // disconnects the same way). A non-empty pool failing the login test stays
+                            // terminal — no retry over all servers (reconnect recovery is untouched).
                             List<ServerEntity> favoriteServers = appDatabase.serverDAO().getFavoriteVisibleServers();
-                            if (!favoriteServers.isEmpty()) {
-                                serverEntities = favoriteServers;
+                            if (favoriteServers.isEmpty()) {
+                                throw new PVNClientException(ErrorCode.NO_FAVORITE_SERVERS);
                             }
+                            serverEntities = favoriteServers;
                         }
                         SpeedTestResult loginResult = SpeedTestUtils.findServerByLogin(serverEntities, sniHostname, bypassCensorshipMethod, sniSpoofingMode);
                         if (loginResult == null || Thread.currentThread().isInterrupted()) {
@@ -1244,12 +1247,17 @@ public class FptnService extends VpnService {
 
                 List<ServerEntity> serverEntities = appDatabase.serverDAO().getVisibleServerList(false);
                 if (SharedPrefUtils.getAutoFallbackFavoritesEnabled(this)) {
-                    // Fallback-favorites: restrict the scan pool to starred servers. An empty
-                    // pool falls back to all servers (same rule as auto-select favorites).
+                    // Fallback-favorites: restrict the scan pool to starred servers. With no
+                    // stars added the restriction cannot be honored — disconnect with a clear
+                    // error instead of silently switching outside the favorites (the cold
+                    // auto-select fails the same way).
                     List<ServerEntity> favoriteServers = appDatabase.serverDAO().getFavoriteVisibleServers();
-                    if (!favoriteServers.isEmpty()) {
-                        serverEntities = favoriteServers;
+                    if (favoriteServers.isEmpty()) {
+                        XLog.tag(TAG).e("Fallback: no favorite servers added — disconnecting");
+                        disconnect(new PVNClientException(ErrorCode.NO_FAVORITE_SERVERS));
+                        return;
                     }
+                    serverEntities = favoriteServers;
                 }
                 try {
                     SpeedTestResult loginResult = SpeedTestUtils.findServerByLogin(serverEntities, sniHostname, bypassCensorshipMethod, sniSpoofingMode);

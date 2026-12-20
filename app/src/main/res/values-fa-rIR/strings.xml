@@ -110,6 +110,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorite_server_toggle">افزودن یا حذف از علاقه‌مندی‌ها</string>
     <string name="find_fastest_server_timeout">مهلت زمانی برای یافتن سریع‌ترین سرور به پایان رسید!</string>
     <string name="all_servers_are_unreachable">تمام سرورها در دسترس نیستند!</string>
+    <string name="no_favorite_servers">هیچ سرور مورد علاقه‌ای اضافه نشده است.</string>
     <string name="connect_to_server_error">سرور در دسترس نیست! لطفاً از یک سرور دیگر استفاده کنید.</string>
     <string name="dns_server_error">خطای شبکه! دریافت سرور DNS ناموفق بود!</string>
     <string name="waiting_for_network">در انتظار شبکه...</string>
