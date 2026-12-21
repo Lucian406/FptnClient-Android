@@ -22,6 +22,8 @@ package org.fptn.vpn.utils;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
+import android.provider.Settings;
 
 import com.elvishew.xlog.XLog;
 
@@ -362,6 +364,26 @@ public class SharedPrefUtils {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putBoolean(Constants.DOMAIN_BLACKLIST_ADVANCED_MODE_PREF_KEY, enabled).apply();
         XLog.tag(TAG).d("Saved " + Constants.DOMAIN_BLACKLIST_ADVANCED_MODE_PREF_KEY + " = " + enabled);
+    }
+
+    /* Strict system Private DNS detection (for the domain blacklist hint) */
+
+    // Strict Private DNS (DoH/DoT, Android 9+) routes DNS queries through an
+    // encrypted channel instead of plain UDP/53, so the VPN's DNS interception
+    // never sees them and blacklisted domains may resolve anyway. Opportunistic
+    // mode ("auto") falls back to plain DNS and keeps the filter working, so
+    // only the strict mode ("on") triggers the warning.
+    public static boolean isStrictPrivateDnsEnabled(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return false;   // the setting does not exist before Android 9
+        }
+        try {
+            String mode = Settings.Global.getString(context.getContentResolver(), "private_dns_mode");
+            return "on".equals(mode);
+        } catch (Exception e) {
+            XLog.tag(TAG).w("Failed to read private DNS mode: %s", e.getMessage());
+            return false;
+        }
     }
 
     /* Last selected server (survives screen recreation) */

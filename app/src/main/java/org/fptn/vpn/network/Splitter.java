@@ -32,7 +32,6 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -58,7 +57,7 @@ public class Splitter {
     }
 
     private final Set<String> domains;
-    private final List<DomainWildcard> wildcardDomains;
+    private final DomainWildcardSet wildcardDomains;
     private final Bridge bridge;
 
     private final Map<Integer, Long> addresses;
@@ -70,11 +69,11 @@ public class Splitter {
     private final Thread ioThread;
     private volatile boolean running = true;
 
-    public Splitter(Set<String> domains, List<DomainWildcard> wildcardDomains,
+    public Splitter(Set<String> domains, DomainWildcardSet wildcardDomains,
                     Map<Integer, Long> addresses, Bridge bridge)
             throws IOException {
         this.domains = domains != null ? domains : Collections.emptySet();
-        this.wildcardDomains = wildcardDomains != null ? wildcardDomains : Collections.emptyList();
+        this.wildcardDomains = wildcardDomains != null ? wildcardDomains : DomainWildcardSet.of(null);
         this.addresses = addresses;
         this.bridge = bridge;
         this.selector = Selector.open();

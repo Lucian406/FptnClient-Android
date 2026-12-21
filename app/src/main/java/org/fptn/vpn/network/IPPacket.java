@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public final class IPPacket {
 
@@ -227,7 +228,7 @@ public final class IPPacket {
         }
         int[] cursor = {base + DNS_HEADER};
         String name = parseName(base, cursor);
-        return name.isEmpty() ? null : name.toLowerCase();
+        return name.isEmpty() ? null : name.toLowerCase(Locale.ROOT);
     }
 
     public List<InetAddress> getDnsAddresses() {
@@ -311,7 +312,7 @@ public final class IPPacket {
                 if (body + 5 + nameLength > extensionsEnd) {
                     return null;
                 }
-                return new String(data, body + 5, nameLength).toLowerCase();
+                return new String(data, body + 5, nameLength).toLowerCase(Locale.ROOT);
             }
             position = body + size;
         }

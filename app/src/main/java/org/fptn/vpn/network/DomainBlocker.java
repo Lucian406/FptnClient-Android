@@ -25,17 +25,16 @@ import android.content.res.Resources;
 
 import com.elvishew.xlog.XLog;
 import org.fptn.vpn.R;
-import org.fptn.vpn.utils.SharedPrefUtils;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.IDN;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
@@ -49,24 +48,34 @@ public class DomainBlocker {
 
     private static final int[] SPLIT_TUNNEL_DOMAIN_ARRAYS = {R.array.split_tunnel_domains};
 
+    // Built-in lists: ad-block feed + detector arrays. Never overridden by user rules.
     private final Set<String> blockedDomains;
     private final Set<String> allowedDomains;
-    private final List<DomainWildcard> blockedWildcards;
-    private final List<DomainWildcard> allowedWildcards;
+    // User blacklist — checked before the built-in lists at every level, so an
+    // explicit user rule can never be vetoed by the ad-block protection allowlist.
+    private final Set<String> userBlockedDomains;
+    private final DomainWildcardSet blockedWildcards;
+    private final DomainWildcardSet allowedWildcards;
+    private final DomainWildcardSet userBlockedWildcards;
     private final boolean advancedModeEnabled;
 
     public DomainBlocker(Context context, boolean adBlockEnabled, String domainBlacklist,
                          boolean blockDetectorDomains, boolean advancedModeEnabled) {
         this.advancedModeEnabled = advancedModeEnabled;
         blockedDomains = new HashSet<>();
+        userBlockedDomains = new HashSet<>();
         allowedDomains = new HashSet<>();
-        blockedWildcards = new ArrayList<>();
-        allowedWildcards = new ArrayList<>();
+        List<DomainWildcard> userWildcardList = new ArrayList<>();
+        List<DomainWildcard> detectorWildcardList = new ArrayList<>();
+        List<DomainWildcard> allowedWildcardList = new ArrayList<>();
         for (String domain : context.getResources().getStringArray(R.array.allowed_domains)) {
-            String d = domain.trim().toLowerCase();
+            String d = normalizeDomain(domain);
+            if (d == null) {
+                continue;
+            }
             if (advancedModeEnabled && d.contains("*")) {
                 DomainWildcard w = DomainWildcard.compile(DomainWildcard.idnWithWildcards(d));
-                if (w != null) allowedWildcards.add(w);
+                if (w != null) allowedWildcardList.add(w);
             } else if (d.contains(".")) {
                 allowedDomains.add(d);
             }
@@ -75,75 +84,129 @@ public class DomainBlocker {
             blockedDomains.addAll(loadBlocklist(context));
         }
         ParsedDomains parsed = parseDomains(domainBlacklist, advancedModeEnabled);
-        blockedDomains.addAll(parsed.exact);
-        blockedWildcards.addAll(parsed.wildcards);
+        userBlockedDomains.addAll(parsed.exact);
+        userWildcardList.addAll(parsed.wildcards);
         if (blockDetectorDomains) {
             for (int arrayId : SPLIT_TUNNEL_DOMAIN_ARRAYS) {
                 for (String domain : context.getResources().getStringArray(arrayId)) {
-                    String d = domain.trim().toLowerCase();
+                    String d = normalizeDomain(domain);
+                    if (d == null) {
+                        continue;
+                    }
                     if (advancedModeEnabled && d.contains("*")) {
                         DomainWildcard w = DomainWildcard.compile(DomainWildcard.idnWithWildcards(d));
-                        if (w != null) blockedWildcards.add(w);
+                        if (w != null) detectorWildcardList.add(w);
                     } else if (d.contains(".")) {
                         blockedDomains.add(d);
                     }
                 }
             }
         }
-        XLog.tag(TAG).i("Blocklist DNS loaded [domains=%d, allowed=%d, wildcards=%d, allowedWildcards=%d, advanced=%b]",
+        userBlockedWildcards = DomainWildcardSet.of(userWildcardList);
+        blockedWildcards = DomainWildcardSet.of(detectorWildcardList);
+        allowedWildcards = DomainWildcardSet.of(allowedWildcardList);
+        XLog.tag(TAG).i("Blocklist DNS loaded [domains=%d, allowed=%d, wildcards=%d, allowedWildcards=%d, user=%d, userWildcards=%d, advanced=%b]",
                 blockedDomains.size(), allowedDomains.size(),
-                blockedWildcards.size(), allowedWildcards.size(), advancedModeEnabled);
+                detectorWildcardList.size(), allowedWildcardList.size(),
+                userBlockedDomains.size(), userWildcardList.size(), advancedModeEnabled);
     }
 
-    // Parses a user-entered domain list: newline/comma separated, optional
-    // "domain:" prefix (fptn desktop config format), invalid entries ignored.
+    // Trim, lowercase (locale-independent) and strip the trailing root dot.
+    // DNS names are compared as ASCII; Locale.ROOT avoids the Turkish
+    // dotless-i mapping ("I".toLowerCase() → "ı") that would silently break
+    // rule matching on tr/az devices.
+    public static String normalizeDomain(String domain) {
+        if (domain == null) {
+            return null;
+        }
+        String d = domain.trim().toLowerCase(Locale.ROOT);
+        if (d.endsWith(".")) {
+            d = d.substring(0, d.length() - 1);
+        }
+        return d.isEmpty() ? null : d;
+    }
+
+    // Normalizes ONE user-entered rule: optional "domain:" prefix (fptn desktop
+    // format), trailing root dot and — in advanced mode — a leading zone dot
+    // (".ru" → "ru"). IDN-converts non-ASCII (Cyrillic, Arabic, …) to Punycode;
+    // '*' wildcard rules are advanced-mode only. Rejects entries that could
+    // never match a real hostname (URLs, spaces, empty labels) and returns null
+    // for them. The blacklist and the split-tunnel bypass list share this grammar.
+    public static String normalizeRule(String raw, boolean advancedMode) {
+        if (raw == null) {
+            return null;
+        }
+        String d = normalizeDomain(raw);
+        if (d == null) {
+            return null;
+        }
+        if (d.startsWith("domain:")) {
+            d = normalizeDomain(d.substring("domain:".length()));
+            if (d == null) {
+                return null;
+            }
+        }
+        if (d.indexOf('*') >= 0 && !advancedMode) {
+            return null;   // wildcards are an advanced-mode feature
+        }
+        if (advancedMode && d.startsWith(".")) {
+            d = normalizeDomain(d.substring(1));
+            if (d == null) {
+                return null;
+            }
+        }
+        if (d.indexOf("..") >= 0) {
+            return null;   // empty label — "example..com"
+        }
+        if (!advancedMode && d.indexOf('.') < 0) {
+            return null;   // bare zones need advanced mode
+        }
+        // Reject obvious non-hostnames (URLs, spaces, separators); non-ASCII
+        // passes through and is validated by the IDN conversion below.
+        for (int i = 0; i < d.length(); i++) {
+            char c = d.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                    || c == '.' || c == '-' || c == '_' || c == '*'
+                    || c >= 0x80;
+            if (!ok) {
+                return null;
+            }
+        }
+        return DomainWildcard.idnWithWildcards(d);
+    }
+
     // holder for parsed exact domains + wildcard patterns
     private static final class ParsedDomains {
         final Set<String> exact = new HashSet<>();
         final List<DomainWildcard> wildcards = new ArrayList<>();
     }
 
-    // Parses a user-entered domain list: newline/comma separated, optional
-    // "domain:" prefix (fptn desktop config format), invalid entries ignored.
-    // Advanced mode also extracts '*' wildcard patterns into a separate list.
+    // Parses a user-entered domain list: newline/comma separated. Entries that
+    // can never match are logged and skipped, so a typo never silently eats
+    // the whole rule.
     private static ParsedDomains parseDomains(String text, boolean advancedModeEnabled) {
         ParsedDomains result = new ParsedDomains();
         if (text == null) {
             return result;
         }
         for (String entry : text.split("[\n,]")) {
-            String domain = entry.trim().toLowerCase();
-            if (domain.startsWith("domain:")) {
-                domain = domain.substring("domain:".length()).trim();
+            if (entry.trim().isEmpty()) {
+                continue;
             }
-            if (advancedModeEnabled) {
-                // Allow leading dot for zones: ".ru" → "ru"
-                if (domain.startsWith(".")) {
-                    domain = domain.substring(1);
-                }
-                if (domain.isEmpty()) {
-                    continue;
-                }
-                // Convert Cyrillic/CJK/Arabic to Punycode — '*' wildcards survive the conversion
-                try {
-                    domain = DomainWildcard.idnWithWildcards(domain);
-                } catch (IllegalArgumentException e) {
-                    continue;
-                }
-                // Accept both full domains AND bare zones; entries with '*' become wildcards
-                if (domain.contains("*")) {
-                    DomainWildcard w = DomainWildcard.compile(domain);
-                    if (w != null) {
-                        result.wildcards.add(w);
-                    }
+            String rule = normalizeRule(entry, advancedModeEnabled);
+            if (rule == null) {
+                XLog.tag(TAG).w("Domain blacklist: ignoring invalid entry [%s]", entry.trim());
+                continue;
+            }
+            if (rule.indexOf('*') >= 0) {
+                DomainWildcard w = DomainWildcard.compile(rule);
+                if (w != null) {
+                    result.wildcards.add(w);
                 } else {
-                    result.exact.add(domain);
+                    XLog.tag(TAG).w("Domain blacklist: ignoring invalid wildcard [%s]", entry.trim());
                 }
             } else {
-                // Original logic: only full domains with a dot
-                if (domain.contains(".")) {
-                    result.exact.add(domain);
-                }
+                result.exact.add(rule);
             }
         }
         return result;
@@ -180,16 +243,22 @@ public class DomainBlocker {
                 IPPacket.FLAG_RST | IPPacket.FLAG_ACK, 0, null, 0, 0);
     }
 
+    // Checks a domain and its parents against a split-tunnel bypass list.
+    // Bare-TLD rules DO match here by design — bypassing a whole zone
+    // ("th", "tm") is a supported advanced-mode use case.
     public static boolean matches(Set<String> rules, String domain) {
         return matches(rules, null, domain);   // delegate — backward compat
     }
 
-    // overload with wildcard list (for Splitter)
-    public static boolean matches(Set<String> rules, List<DomainWildcard> wildcardRules, String domain) {
+    // overload with wildcard index (for Splitter)
+    public static boolean matches(Set<String> rules, DomainWildcardSet wildcardRules, String domain) {
         if (domain == null) {
             return false;
         }
-        String d = domain;
+        String d = normalizeDomain(domain);
+        if (d == null) {
+            return false;
+        }
         while (d.contains(".")) {
             if (rules.contains(d)) {
                 return true;
@@ -199,21 +268,21 @@ public class DomainBlocker {
         if (rules.contains(d)) {
             return true;
         }
-        if (wildcardRules != null && !wildcardRules.isEmpty()) {
-            return DomainWildcard.matchesAny(wildcardRules, domain);
-        }
-        return false;
+        return wildcardRules != null && wildcardRules.matchesAny(domain);
     }
 
-    // Checks domain, all parent domains, AND the bare TLD against blocklist.
-    // e.g. "sub.ads.example.com" matches if "ads.example.com", "example.com", or "com" is blocked.
-    // Allowlist is checked at each level first, so the most specific rule wins:
-    // allowing "example.com" still blocks "ads.example.com" if that is on the blocklist.
+    // Checks domain, all parent domains, AND the bare TLD against the rules.
+    // e.g. "sub.ads.example.com" matches if "ads.example.com", "example.com",
+    // or (advanced mode) "com" is blocked.
+    // Per level the order is: user rule → built-in allowlist → built-in
+    // blocklist. The most specific rule wins, but the user always wins the
+    // tie: the blacklist exists to block, so no built-in list may veto it.
     private boolean isDomainBlocked(String domain) {
-        if (domain == null) return false;
-        // Phase 1: exact walk (allow + block per level, most-specific wins)
-        String d = domain;
+        String d = normalizeDomain(domain);
+        if (d == null) return false;
+        // Phase 1: exact walk, most-specific level first
         while (d.contains(".")) {
+            if (userBlockedDomains.contains(d)) return true;
             if (allowedDomains.contains(d)) return false;
             if (blockedDomains.contains(d)) return true;
             int dot = d.indexOf('.');
@@ -221,13 +290,15 @@ public class DomainBlocker {
         }
         // Bare TLD check — only active in advanced mode to avoid false positives
         if (advancedModeEnabled) {
+            if (userBlockedDomains.contains(d)) return true;
             if (allowedDomains.contains(d)) return false;
             if (blockedDomains.contains(d)) return true;
         }
-        // Phase 2: wildcard fallback (only if no exact rule matched) — NEW
+        // Phase 2: wildcard fallback (only if no exact rule matched)
         if (advancedModeEnabled) {
-            if (DomainWildcard.matchesAny(allowedWildcards, domain)) return false;
-            if (DomainWildcard.matchesAny(blockedWildcards, domain)) return true;
+            if (userBlockedWildcards.matchesAny(d)) return true;
+            if (allowedWildcards.matchesAny(d)) return false;
+            if (blockedWildcards.matchesAny(d)) return true;
         }
         return false;
     }
@@ -247,8 +318,8 @@ public class DomainBlocker {
                 if (commentIdx >= 0) {
                     line = line.substring(0, commentIdx);
                 }
-                line = line.trim().toLowerCase();
-                if (line.isEmpty()) {
+                line = normalizeDomain(line);
+                if (line == null) {
                     continue;
                 }
 

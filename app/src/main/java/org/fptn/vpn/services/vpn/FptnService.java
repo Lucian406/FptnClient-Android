@@ -112,6 +112,7 @@ import kotlin.Triple;
 import lombok.Getter;
 
 import org.fptn.vpn.network.DomainWildcard;
+import org.fptn.vpn.network.DomainWildcardSet;
 
 @SuppressLint("VpnServicePolicy")
 public class FptnService extends VpnService {
@@ -146,7 +147,7 @@ public class FptnService extends VpnService {
     private volatile int cachedDnsServersServerId = -1;
 
     private volatile Set<String> bypassDomains = null;
-    private volatile List<DomainWildcard> bypassWildcards = null;
+    private volatile DomainWildcardSet bypassWildcards = null;
     private final Map<Integer, Long> bypassAddresses = new ConcurrentHashMap<>();
 
     private volatile boolean restoringSession = false;
@@ -1125,38 +1126,29 @@ public class FptnService extends VpnService {
             Set<String> domains = new HashSet<>();
             List<DomainWildcard> wildcards = new ArrayList<>();
             for (String domain : SharedPrefUtils.getSplitTunnelDomains(this).split("[\n,]")) {
-                String d = domain.trim().toLowerCase();
-                if (d.startsWith("domain:")) {
-                    d = d.substring("domain:".length()).trim();
+                if (domain.trim().isEmpty()) {
+                    continue;
                 }
-
-                if (splitTunnelAdvancedEnabled) {
-                    if (d.startsWith(".")) {
-                        d = d.substring(1);
-                    }
-                    if (d.isEmpty()) continue;
-                    try {
-                        d = DomainWildcard.idnWithWildcards(d);   // preserve '*'
-                    } catch (IllegalArgumentException e) {
-                        continue;
-                    }
-                    if (d.contains("*")) {
-                        DomainWildcard w = DomainWildcard.compile(d);
-                        if (w != null) wildcards.add(w);
-                    } else {
-                        domains.add(d);
-                    }
+                // Same grammar as the blacklist rules: "domain:" prefix, trailing
+                // dot, leading zone dot and IDN→Punycode in advanced mode;
+                // invalid entries are logged and skipped.
+                String d = DomainBlocker.normalizeRule(domain, splitTunnelAdvancedEnabled);
+                if (d == null) {
+                    XLog.tag(TAG).w("Split tunnel domains: ignoring invalid entry [%s]", domain.trim());
+                    continue;
+                }
+                if (d.indexOf('*') >= 0) {
+                    DomainWildcard w = DomainWildcard.compile(d);
+                    if (w != null) wildcards.add(w);
                 } else {
-                    if (d.contains(".")) {
-                        domains.add(d);
-                    }
+                    domains.add(d);
                 }
             }
             bypassDomains = domains;
-            bypassWildcards = wildcards;
+            bypassWildcards = DomainWildcardSet.of(wildcards);
         }
         Set<String> connectionDomains = (useDetectorDomains && splitTunnelEnabled) ? bypassDomains : null;
-        List<DomainWildcard> connectionWildcards = (useDetectorDomains && splitTunnelEnabled) ? bypassWildcards : null;
+        DomainWildcardSet connectionWildcards = (useDetectorDomains && splitTunnelEnabled) ? bypassWildcards : null;
 
         boolean adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(this);
         boolean domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(this);

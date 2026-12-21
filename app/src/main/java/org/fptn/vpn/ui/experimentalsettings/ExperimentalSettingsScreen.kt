@@ -107,6 +107,7 @@ fun ExperimentalSettingsScreen(
     val isTv = remember { context.isTv() }
     var showShareDialog by remember { mutableStateOf(false) }
     var showDomainBlacklistDialog by remember { mutableStateOf(false) }
+    val strictPrivateDns = remember { SharedPrefUtils.isStrictPrivateDnsEnabled(context) }
 
     var killSwitchEnabled by remember { mutableStateOf(SharedPrefUtils.getKillSwitchEnabled(context)) }
     var killSwitchOnNetworkChange by remember { mutableStateOf(SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(context)) }
@@ -352,7 +353,17 @@ fun ExperimentalSettingsScreen(
                         SharedPrefUtils.saveDomainBlacklistAdvancedModeEnabled(context, it)
                     },
                 )
-                
+
+                if (domainBlacklistEnabled && strictPrivateDns) {
+                    Text(
+                        text = stringResource(R.string.domain_blacklist_private_dns_warning),
+                        color = White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+
                 CardDescription(stringResource(R.string.domain_blacklist_advanced_description))
             }
 
