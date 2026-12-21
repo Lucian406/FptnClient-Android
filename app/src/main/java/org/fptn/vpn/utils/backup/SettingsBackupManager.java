@@ -97,6 +97,7 @@ public final class SettingsBackupManager {
         Boolean favoritesEnabled;
         Boolean autoFavoritesEnabled;
         Boolean autoFallbackFavoritesEnabled;
+        Boolean hideShareButton;
     }
 
     private static class BackupAppRule {
@@ -147,6 +148,7 @@ public final class SettingsBackupManager {
         settings.favoritesEnabled = SharedPrefUtils.getFavoritesEnabled(context);
         settings.autoFavoritesEnabled = SharedPrefUtils.getAutoFavoritesEnabled(context);
         settings.autoFallbackFavoritesEnabled = SharedPrefUtils.getAutoFallbackFavoritesEnabled(context);
+        settings.hideShareButton = SharedPrefUtils.getHideShareButton(context);
 
         backup.settings = settings;
 
@@ -285,6 +287,9 @@ public final class SettingsBackupManager {
         }
         if (settings.autoFallbackFavoritesEnabled != null) {
             SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, settings.autoFallbackFavoritesEnabled);
+        }
+        if (settings.hideShareButton != null) {
+            SharedPrefUtils.saveHideShareButton(context, settings.hideShareButton);
         }
 
         // TV overrides: force settings that make sense for TV, regardless of what
