@@ -84,7 +84,7 @@ import inet.ipaddr.IPAddressString;
 import lombok.Getter;
 import lombok.Setter;
 
-import org.fptn.vpn.network.DomainWildcard;
+import org.fptn.vpn.network.DomainWildcardSet;
 
 public class FptnConnection extends Thread implements Splitter.Bridge {
     private static final String TAG = FptnConnection.class.getSimpleName();
@@ -154,7 +154,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final ConnectivityManager connectivityManager;
     private final DomainBlocker domainBlocker; // null when ad blocking and domain blacklist are disabled
     private final Set<String> bypassDomains; // null when split tunneling is off
-    private final List<DomainWildcard> bypassWildcards; // null when split tunneling is off
+    private final DomainWildcardSet bypassWildcards; // null when split tunneling is off
     private final Map<Integer, Long> bypassAddresses; // outlives reconnects
     private volatile Splitter splitter;
     private final String customDnsIpv4; // null when custom DNS is disabled
@@ -180,7 +180,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                           final ConnectivityManager connectivityManager,
                           final DomainBlocker domainBlocker,
                           final Set<String> bypassDomains,
-                          final List<DomainWildcard> bypassWildcards,
+                          final DomainWildcardSet bypassWildcards,
                           final Map<Integer, Long> bypassAddresses,
                           final String customDnsIpv4,
                           final DnsServers preFetchedDnsServers) {

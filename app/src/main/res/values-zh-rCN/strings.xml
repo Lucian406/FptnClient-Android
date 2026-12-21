@@ -234,6 +234,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_list_link">域名列表</string>
     <string name="domain_blacklist_enable">拦截列表中的域名</string>
     <string name="domain_blacklist_hint">example.com</string>
+    <string name="domain_blacklist_private_dns_warning">系统设置中已启用私有 DNS (DoH) —— DNS 请求可能会绕过过滤。请在网络设置中将其关闭。</string>
     <string name="domain_blacklist_advanced_enable">高级</string>
     <string name="domain_blacklist_advanced_description">拦截整个域名区域 (TLD,例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。此模式下也支持通配符 (*)：*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)，kaspersky*.com 匹配 kaspersky1.com 等，*-ads.example.com 匹配 doubleclick-ads.example.com 及其子域名。请谨慎使用 —— 错误设置可能导致应用无法工作。</string>
 

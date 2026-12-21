@@ -213,6 +213,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_list_link">Список доменов</string>
     <string name="domain_blacklist_enable">Блокировать домены из списка</string>
     <string name="domain_blacklist_hint">example.com</string>
+    <string name="domain_blacklist_private_dns_warning">В системе включён Приватный DNS (DoH) — DNS-запросы могут обходить фильтрацию. Отключите его в настройках сети.</string>
     <string name="domain_blacklist_advanced_enable">Продвинутый</string>
     <string name="domain_blacklist_advanced_description">Блокировка целых доменных зон (TLD, например .cn или cn — с точкой или без) и доменов на любом языке (IDN). В этом режиме работают и шаблоны со звёздочкой (*): *google* найдёт любой домен, содержащий google (google.com, mail.google.com), kaspersky*.com — kaspersky1.com и похожие, *-ads.example.com — doubleclick-ads.example.com и его поддомены. Используйте с осторожностью — неверная настройка может сломать приложения.</string>
 
