@@ -204,14 +204,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="ad_block_enable">مسدودسازی تبلیغات و ردیاب‌ها</string>
 
     <string name="split_tunnel_title">تونل تفکیک‌شده:</string>
-    <string name="split_tunnel_enable">فعال‌سازی تونل تفکیک‌شده برای دامنه‌های فهرست</string>
+    <string name="split_tunnel_enable">فعال‌سازی تونل تفکیک‌شده</string>
     <string name="split_tunnel_description">ترافیک دامنه‌های فهرست‌شده از تونل VPN خارج می‌شود. کل مناطق دامنه (TLD، مثلاً .ru یا ru — با نقطه یا بدون) و دامنه‌ها به هر زبانی (IDN) پشتیبانی می‌شوند. الگوهای عام با * هم کار می‌کنند: در الگوی بدون نقطه، * هر کاراکتری از جمله نقطه را می‌گیرد — *google* دامنه‌هایی مثل google.com، mail.google.com و mygoogleapp.com را می‌گیرد؛ در الگوی دارای نقطه، * از نقطه عبور نمی‌کند — kaspersky*.com دامنه‌هایی مثل kaspersky1.com و *-ads.example.com دامنه‌هایی مثل doubleclick-ads.example.com و زیردامنه‌هایش را می‌گیرد. TLD، IDN و الگوهای عام باید به فهرست دامنه‌ها اضافه شوند. با احتیاط استفاده کنید — تنظیم اشتباه ممکن است برنامه‌ها را از کار بیندازد.</string>
     <string name="split_tunnel_list_link">فهرست دامنه‌ها و قواعد</string>
 
     <string name="domain_blacklist_title">لیست سیاه دامنه‌ها:</string>
     <string name="domain_blacklist_description">دامنه‌های فهرست‌شده و زیردامنه‌های آن‌ها را مسدود می‌کند. مسدود کردن کل مناطق دامنه (TLD، مثلاً .cn یا cn — با نقطه یا بدون) و دامنه‌ها به هر زبانی (IDN). الگوهای عام با * هم کار می‌کنند: *google* هر دامنه‌ای شامل google را می‌گیرد (google.com، mail.google.com)، kaspersky*.com دامنه‌هایی مثل kaspersky1.com و *-ads.example.com دامنه‌هایی مثل doubleclick-ads.example.com و زیردامنه‌هایش را. با احتیاط استفاده کنید — تنظیم اشتباه ممکن است برنامه‌ها را از کار بیندازد. DNS خصوصی (DoH) را در تنظیمات سیستم خاموش کنید، وگرنه فیلترینگ دور زده می‌شود.</string>
     <string name="domain_blacklist_list_link">فهرست دامنه‌ها و قواعد</string>
-    <string name="domain_blacklist_enable">مسدودسازی دامنه‌های فهرست</string>
+    <string name="domain_blacklist_enable">مسدودسازی دامنه‌ها</string>
     <string name="domain_blacklist_hint">example.com</string>
     <string name="domain_blacklist_private_dns_warning">Private DNS (DoH) در تنظیمات سیستم فعال است — ممکن است درخواست‌های DNS از فیلترینگ عبور کنند. آن را در تنظیمات شبکه خاموش کنید.</string>
 
