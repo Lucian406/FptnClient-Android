@@ -87,7 +87,6 @@ fun PerAppVpnModeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by remember { mutableStateOf(viewModel.showSystemApps) }
     var splitTunnelEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsEnabled(context)) }
-    var splitTunnelAdvancedEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsAdvancedModeEnabled(context)) }
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
 
@@ -205,43 +204,13 @@ fun PerAppVpnModeScreen(
                         onCheckedChange = {
                             splitTunnelEnabled = it
                             SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, it)
-                            
-                            if (!it) {
-                                splitTunnelAdvancedEnabled = false
-                                SharedPrefUtils.saveSplitTunnelDomainsAdvancedModeEnabled(context, false)
-                            }
                         },
                         interactionSource = splitTunnelSwitchInteractions,
                     )
                 }
 
-                val advancedSwitchInteractions = remember { MutableInteractionSource() }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                        .tvFocusHighlight(interactionSource = advancedSwitchInteractions, cornerRadius = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.split_tunnel_advanced_enable),
-                        color = if (splitTunnelEnabled) White else White.copy(alpha = 0.5f),
-                        fontSize = 14.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = splitTunnelAdvancedEnabled,
-                        enabled = splitTunnelEnabled,
-                        onCheckedChange = {
-                            splitTunnelAdvancedEnabled = it
-                            SharedPrefUtils.saveSplitTunnelDomainsAdvancedModeEnabled(context, it)
-                        },
-                        interactionSource = advancedSwitchInteractions,
-                    )
-                }
-
                 Text(
-                    text = stringResource(R.string.split_tunnel_advanced_description),
+                    text = stringResource(R.string.split_tunnel_description),
                     color = White.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

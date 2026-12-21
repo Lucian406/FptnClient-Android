@@ -120,7 +120,6 @@ fun ExperimentalSettingsScreen(
     var allowLandscape by remember { mutableStateOf(SharedPrefUtils.getAllowLandscape(context)) }
     var adBlockEnabled by remember { mutableStateOf(SharedPrefUtils.getAdBlockEnabled(context)) }
     var domainBlacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getDomainBlacklistEnabled(context)) }
-    var domainBlacklistAdvancedEnabled by remember { mutableStateOf(SharedPrefUtils.getDomainBlacklistAdvancedModeEnabled(context)) }
     var reconnectOnChangeNetworkType by remember { mutableStateOf(SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(context)) }
     var reconnectOnChangeIp by remember { mutableStateOf(SharedPrefUtils.getReconnectOnChangeIPEnabled(context)) }
     var attemptsCountProgress by remember { mutableFloatStateOf(initialAttemptsCountProgress(context)) }
@@ -150,7 +149,6 @@ fun ExperimentalSettingsScreen(
         showTrafficChart = true
         adBlockEnabled = true
         domainBlacklistEnabled = true
-        domainBlacklistAdvancedEnabled = false
         reconnectOnChangeNetworkType = true
         reconnectOnChangeIp = true
         attemptsCountProgress = 2f
@@ -177,7 +175,6 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveAdBlockEnabled(context, true)
         SharedPrefUtils.saveDomainBlacklistEnabled(context, true)
         SharedPrefUtils.saveDomainBlacklistDomains(context, Constants.DOMAIN_BLACKLIST_DEFAULT)
-        SharedPrefUtils.saveDomainBlacklistAdvancedModeEnabled(context, false)
         SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeIPEnabled(context, true)
@@ -336,21 +333,6 @@ fun ExperimentalSettingsScreen(
                     onCheckedChange = {
                         domainBlacklistEnabled = it
                         SharedPrefUtils.saveDomainBlacklistEnabled(context, it)
-                        
-                        if (!it) {
-                            domainBlacklistAdvancedEnabled = false
-                            SharedPrefUtils.saveDomainBlacklistAdvancedModeEnabled(context, false)
-                        }
-                    },
-                )
-
-                SwitchRow(
-                    text = stringResource(R.string.domain_blacklist_advanced_enable),
-                    checked = domainBlacklistAdvancedEnabled,
-                    enabled = domainBlacklistEnabled,
-                    onCheckedChange = {
-                        domainBlacklistAdvancedEnabled = it
-                        SharedPrefUtils.saveDomainBlacklistAdvancedModeEnabled(context, it)
                     },
                 )
 
@@ -363,8 +345,6 @@ fun ExperimentalSettingsScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-
-                CardDescription(stringResource(R.string.domain_blacklist_advanced_description))
             }
 
             ExperimentalCard {

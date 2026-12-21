@@ -204,18 +204,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="split_tunnel_title">Раздельный туннель:</string>
     <string name="split_tunnel_enable">Включить раздельное туннелирование для доменов из списка</string>
-    <string name="split_tunnel_list_link">Список доменов</string>
-    <string name="split_tunnel_advanced_enable">Продвинутый</string>
-    <string name="split_tunnel_advanced_description">Обход целых доменных зон (TLD, например .ru или ru — с точкой или без) и доменов на любом языке (IDN). В этом режиме работают и шаблоны со звёздочкой (*): в шаблоне без точек * — любые символы, включая точки: *google* найдёт google.com, mail.google.com и mygoogleapp.com; в шаблоне с точками * не переходит через точку: kaspersky*.com найдёт kaspersky1.com, а *-ads.example.com — doubleclick-ads.example.com и его поддомены.\n\nРекомендуется в России, Иране, Китае и других странах с цензурой — иначе локальные домены не будут обходить туннель, и государство может заблокировать VPN-соединение. TLD, IDN и шаблоны со звёздочкой нужно добавить в список доменов.</string>
+    <string name="split_tunnel_description">Трафик доменов из списка идёт вне VPN-туннеля. Поддерживаются целые доменные зоны (TLD, например .ru или ru — с точкой или без) и домены на любом языке (IDN). Работают и шаблоны со звёздочкой (*): в шаблоне без точек * — любые символы, включая точки: *google* найдёт google.com, mail.google.com и mygoogleapp.com; в шаблоне с точками * не переходит через точку: kaspersky*.com найдёт kaspersky1.com, а *-ads.example.com — doubleclick-ads.example.com и его поддомены. TLD, IDN и шаблоны со звёздочкой нужно добавить в список доменов. Используйте с осторожностью — неверная настройка может сломать приложения.</string>
+    <string name="split_tunnel_list_link">Список доменов и правил</string>
 
     <string name="domain_blacklist_title">Черный список доменов:</string>
-    <string name="domain_blacklist_description">Блокирует указанные домены и их поддомены. Отключите приватный DNS (DoH) в системных настройках — иначе фильтрация не сработает.</string>
-    <string name="domain_blacklist_list_link">Список доменов</string>
+    <string name="domain_blacklist_description">Блокирует указанные домены и их поддомены. Блокировка целых доменных зон (TLD, например .cn или cn — с точкой или без) и доменов на любом языке (IDN). Работают и шаблоны со звёздочкой (*): *google* найдёт любой домен, содержащий google (google.com, mail.google.com), kaspersky*.com — kaspersky1.com и похожие, *-ads.example.com — doubleclick-ads.example.com и его поддомены. Используйте с осторожностью — неверная настройка может сломать приложения. Отключите приватный DNS (DoH) в системных настройках — иначе фильтрация не сработает.</string>
+    <string name="domain_blacklist_list_link">Список доменов и правил</string>
     <string name="domain_blacklist_enable">Блокировать домены из списка</string>
     <string name="domain_blacklist_hint">example.com</string>
     <string name="domain_blacklist_private_dns_warning">В системе включён Приватный DNS (DoH) — DNS-запросы могут обходить фильтрацию. Отключите его в настройках сети.</string>
-    <string name="domain_blacklist_advanced_enable">Продвинутый</string>
-    <string name="domain_blacklist_advanced_description">Блокировка целых доменных зон (TLD, например .cn или cn — с точкой или без) и доменов на любом языке (IDN). В этом режиме работают и шаблоны со звёздочкой (*): *google* найдёт любой домен, содержащий google (google.com, mail.google.com), kaspersky*.com — kaspersky1.com и похожие, *-ads.example.com — doubleclick-ads.example.com и его поддомены. Используйте с осторожностью — неверная настройка может сломать приложения.</string>
 
     <string name="custom_dns_title">Пользовательский DNS:</string>
     <string name="custom_dns_description">Использовать пользовательский DNS.</string>
