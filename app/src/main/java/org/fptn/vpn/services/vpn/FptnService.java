@@ -1071,10 +1071,15 @@ public class FptnService extends VpnService {
 
         boolean reconnectOnChangeIPEnabled = SharedPrefUtils.getReconnectOnChangeIPEnabled(this);
         boolean reconnectOnChangeNetworkTypeEnabled = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(this);
-        if (reconnectOnChangeIPEnabled || reconnectOnChangeNetworkTypeEnabled) {
+        boolean killSwitchOnNetworkChange = SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(this);
+        // The network kill-switch shares this callback and needs the same monitoring:
+        // without the registration it could never fire when every reconnect setting is
+        // off, and without the baseline type below it would read UNKNOWN -> active as a
+        // change and block right after connecting (works for Wi-Fi, cellular, Ethernet).
+        if (reconnectOnChangeIPEnabled || reconnectOnChangeNetworkTypeEnabled || killSwitchOnNetworkChange) {
             registerNetworkCallback();
 
-            if (reconnectOnChangeNetworkTypeEnabled) {
+            if (reconnectOnChangeNetworkTypeEnabled || killSwitchOnNetworkChange) {
                 networkType = NetworkUtils.getActiveNetworkType(connectivityManager);
             }
 
@@ -1082,7 +1087,7 @@ public class FptnService extends VpnService {
                 currentIPAddress = NetworkUtils.getCurrentIPAddress();
             }
         } else {
-            XLog.tag(TAG).d("Network change reconnect disabled in settings");
+            XLog.tag(TAG).d("Network change monitoring disabled in settings");
         }
         int delayBetweenAttempts = SharedPrefUtils.getDelayBetweenReconnect(this);
 
