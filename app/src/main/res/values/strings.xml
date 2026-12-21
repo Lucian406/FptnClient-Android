@@ -299,14 +299,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="ad_block_enable">Block ads and trackers</string>
 
     <string name="split_tunnel_title">Split Tunneling:</string>
-    <string name="split_tunnel_enable">Enable split tunneling for domains from the list</string>
+    <string name="split_tunnel_enable">Enable split tunneling</string>
     <string name="split_tunnel_description">Traffic to the listed domains bypasses the VPN tunnel. Whole domain zones (TLD, e.g. .ru or ru — with or without dot) and domains in any language (IDN) are supported. Wildcards (*) work too: in a dotless pattern * matches anything, including dots — *google* matches google.com, mail.google.com and mygoogleapp.com; in a pattern with dots * stays within a single label — kaspersky*.com matches kaspersky1.com, *-ads.example.com matches doubleclick-ads.example.com and its subdomains. TLDs, IDNs and wildcard patterns must be added to the domain list. Use with caution — wrong setup may break apps.</string>
     <string name="split_tunnel_list_link">Domain list and rules</string>
 
     <string name="domain_blacklist_title">Domain Blacklist:</string>
     <string name="domain_blacklist_description">Blocks the listed domains and their subdomains. Block entire domain zones (TLD, e.g. .cn or cn — with or without dot) and domains in any language (IDN). Wildcards (*) work too: *google* matches any domain containing google (google.com, mail.google.com), kaspersky*.com matches kaspersky1.com and similar, *-ads.example.com matches doubleclick-ads.example.com and its subdomains. Use with caution — wrong setup may break apps. Disable Private DNS (DoH) in system settings or filtering is bypassed.</string>
     <string name="domain_blacklist_list_link">Domain list and rules</string>
-    <string name="domain_blacklist_enable">Block domains from the list</string>
+    <string name="domain_blacklist_enable">Block listed domains</string>
     <string name="domain_blacklist_hint">example.com</string>
     <string name="domain_blacklist_private_dns_warning">Private DNS (DoH) is enabled in system settings — DNS queries may bypass the filter. Turn it off in network settings.</string>
 
