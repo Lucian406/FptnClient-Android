@@ -1120,7 +1120,10 @@ public class FptnService extends VpnService {
 
         boolean useDetectorDomains = !serverEntity.isCensured();
         boolean splitTunnelEnabled = SharedPrefUtils.getSplitTunnelDomainsEnabled(this);
-        boolean splitTunnelAdvancedEnabled = SharedPrefUtils.getSplitTunnelDomainsAdvancedModeEnabled(this);
+        // The advanced rule engine (TLD zones, IDN, wildcards) is merged into the
+        // main split-tunnel toggle — always on. The stored preference is only
+        // kept for settings-backup compatibility with older releases.
+        boolean splitTunnelAdvancedEnabled = true;
 
         if (bypassDomains == null && useDetectorDomains && splitTunnelEnabled) {
             Set<String> domains = new HashSet<>();
@@ -1152,7 +1155,8 @@ public class FptnService extends VpnService {
 
         boolean adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(this);
         boolean domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(this);
-        boolean domainBlacklistAdvancedEnabled = SharedPrefUtils.getDomainBlacklistAdvancedModeEnabled(this);
+        // Advanced rule engine merged into the main blacklist toggle (see above).
+        boolean domainBlacklistAdvancedEnabled = true;
         String domainBlacklist = domainBlacklistEnabled ? SharedPrefUtils.getDomainBlacklistDomains(this) : null;
         DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, domainBlacklist,
                 useDetectorDomains && connectionDomains == null, domainBlacklistAdvancedEnabled);

@@ -225,18 +225,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="split_tunnel_title">分流 (Split Tunneling):</string>
     <string name="split_tunnel_enable">为列表中的域名启用分流</string>
-    <string name="split_tunnel_list_link">域名列表</string>
-    <string name="split_tunnel_advanced_enable">高级</string>
-    <string name="split_tunnel_advanced_description">绕过整个域名区域 (TLD,例如 .ru 或 ru —— 带点或不带) 和任何语言的域名 (IDN)。此模式下也支持通配符 (*)：不带点的模式中，* 匹配任意字符 (包括点)，例如 *google* 匹配 google.com、mail.google.com、mygoogleapp.com；带点的模式中，* 不越过点，例如 kaspersky*.com 匹配 kaspersky1.com，*-ads.example.com 匹配 doubleclick-ads.example.com 及其子域名。\n\n在俄罗斯、伊朗、中国及其他有审查的国家建议启用 —— 否则本地域名不会绕过隧道，且政府可能封锁 VPN 连接。TLD、IDN 和通配符模式需添加到域名列表中。</string>
+    <string name="split_tunnel_description">列表中域名的流量不经过 VPN 隧道。支持整个域名区域 (TLD,例如 .ru 或 ru —— 带点或不带) 和任何语言的域名 (IDN)。也支持通配符 (*)：不带点的模式中，* 匹配任意字符 (包括点)，例如 *google* 匹配 google.com、mail.google.com、mygoogleapp.com；带点的模式中，* 不越过点，例如 kaspersky*.com 匹配 kaspersky1.com，*-ads.example.com 匹配 doubleclick-ads.example.com 及其子域名。TLD、IDN 和通配符模式需添加到域名列表中。请谨慎使用 —— 错误设置可能导致应用无法工作。</string>
+    <string name="split_tunnel_list_link">域名与规则列表</string>
 
     <string name="domain_blacklist_title">域名黑名单:</string>
-    <string name="domain_blacklist_description">拦截所列域名及其子域名。请在系统设置中关闭私有 DNS (DoH),否则过滤会被绕过。</string>
-    <string name="domain_blacklist_list_link">域名列表</string>
+    <string name="domain_blacklist_description">拦截所列域名及其子域名。支持拦截整个域名区域 (TLD,例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。也支持通配符 (*)：*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)，kaspersky*.com 匹配 kaspersky1.com 等，*-ads.example.com 匹配 doubleclick-ads.example.com 及其子域名。请谨慎使用 —— 错误设置可能导致应用无法工作。请在系统设置中关闭私有 DNS (DoH),否则过滤会被绕过。</string>
+    <string name="domain_blacklist_list_link">域名与规则列表</string>
     <string name="domain_blacklist_enable">拦截列表中的域名</string>
     <string name="domain_blacklist_hint">example.com</string>
     <string name="domain_blacklist_private_dns_warning">系统设置中已启用私有 DNS (DoH) —— DNS 请求可能会绕过过滤。请在网络设置中将其关闭。</string>
-    <string name="domain_blacklist_advanced_enable">高级</string>
-    <string name="domain_blacklist_advanced_description">拦截整个域名区域 (TLD,例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。此模式下也支持通配符 (*)：*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)，kaspersky*.com 匹配 kaspersky1.com 等，*-ads.example.com 匹配 doubleclick-ads.example.com 及其子域名。请谨慎使用 —— 错误设置可能导致应用无法工作。</string>
 
     <string name="speed_notification_title">通知:</string>
     <string name="speed_notification_enable">状态栏显示连接速度</string>
