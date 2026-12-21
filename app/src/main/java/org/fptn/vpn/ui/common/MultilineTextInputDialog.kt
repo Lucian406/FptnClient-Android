@@ -21,13 +21,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.theme.Secondary
+import org.fptn.vpn.utils.isTv
 
 private val TOKEN_CLIPBOARD_PREFIXES = listOf("fptn:", "fptnb:")
 
@@ -52,6 +56,21 @@ fun MultilineTextInputDialog(
 ) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(initialText) }
+
+    // With a hardware keyboard (emulator, phones with a physical keyboard) focus can leak
+    // out of a Compose Dialog: an unhandled Enter/Enter-like key reaches the window behind
+    // the dialog, lands on its first focusable row and paints the yellow TV highlight there.
+    // Two guards: clear whatever focus the underlying screen still holds when the dialog
+    // opens (this composable's body runs in the SCREEN's composition, so LocalFocusManager
+    // here is the screen's manager), and auto-focus the text field itself on non-TV so
+    // keyboard events stay inside the dialog. On TV the field is not auto-focused — a
+    // focused multiline field would trap the D-pad — the buttons stay reachable instead.
+    val screenFocusManager = LocalFocusManager.current
+    val isTv = remember { context.isTv() }
+    val fieldFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        screenFocusManager.clearFocus()
+    }
 
     LaunchedEffect(importedText) {
         if (importedText != null) {
@@ -91,7 +110,7 @@ fun MultilineTextInputDialog(
                             placeholder = { Text(hint) },
                             minLines = 6,
                             maxLines = 10,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.focusRequester(fieldFocusRequester).fillMaxWidth(),
                         )
                         Row(
                             modifier = Modifier
@@ -124,8 +143,11 @@ fun MultilineTextInputDialog(
                         placeholder = { Text(hint) },
                         minLines = 6,
                         maxLines = 10,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.focusRequester(fieldFocusRequester).fillMaxWidth(),
                     )
+                }
+                LaunchedEffect(Unit) {
+                    if (!isTv) fieldFocusRequester.requestFocus()
                 }
             }
         },
