@@ -233,7 +233,6 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_list_link">域名与规则列表</string>
     <string name="domain_blacklist_enable">拦截域名</string>
     <string name="domain_blacklist_hint">example.com</string>
-    <string name="domain_blacklist_private_dns_warning">系统设置中已启用私有 DNS (DoH) —— DNS 请求可能会绕过过滤。请在网络设置中将其关闭。</string>
 
     <string name="speed_notification_title">通知:</string>
     <string name="speed_notification_enable">状态栏显示连接速度</string>

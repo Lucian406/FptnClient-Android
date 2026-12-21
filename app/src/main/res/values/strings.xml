@@ -308,7 +308,6 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_list_link">Domain list and rules</string>
     <string name="domain_blacklist_enable">Block listed domains</string>
     <string name="domain_blacklist_hint">example.com</string>
-    <string name="domain_blacklist_private_dns_warning">Private DNS (DoH) is enabled in system settings — DNS queries may bypass the filter. Turn it off in network settings.</string>
 
     <string name="speed_notification_title">Notification:</string>
     <string name="speed_notification_enable">Connection speed in status bar</string>
