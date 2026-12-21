@@ -213,7 +213,6 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_list_link">فهرست دامنه‌ها و قواعد</string>
     <string name="domain_blacklist_enable">مسدودسازی دامنه‌ها</string>
     <string name="domain_blacklist_hint">example.com</string>
-    <string name="domain_blacklist_private_dns_warning">Private DNS (DoH) در تنظیمات سیستم فعال است — ممکن است درخواست‌های DNS از فیلترینگ عبور کنند. آن را در تنظیمات شبکه خاموش کنید.</string>
 
     <string name="custom_dns_title">DNS سفارشی:</string>
     <string name="custom_dns_description">استفاده از DNS سفارشی.</string>

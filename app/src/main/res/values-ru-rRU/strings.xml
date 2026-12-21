@@ -212,7 +212,6 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_list_link">Список доменов и правил</string>
     <string name="domain_blacklist_enable">Блокировать домены</string>
     <string name="domain_blacklist_hint">example.com</string>
-    <string name="domain_blacklist_private_dns_warning">В системе включён Приватный DNS (DoH) — DNS-запросы могут обходить фильтрацию. Отключите его в настройках сети.</string>
 
     <string name="custom_dns_title">Пользовательский DNS:</string>
     <string name="custom_dns_description">Использовать пользовательский DNS.</string>
