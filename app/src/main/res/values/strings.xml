@@ -149,7 +149,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="play_market_link" translatable="false">https://play.google.com/store/apps/details?id=org.fptn.vpn</string>
     <string name="close_button_text">Close</string>
     <string name="share_via_message">Share via message</string>
-    <string name="sni_text_description">SNI — the website address sent when connecting to a VPN server. Specify a popular website accessible without VPN in your country.</string>
+    <string name="sni_text_description">SNI — the website address sent when connecting to a VPN server. Specify a popular website accessible without VPN in your country</string>
     <string name="your_current_sni">Your current SNI:</string>
     <string name="default_sni">samsung.com</string>
     <string name="sni_text_view_hint">New SNI</string>
@@ -255,7 +255,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
         ]]>
     </string>
     <string name="experimental_features_label">Additional settings</string>
-    <string name="experimental_features_info">Fine-tune connection behavior with additional settings.</string>
+    <string name="experimental_features_info">Fine-tune connection behavior with additional settings</string>
     <string name="reconnect_on_change">Reconnect on changing:</string>
     <string name="reconnect_on_change_network_type">of network type</string>
     <string name="reconnect_on_change_ip_address">of IP address</string>
@@ -269,7 +269,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="another_settings">Another settings:</string>
     <string name="quick_settings_tile_title">Quick toggle in notification shade</string>
-    <string name="quick_settings_tile_description">Adds a VPN toggle to Android\'s quick settings panel — control VPN without opening the app.</string>
+    <string name="quick_settings_tile_description">Adds a VPN toggle to Android\'s quick settings panel — control VPN without opening the app</string>
     <string name="quick_settings_tile_button">Add to quick settings</string>
     <string name="tile_already_added">Tile already added</string>
     <string name="tile_added_successfully">Tile added successfully</string>
@@ -280,14 +280,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="settings_reset_server_on_disconnect">Reset selected server after disconnect</string>
     <string name="settings_reset_server_on_exception">Reset server only on connection errors</string>
     <string name="favorites_settings_title">Favorite Servers:</string>
-    <string name="favorites_settings_description">Star servers in the list — favorites float to the top of the server menu, and Auto can connect only among them.</string>
+    <string name="favorites_settings_description">Star servers in the list — favorites float to the top of the server menu, and Auto can connect only among them</string>
     <string name="favorites_enable">Enable favorite servers</string>
     <string name="favorites_auto_only">Auto — favorites only</string>
     <string name="favorites_auto_fallback">Auto-switch to favorite servers</string>
-    <string name="favorites_auto_fallback_requires_fallback">Enable “Switch server on connection loss” in the “Auto-fallback to available servers” section.</string>
+    <string name="favorites_auto_fallback_requires_fallback">Enable “Switch server on connection loss” in the “Auto-fallback to available servers” section</string>
     <string name="searching_for_server">Searching for server...</string>
     <string name="custom_dns_title">Custom DNS:</string>
-    <string name="custom_dns_description">Use a custom DNS server.</string>
+    <string name="custom_dns_description">Use a custom DNS server</string>
     <string name="custom_dns_enable">Enable custom DNS</string>
     <string name="custom_dns_hint">DNS IPv4 address (e.g. 8.8.8.8)</string>
     <string name="custom_dns_invalid">Invalid IPv4 address</string>
@@ -295,7 +295,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="reset_to_default_success">Advanced settings reset to default</string>
 
     <string name="ad_block_title">Ad Blocking:</string>
-    <string name="ad_block_description">Blocks ads and trackers at DNS level for all apps. Disable Private DNS (DoH) in system settings or filtering is bypassed.</string>
+    <string name="ad_block_description">Blocks ads and trackers at DNS level for all apps. Disable Private DNS (DoH) in system settings or filtering is bypassed</string>
     <string name="ad_block_enable">Block ads and trackers</string>
 
     <string name="split_tunnel_title">Split Tunneling:</string>
@@ -314,7 +314,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="traffic_notification_enable">Connection traffic in status bar</string>
 
     <string name="connect_failed_help_settings_title">Failed connection hints:</string>
-    <string name="connect_failed_help_settings_description">If connection fails twice in a row, suggests changing bypass method or getting a new token.</string>
+    <string name="connect_failed_help_settings_description">If connection fails twice in a row, suggests changing bypass method or getting a new token</string>
     <string name="connect_failed_help_enable">Show hints after failed connections</string>
 
     <string name="home_screen_settings_title">Home screen:</string>
@@ -323,18 +323,18 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="allow_landscape_label">Auto-rotate screen</string>
 
     <string name="kill_switch_title">Kill-switch:</string>
-    <string name="kill_switch_description">Blocks traffic without VPN. Triggers when reconnect attempts are exhausted or the connection drops unexpectedly.</string>
+    <string name="kill_switch_description">Blocks traffic without VPN. Triggers when reconnect attempts are exhausted or the connection drops unexpectedly</string>
     <string name="kill_switch_enable">Block traffic without VPN</string>
-    <string name="kill_switch_system_hint">Works only while the app is running. For full protection, also enable Always-on VPN in Android settings.</string>
+    <string name="kill_switch_system_hint">Works only while the app is running. For full protection, also enable Always-on VPN in Android settings</string>
     <string name="kill_switch_system_button">Open Android VPN settings</string>
     <string name="kill_switch_blocked">Kill-switch triggered: traffic is blocked</string>
     <string name="kill_switch_network_change_enable">Block traffic when switching between network types</string>
-    <string name="kill_switch_network_change_description">Instantly blocks all traffic when switching between networks: Wi-Fi, mobile internet, Ethernet.</string>
-    <string name="kill_switch_infinite_warning">Warning: with infinite reconnect attempts, Kill-switch won\'t trigger on connection drops — only when switching between network types: Wi-Fi, mobile internet, Ethernet (if enabled).</string>
-    <string name="reconnect_attempts_description">Kill-switch activates when these attempts are exhausted.</string>
+    <string name="kill_switch_network_change_description">Instantly blocks all traffic when switching between networks: Wi-Fi, mobile internet, Ethernet</string>
+    <string name="kill_switch_infinite_warning">Warning: with infinite reconnect attempts, Kill-switch won\'t trigger on connection drops — only when switching between network types: Wi-Fi, mobile internet, Ethernet (if enabled)</string>
+    <string name="reconnect_attempts_description">Kill-switch activates when these attempts are exhausted</string>
     <string name="auto_fallback_title">Auto-fallback to available servers:</string>
     <string name="auto_fallback_enable">Switch server on connection loss</string>
-    <string name="auto_fallback_favorites_note">Only favorite servers will be selected on connection loss.</string>
+    <string name="auto_fallback_favorites_note">Only favorite servers will be selected on connection loss</string>
     <string name="auto_fallback_threshold_label">Attempts before switching server:</string>
     <string name="auto_fallback_threshold_value">"%d"</string>
 
@@ -369,7 +369,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="settings_per_app_russian_notice"><![CDATA[For security, known spy apps always bypass the VPN. Full list of <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">excluded apps</a> and <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">their domains</a> is on GitHub.]]></string>
     <string name="per_app_vpn_mode_title">Per-app VPN mode</string>
-    <string name="per_app_vpn_mode_info">Only allowed apps, or all apps except selected.</string>
+    <string name="per_app_vpn_mode_info">Only allowed apps, or all apps except selected</string>
     <string name="per_app_vpn_settings_title">Tunneling settings</string>
     <string name="all_app_mode_radio_button_label">Disabled</string>
     <string name="all_app_mode_radio_button_label_additional_info">All apps use the VPN</string>
@@ -410,7 +410,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- App-wide font scale -->
     <string name="font_scale_title">Font size</string>
-    <string name="font_scale_description">Customize the text size in the app. By default, the system size is used.</string>
+    <string name="font_scale_description">Customize the text size in the app. By default, the system size is used</string>
     <string name="font_scale_use_system">Use system font size</string>
     <string name="font_scale_custom_label">Custom size</string>
 
@@ -435,11 +435,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="backups_title">Settings backups</string>
     <string name="backups_info">Save all FPTN settings to a file or restore them from a backup</string>
     <string name="backup_save_title">Save settings</string>
-    <string name="backup_save_description">Export all settings to a file. Save on device or share.</string>
+    <string name="backup_save_description">Export all settings to a file. Save on device or share</string>
     <string name="backup_save_button">Save</string>
     <string name="backup_share_button">Share</string>
     <string name="backup_restore_title">Restore settings</string>
-    <string name="backup_restore_description">Load settings from a previously saved file. Current settings will be overwritten.</string>
+    <string name="backup_restore_description">Load settings from a previously saved file. Current settings will be overwritten</string>
     <string name="backup_restore_button">Load from file</string>
     <string name="backup_saved_success">Settings saved to file</string>
     <string name="backup_save_error">Failed to save settings</string>
@@ -454,7 +454,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="connection_strategy_triple">Triple rolling tunnel</string>
     <!-- token management (PR 2b) -->
     <string name="token_management_title">Token Management</string>
-    <string name="token_management_description">Manage your FPTN tokens. Toggle visibility of servers.</string>
+    <string name="token_management_description">Manage your FPTN tokens. Toggle visibility of servers</string>
     <string name="token_add">Add Token</string>
     <string name="token_add_hint">Paste token here</string>
     <string name="token_delete">Delete</string>
@@ -470,15 +470,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- Auto-start on boot -->
     <string name="auto_start_on_boot_title">Auto-start on device boot</string>
-    <string name="auto_start_on_boot_description">VPN automatically connects when the device starts. Requires VPN permission and battery optimization exemption.</string>
+    <string name="auto_start_on_boot_description">VPN automatically connects when the device starts. Requires VPN permission and battery optimization exemption</string>
     <string name="auto_start_on_boot_enable">Connect VPN on device boot</string>
     <string name="auto_start_on_boot_hint_before">On some devices (</string>
     <string name="auto_start_on_boot_hint_oems">Xiaomi, Huawei, Samsung and others</string>
-    <string name="auto_start_on_boot_hint_after">) you need to manually allow auto-start in device settings.</string>
+    <string name="auto_start_on_boot_hint_after">) you need to manually allow auto-start in device settings</string>
 
     <!-- Share button -->
     <string name="share_button_title">Share button</string>
-    <string name="share_button_hide_description">Hides the share button in the bottom navigation bar.</string>
+    <string name="share_button_hide_description">Hides the share button in the bottom navigation bar</string>
     <string name="hide_share_button_enable">Hide share button</string>
     <string name="token_import_from_file">Import from file</string>
     <string name="token_import_error_not_txt">Only .txt files are supported</string>

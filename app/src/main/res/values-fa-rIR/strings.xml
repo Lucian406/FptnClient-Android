@@ -140,7 +140,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="close_button_text">بستن</string>
     <string name="share_via_message">اشتراک‌گذاری از طریق پیام</string>
 
-    <string name="sni_text_description">SNI — آدرس وب‌سایتی که هنگام اتصال به سرور VPN ارسال می‌شود. یک وب‌سایت محبوب که در کشورتان بدون VPN در دسترس است وارد کنید.</string>
+    <string name="sni_text_description">SNI — آدرس وب‌سایتی که هنگام اتصال به سرور VPN ارسال می‌شود. یک وب‌سایت محبوب که در کشورتان بدون VPN در دسترس است وارد کنید</string>
     <string name="your_current_sni">SNI فعلی:</string>
     <string name="default_sni">snapp.ir</string>
     <string name="sni_text_view_hint">SNI جدید</string>
@@ -173,7 +173,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="sponsors_text">با تشکر از حامیان ما ❤️</string>
     <string name="experimental_features_label">تنظیمات اضافی</string>
-    <string name="experimental_features_info">تنظیم دقیق رفتار اتصال با تنظیمات اضافی.</string>
+    <string name="experimental_features_info">تنظیم دقیق رفتار اتصال با تنظیمات اضافی</string>
     <string name="reconnect_on_change">اتصال مجدد در صورت تغییر:</string>
     <string name="reconnect_on_change_network_type">نوع شبکه</string>
     <string name="reconnect_on_change_ip_address">آدرس IP</string>
@@ -185,7 +185,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="another_settings">سایر تنظیمات:</string>
     <string name="quick_settings_tile_title">دکمه سریع VPN در نوار اعلان</string>
-    <string name="quick_settings_tile_description">یک کلید خاموش/روشن VPN به پنل تنظیمات سریع اندروید اضافه می‌کند — بدون باز کردن برنامه، VPN را کنترل کنید.</string>
+    <string name="quick_settings_tile_description">یک کلید خاموش/روشن VPN به پنل تنظیمات سریع اندروید اضافه می‌کند — بدون باز کردن برنامه، VPN را کنترل کنید</string>
     <string name="quick_settings_tile_button">افزودن به تنظیمات سریع</string>
     <string name="tile_already_added">کاشی تنظیمات سریع قبلاً اضافه شده است</string>
     <string name="tile_added_successfully">کاشی تنظیمات سریع با موفقیت اضافه شد</string>
@@ -193,14 +193,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="settings_reset_server_on_exception">تنظیم مجدد سرور فقط در صورت بروز خطاهای اتصال</string>
     <string name="favorites_settings_title">سرورهای مورد علاقه:</string>
-    <string name="favorites_settings_description">سرورها را در فهرست ستاره‌دار کنید — موارد مورد علاقه در بالای منوی سرورها قرار می‌گیرند و حالت خودکار فقط بین آن‌ها انتخاب می‌کند.</string>
+    <string name="favorites_settings_description">سرورها را در فهرست ستاره‌دار کنید — موارد مورد علاقه در بالای منوی سرورها قرار می‌گیرند و حالت خودکار فقط بین آن‌ها انتخاب می‌کند</string>
     <string name="favorites_enable">فعال‌سازی سرورهای مورد علاقه</string>
     <string name="favorites_auto_only">حالت خودکار — فقط سرورهای مورد علاقه</string>
     <string name="favorites_auto_fallback">تغییر خودکار به سرورهای مورد علاقه</string>
-    <string name="favorites_auto_fallback_requires_fallback">گزینه «تغییر سرور در صورت قطع ارتباط» را در بخش «تغییر خودکار به سرورهای موجود» فعال کنید.</string>
+    <string name="favorites_auto_fallback_requires_fallback">گزینه «تغییر سرور در صورت قطع ارتباط» را در بخش «تغییر خودکار به سرورهای موجود» فعال کنید</string>
     <string name="searching_for_server">جستجوی سرور...</string>
     <string name="ad_block_title">مسدودسازی تبلیغات:</string>
-    <string name="ad_block_description">تبلیغات و ردیاب‌ها را در سطح DNS برای تمام برنامه‌ها مسدود می‌کند. DNS خصوصی (DoH) را در تنظیمات سیستم خاموش کنید، وگرنه فیلترینگ دور زده می‌شود.</string>
+    <string name="ad_block_description">تبلیغات و ردیاب‌ها را در سطح DNS برای تمام برنامه‌ها مسدود می‌کند. DNS خصوصی (DoH) را در تنظیمات سیستم خاموش کنید، وگرنه فیلترینگ دور زده می‌شود</string>
     <string name="ad_block_enable">مسدودسازی تبلیغات و ردیاب‌ها</string>
 
     <string name="split_tunnel_title">تونل تفکیک‌شده:</string>
@@ -215,7 +215,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_hint">example.com</string>
 
     <string name="custom_dns_title">DNS سفارشی:</string>
-    <string name="custom_dns_description">استفاده از DNS سفارشی.</string>
+    <string name="custom_dns_description">استفاده از DNS سفارشی</string>
     <string name="custom_dns_enable">فعال‌سازی DNS سفارشی</string>
     <string name="custom_dns_hint">آدرس IPv4 DNS (مثلاً 8.8.8.8)</string>
     <string name="custom_dns_invalid">آدرس IPv4 نامعتبر است</string>
@@ -226,7 +226,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="traffic_notification_enable">ترافیک اتصال در نوار وضعیت</string>
 
     <string name="connect_failed_help_settings_title">راهنما هنگام اتصال ناموفق:</string>
-    <string name="connect_failed_help_settings_description">اگر اتصال دو بار پشت سر هم ناموفق باشد، پنجره‌ای برای تغییر روش دور زدن یا دریافت توکن جدید نمایش داده می‌شود.</string>
+    <string name="connect_failed_help_settings_description">اگر اتصال دو بار پشت سر هم ناموفق باشد، پنجره‌ای برای تغییر روش دور زدن یا دریافت توکن جدید نمایش داده می‌شود</string>
     <string name="connect_failed_help_enable">نمایش راهنما پس از اتصال‌های ناموفق</string>
 
     <string name="home_screen_settings_title">صفحه اصلی:</string>
@@ -235,17 +235,18 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="allow_landscape_label">چرخش خودکار صفحه</string>
 
     <string name="kill_switch_title">کلید قطع (Kill-switch):</string>
-    <string name="kill_switch_description">ترافیک را بدون VPN مسدود می‌کند. هنگام اتمام تلاش‌های اتصال مجدد یا قطع غیرمنتظره ارتباط فعال می‌شود.</string>    <string name="kill_switch_enable">مسدود کردن ترافیک بدون VPN</string>
-    <string name="kill_switch_system_hint">فقط تا زمانی که برنامه در حال اجراست کار می‌کند. برای محافظت کامل، Always-on VPN را در تنظیمات اندروید فعال کنید.</string>
+    <string name="kill_switch_description">ترافیک را بدون VPN مسدود می‌کند. هنگام اتمام تلاش‌های اتصال مجدد یا قطع غیرمنتظره ارتباط فعال می‌شود</string>
+    <string name="kill_switch_enable">مسدود کردن ترافیک بدون VPN</string>
+    <string name="kill_switch_system_hint">فقط تا زمانی که برنامه در حال اجراست کار می‌کند. برای محافظت کامل، Always-on VPN را در تنظیمات اندروید فعال کنید</string>
     <string name="kill_switch_system_button">باز کردن تنظیمات VPN اندروید</string>
     <string name="kill_switch_blocked">Kill-switch فعال شد: ترافیک مسدود است</string>
     <string name="kill_switch_network_change_enable">مسدود کردن هنگام جابجایی بین انواع شبکه</string>
-    <string name="kill_switch_network_change_description">هنگام جابجایی بین شبکه‌ها (Wi-Fi، اینترنت موبایل، اترنت) تمام ترافیک را فورا مسدود می‌کند.</string>
-    <string name="kill_switch_infinite_warning">هشدار: با تعداد نامحدود تلاش اتصال مجدد، Kill-switch هنگام قطع اتصال فعال نمی‌شود — فقط هنگام جابجایی بین انواع شبکه: Wi-Fi، اینترنت موبایل، اترنت (در صورت فعال بودن).</string>
-    <string name="reconnect_attempts_description">Kill-switch زمانی فعال می‌شود که این تلاش‌ها به پایان برسند.</string>
+    <string name="kill_switch_network_change_description">هنگام جابجایی بین شبکه‌ها (Wi-Fi، اینترنت موبایل، اترنت) تمام ترافیک را فورا مسدود می‌کند</string>
+    <string name="kill_switch_infinite_warning">هشدار: با تعداد نامحدود تلاش اتصال مجدد، Kill-switch هنگام قطع اتصال فعال نمی‌شود — فقط هنگام جابجایی بین انواع شبکه: Wi-Fi، اینترنت موبایل، اترنت (در صورت فعال بودن)</string>
+    <string name="reconnect_attempts_description">Kill-switch زمانی فعال می‌شود که این تلاش‌ها به پایان برسند</string>
     <string name="auto_fallback_title">تغییر خودکار به سرورهای موجود:</string>
     <string name="auto_fallback_enable">تغییر سرور در صورت قطع ارتباط</string>
-    <string name="auto_fallback_favorites_note">در صورت قطع ارتباط فقط سرورهای مورد علاقه انتخاب می‌شوند.</string>
+    <string name="auto_fallback_favorites_note">در صورت قطع ارتباط فقط سرورهای مورد علاقه انتخاب می‌شوند</string>
     <string name="auto_fallback_threshold_label">تلاش‌ها قبل از تغییر سرور:</string>
     <string name="auto_fallback_threshold_value">"%d"</string>
     <string name="bypass_methods_title">روش‌های دور زدن محدودیت‌ها</string>
@@ -279,7 +280,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="connecting_auto">در حال انتخاب بهترین سرور…</string>
 
     <string name="per_app_vpn_mode_title">حالت VPN برای هر برنامه</string>
-    <string name="per_app_vpn_mode_info">فقط برنامه‌های مجاز، یا همه جز انتخاب‌شده‌ها.</string>
+    <string name="per_app_vpn_mode_info">فقط برنامه‌های مجاز، یا همه جز انتخاب‌شده‌ها</string>
     <string name="per_app_vpn_settings_title">تنظیمات تونل‌سازی</string>
     <string name="all_app_mode_radio_button_label">تمام برنامه‌ها مجاز هستند</string>
     <string name="all_app_mode_radio_button_label_additional_info">تمام برنامه‌ها از VPN استفاده می‌کنند</string>
@@ -321,7 +322,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- App-wide font scale -->
     <string name="font_scale_title">اندازه قلم</string>
-    <string name="font_scale_description">اندازه متن در برنامه را سفارشی کنید. به‌طور پیش‌فرض از اندازه سیستم استفاده می‌شود.</string>
+    <string name="font_scale_description">اندازه متن در برنامه را سفارشی کنید. به‌طور پیش‌فرض از اندازه سیستم استفاده می‌شود</string>
     <string name="font_scale_use_system">استفاده از اندازه قلم سیستم</string>
     <string name="font_scale_custom_label">اندازه سفارشی</string>
 
@@ -346,11 +347,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="backups_title">پشتیبان‌گیری از تنظیمات</string>
     <string name="backups_info">ذخیره تمام تنظیمات FPTN در فایل و بازیابی آن‌ها از فایل پشتیبان</string>
     <string name="backup_save_title">ذخیره تنظیمات</string>
-    <string name="backup_save_description">خروجی گرفتن از تمام تنظیمات در یک فایل. در دستگاه ذخیره کنید یا به اشتراک بگذارید.</string>
+    <string name="backup_save_description">خروجی گرفتن از تمام تنظیمات در یک فایل. در دستگاه ذخیره کنید یا به اشتراک بگذارید</string>
     <string name="backup_save_button">ذخیره</string>
     <string name="backup_share_button">اشتراک‌گذاری</string>
     <string name="backup_restore_title">بازیابی تنظیمات</string>
-    <string name="backup_restore_description">بارگذاری تنظیمات از فایل ذخیره‌شده قبلی. تنظیمات فعلی بازنویسی خواهند شد.</string>
+    <string name="backup_restore_description">بارگذاری تنظیمات از فایل ذخیره‌شده قبلی. تنظیمات فعلی بازنویسی خواهند شد</string>
     <string name="backup_restore_button">بارگذاری از فایل</string>
     <string name="backup_saved_success">تنظیمات در فایل ذخیره شد</string>
     <string name="backup_save_error">ذخیره تنظیمات ناموفق بود</string>
@@ -365,7 +366,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="connection_strategy_triple">تونل چرخشی سه‌گانه</string>
     <string name="settings_per_app_russian_notice"><![CDATA[به منظور امنیت، برنامه‌های جاسوس شناخته‌شده همیشه خارج از VPN کار می‌کنند. فهرست کامل <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">برنامه‌های حذف‌شده</a> و <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">دامنه‌های آن‌ها</a> در GitHub در دسترس است.]]></string>
     <string name="token_management_title">مدیریت توکن‌ها</string>
-    <string name="token_management_description">توکن‌های FPTN خود را مدیریت کنید. قابلیت مشاهده سرورها را تغییر دهید.</string>
+    <string name="token_management_description">توکن‌های FPTN خود را مدیریت کنید. قابلیت مشاهده سرورها را تغییر دهید</string>
     <string name="token_add">افزودن توکن</string>
     <string name="token_add_hint">توکن را اینجا جایگذاری کنید</string>
     <string name="token_delete">حذف</string>
@@ -381,15 +382,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- Auto-start on boot -->
     <string name="auto_start_on_boot_title">شروع خودکار هنگام روشن شدن دستگاه</string>
-    <string name="auto_start_on_boot_description">VPN به طور خودکار هنگام روشن شدن دستگاه متصل می‌شود. نیاز به اجازه VPN و معافیت از بهینه‌سازی باتری دارد.</string>
+    <string name="auto_start_on_boot_description">VPN به طور خودکار هنگام روشن شدن دستگاه متصل می‌شود. نیاز به اجازه VPN و معافیت از بهینه‌سازی باتری دارد</string>
     <string name="auto_start_on_boot_enable">اتصال VPN هنگام روشن شدن دستگاه</string>
     <string name="auto_start_on_boot_hint_before">در برخی دستگاه‌ها (</string>
     <string name="auto_start_on_boot_hint_oems">شیائومی، هواوی، سامسونگ و غیره</string>
-    <string name="auto_start_on_boot_hint_after">) باید شروع خودکار را به طور دستی در تنظیمات دستگاه اجازه دهید.</string>
+    <string name="auto_start_on_boot_hint_after">) باید شروع خودکار را به طور دستی در تنظیمات دستگاه اجازه دهید</string>
 
     <!-- Share button -->
     <string name="share_button_title">دکمه اشتراک‌گذاری</string>
-    <string name="share_button_hide_description">دکمه اشتراک‌گذاری را در نوار ناوبری پایین پنهان می‌کند.</string>
+    <string name="share_button_hide_description">دکمه اشتراک‌گذاری را در نوار ناوبری پایین پنهان می‌کند</string>
     <string name="hide_share_button_enable">پنهان کردن دکمه اشتراک‌گذاری</string>
     <string name="token_import_from_file">ورود از فایل</string>
     <string name="token_import_error_not_txt">فقط فایل‌های .txt پشتیبانی می‌شوند</string>

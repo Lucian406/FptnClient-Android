@@ -140,7 +140,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="refresh_token">Обновить токен...</string>
     <string name="close_button_text">Закрыть</string>
     <string name="share_via_message">Поделиться в сообщении</string>
-    <string name="sni_text_description">SNI — адрес сайта, указываемый при подключении к VPN-серверу. Укажите популярный сайт, доступный без VPN в вашей стране.</string>
+    <string name="sni_text_description">SNI — адрес сайта, указываемый при подключении к VPN-серверу. Укажите популярный сайт, доступный без VPN в вашей стране</string>
     <string name="your_current_sni">Текущий SNI:</string>
     <string name="default_sni">ads.x5.ru</string>
     <string name="sni_text_view_hint">Новый SNI</string>
@@ -172,7 +172,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="sponsors_text">Спасибо нашим спонсорам ❤️</string>
     <string name="experimental_features_label">Дополнительные настройки</string>
-    <string name="experimental_features_info">Тонкая настройка поведения подключения.</string>
+    <string name="experimental_features_info">Тонкая настройка поведения подключения</string>
     <string name="reconnect_on_change">Переподключение при изменении:</string>
     <string name="reconnect_on_change_network_type">типа сети</string>
     <string name="reconnect_on_change_ip_address">IP адреса</string>
@@ -184,7 +184,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="another_settings">Другие настройки:</string>
     <string name="quick_settings_tile_title">Быстрая кнопка VPN в шторке</string>
-    <string name="quick_settings_tile_description">Добавляет переключатель VPN в панель быстрых настроек Android — управляйте VPN без открытия приложения.</string>
+    <string name="quick_settings_tile_description">Добавляет переключатель VPN в панель быстрых настроек Android — управляйте VPN без открытия приложения</string>
     <string name="quick_settings_tile_button">Добавить в шторку</string>
     <string name="tile_already_added">Плитка быстрых настроек была добавлена ранее</string>
     <string name="tile_added_successfully">Плитка быстрых настроек добавлена</string>
@@ -192,14 +192,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="settings_reset_server_on_exception">Сброс на Auto только при ошибке</string>
     <string name="favorites_settings_title">Избранные сервера:</string>
-    <string name="favorites_settings_description">Отмечайте сервера звездой — избранное поднимется наверх меню серверов, а Auto сможет подключаться только среди него.</string>
+    <string name="favorites_settings_description">Отмечайте сервера звездой — избранное поднимется наверх меню серверов, а Auto сможет подключаться только среди него</string>
     <string name="favorites_enable">Включить избранные сервера</string>
     <string name="favorites_auto_only">Auto — только среди избранных</string>
     <string name="favorites_auto_fallback">Авто-переключение на избранные сервера</string>
-    <string name="favorites_auto_fallback_requires_fallback">Включите «Менять сервер при потере связи» в разделе «Авто-переключение на доступные серверы».</string>
+    <string name="favorites_auto_fallback_requires_fallback">Включите «Менять сервер при потере связи» в разделе «Авто-переключение на доступные серверы»</string>
     <string name="searching_for_server">Поиск сервера...</string>
     <string name="ad_block_title">Блокировка рекламы:</string>
-    <string name="ad_block_description">Блокирует рекламу и трекеры на уровне DNS для всех приложений. Отключите приватный DNS (DoH) — иначе фильтрация не сработает.</string>
+    <string name="ad_block_description">Блокирует рекламу и трекеры на уровне DNS для всех приложений. Отключите приватный DNS (DoH) — иначе фильтрация не сработает</string>
     <string name="ad_block_enable">Блокировать рекламу и трекеры</string>
 
     <string name="split_tunnel_title">Раздельный туннель:</string>
@@ -214,7 +214,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_blacklist_hint">example.com</string>
 
     <string name="custom_dns_title">Пользовательский DNS:</string>
-    <string name="custom_dns_description">Использовать пользовательский DNS.</string>
+    <string name="custom_dns_description">Использовать пользовательский DNS</string>
     <string name="custom_dns_enable">Включить пользовательский DNS</string>
     <string name="custom_dns_hint">IPv4-адрес DNS (например, 8.8.8.8)</string>
     <string name="custom_dns_invalid">Неверный IPv4-адрес</string>
@@ -225,7 +225,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="traffic_notification_enable">Трафик подключения в статус-баре</string>
 
     <string name="connect_failed_help_settings_title">Подсказки при неудачном подключении:</string>
-    <string name="connect_failed_help_settings_description">Если подключение не удалось дважды подряд, появится окно с предложением сменить метод обхода или получить новый токен.</string>
+    <string name="connect_failed_help_settings_description">Если подключение не удалось дважды подряд, появится окно с предложением сменить метод обхода или получить новый токен</string>
     <string name="connect_failed_help_enable">Показывать подсказки после неудачных подключений</string>
 
     <string name="home_screen_settings_title">Главный экран:</string>
@@ -234,18 +234,18 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="allow_landscape_label">Автоповорот экрана</string>
 
     <string name="kill_switch_title">Kill-switch:</string>
-    <string name="kill_switch_description">Блокирует трафик без VPN. Срабатывает при исчерпании попыток переподключения или неожиданном разрыве связи.</string>
+    <string name="kill_switch_description">Блокирует трафик без VPN. Срабатывает при исчерпании попыток переподключения или неожиданном разрыве связи</string>
     <string name="kill_switch_enable">Блокировать трафик без VPN</string>
-    <string name="kill_switch_system_hint">Работает только пока приложение запущено. Для полной защиты включите Always-on VPN в настройках Android.</string>
+    <string name="kill_switch_system_hint">Работает только пока приложение запущено. Для полной защиты включите Always-on VPN в настройках Android</string>
     <string name="kill_switch_system_button">Открыть настройки VPN в Android</string>
     <string name="kill_switch_blocked">Сработал kill-switch: трафик заблокирован</string>
     <string name="kill_switch_network_change_enable">Блокировать при переключении между типами сетей</string>
-    <string name="kill_switch_network_change_description">Мгновенно блокирует весь трафик при переключении между сетями: Wi-Fi, мобильный интернет, Ethernet.</string>
-    <string name="kill_switch_infinite_warning">Внимание: при бесконечных попытках переподключения Kill-switch не сработает при разрыве — только при переключении между типами сетей: Wi-Fi, мобильный интернет, Ethernet (если включено).</string>
-    <string name="reconnect_attempts_description">Kill-switch срабатывает, когда эти попытки исчерпаны.</string>
+    <string name="kill_switch_network_change_description">Мгновенно блокирует весь трафик при переключении между сетями: Wi-Fi, мобильный интернет, Ethernet</string>
+    <string name="kill_switch_infinite_warning">Внимание: при бесконечных попытках переподключения Kill-switch не сработает при разрыве — только при переключении между типами сетей: Wi-Fi, мобильный интернет, Ethernet (если включено)</string>
+    <string name="reconnect_attempts_description">Kill-switch срабатывает, когда эти попытки исчерпаны</string>
     <string name="auto_fallback_title">Авто-переключение на доступные серверы:</string>
     <string name="auto_fallback_enable">Менять сервер при потере связи</string>
-    <string name="auto_fallback_favorites_note">При потере связи будут выбираться только избранные сервера.</string>
+    <string name="auto_fallback_favorites_note">При потере связи будут выбираться только избранные сервера</string>
     <string name="auto_fallback_threshold_label">Попыток до смены сервера:</string>
     <string name="auto_fallback_threshold_value">"%d"</string>
     <string name="bypass_methods_title">Методы обхода блокировок</string>
@@ -277,7 +277,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="settings_per_app_russian_notice"><![CDATA[В целях безопасности известные приложения-шпионы всегда работают в обход VPN. Полный список <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">исключённых приложений</a> и <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">их доменов</a> — на GitHub.]]></string>
     <string name="per_app_vpn_mode_title">Настройки туннелирования для приложений</string>
-    <string name="per_app_vpn_mode_info">Только разрешённые приложения или все, кроме выбранных.</string>
+    <string name="per_app_vpn_mode_info">Только разрешённые приложения или все, кроме выбранных</string>
     <string name="per_app_vpn_settings_title">Настройки туннелирования</string>
     <string name="all_app_mode_radio_button_label">Все приложения разрешены</string>
     <string name="all_app_mode_radio_button_label_additional_info">Все приложения используют VPN</string>
@@ -321,7 +321,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- App-wide font scale -->
     <string name="font_scale_title">Размер шрифта</string>
-    <string name="font_scale_description">Настройте размер текста в приложении. По умолчанию используется системный размер.</string>
+    <string name="font_scale_description">Настройте размер текста в приложении. По умолчанию используется системный размер</string>
     <string name="font_scale_use_system">Использовать системный размер шрифта</string>
     <string name="font_scale_custom_label">Пользовательский размер</string>
 
@@ -346,11 +346,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="backups_title">Бэкапы настроек</string>
     <string name="backups_info">Сохранение всех настроек FPTN в файл и восстановление из файла</string>
     <string name="backup_save_title">Сохранить настройки</string>
-    <string name="backup_save_description">Экспорт всех настроек в файл. Сохраните на устройстве или поделитесь.</string>
+    <string name="backup_save_description">Экспорт всех настроек в файл. Сохраните на устройстве или поделитесь</string>
     <string name="backup_save_button">Сохранить</string>
     <string name="backup_share_button">Поделиться</string>
     <string name="backup_restore_title">Загрузить настройки</string>
-    <string name="backup_restore_description">Загрузка настроек из ранее сохраненного файла. Текущие настройки будут перезаписаны.</string>
+    <string name="backup_restore_description">Загрузка настроек из ранее сохраненного файла. Текущие настройки будут перезаписаны</string>
     <string name="backup_restore_button">Загрузить из файла</string>
     <string name="backup_saved_success">Настройки сохранены в файл</string>
     <string name="backup_save_error">Не удалось сохранить настройки</string>
@@ -364,7 +364,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="connection_strategy_dual">Двойной скользящий туннель</string>
     <string name="connection_strategy_triple">Тройной скользящий туннель</string>
     <string name="token_management_title">Управление токенами</string>
-    <string name="token_management_description">Управляйте вашими FPTN-токенами. Включайте видимость серверов.</string>
+    <string name="token_management_description">Управляйте вашими FPTN-токенами. Включайте видимость серверов</string>
     <string name="token_add">Добавить токен</string>
     <string name="token_add_hint">Вставьте токен сюда</string>
     <string name="token_delete">Удалить</string>
@@ -380,15 +380,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- Auto-start on boot -->
     <string name="auto_start_on_boot_title">Автозапуск при загрузке устройства</string>
-    <string name="auto_start_on_boot_description">VPN автоматически подключается при запуске устройства. Требуется разрешение VPN и исключение из оптимизации батареи.</string>
+    <string name="auto_start_on_boot_description">VPN автоматически подключается при запуске устройства. Требуется разрешение VPN и исключение из оптимизации батареи</string>
     <string name="auto_start_on_boot_enable">Подключать VPN при загрузке устройства</string>
     <string name="auto_start_on_boot_hint_before">На некоторых устройствах (</string>
     <string name="auto_start_on_boot_hint_oems">Xiaomi, Huawei, Samsung и др.</string>
-    <string name="auto_start_on_boot_hint_after">) необходимо вручную разрешить автозапуск в настройках устройства.</string>
+    <string name="auto_start_on_boot_hint_after">) необходимо вручную разрешить автозапуск в настройках устройства</string>
 
     <!-- Share button -->
     <string name="share_button_title">Кнопка «Поделиться»</string>
-    <string name="share_button_hide_description">Скрывает кнопку «Поделиться» в нижней панели навигации.</string>
+    <string name="share_button_hide_description">Скрывает кнопку «Поделиться» в нижней панели навигации</string>
     <string name="hide_share_button_enable">Скрыть кнопку «Поделиться»</string>
     <string name="token_import_from_file">Импорт из файла</string>
     <string name="token_import_error_not_txt">Поддерживаются только .txt файлы</string>
