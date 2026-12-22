@@ -23,17 +23,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.tvFocusHighlight
+import org.fptn.vpn.utils.isTv
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
@@ -57,8 +60,13 @@ fun AutoSelectSniDialog(
     var resetChecked by remember { mutableStateOf(false) }
 
     val dialogDensity = LocalDensity.current
+    val context = LocalContext.current
+    val isTv = remember { context.isTv() }
     AlertDialog(
+        modifier = if (isTv) Modifier else Modifier.padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = isTv),
         onDismissRequest = onCancel,
+
         text = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Column {
