@@ -433,7 +433,7 @@ fun ExperimentalSettingsScreen(
                 if (autoFallbackEnabled && autoFallbackFavoritesEnabled) {
                     Text(
                         text = stringResource(R.string.auto_fallback_favorites_note),
-                        color = if (isTv) Yellow else White.copy(alpha = 0.7f),
+                        color = Yellow,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -484,7 +484,7 @@ fun ExperimentalSettingsScreen(
                 if (attemptsValue == Int.MAX_VALUE) {
                     Text(
                         text = stringResource(R.string.kill_switch_infinite_warning),
-                        color = White.copy(alpha = 0.7f),
+                        color = Yellow,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -684,11 +684,11 @@ fun ExperimentalSettingsScreen(
                 )
                 // Disabled-toggle explainer: switching servers on connection loss is off, so the
                 // toggle above cannot be used until that master switch is on. Same styling as the
-                // ∞-attempts warning — single line spacing (17.sp at 12.sp), TV uses the app yellow.
+                // ∞-attempts warning — single line spacing (17.sp at 12.sp), app yellow.
                 if (!autoFallbackEnabled) {
                     Text(
                         text = stringResource(R.string.favorites_auto_fallback_requires_fallback),
-                        color = if (isTv) Yellow else White.copy(alpha = 0.7f),
+                        color = Yellow,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 8.dp)
