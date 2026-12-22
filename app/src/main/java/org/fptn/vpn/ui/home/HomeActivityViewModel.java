@@ -41,6 +41,7 @@ import org.fptn.vpn.services.vpn.FptnService;
 import org.fptn.vpn.services.vpn.FptnServiceState;
 
 import org.fptn.vpn.utils.NetworkUtils;
+import org.fptn.vpn.utils.SharedPrefUtils;
 import org.fptn.vpn.utils.TimeUtils;
 import org.fptn.vpn.vpnclient.exception.ErrorCode;
 import org.fptn.vpn.vpnclient.exception.PVNClientException;
@@ -333,7 +334,14 @@ public class HomeActivityViewModel extends AndroidViewModel {
 
             List<ServerEntity> serverList = new ArrayList<>();
             serverList.add(ServerEntity.AUTO);
-            serverList.addAll(appDatabase.serverDAO().getServersForDisplay());
+            // Favorites-first is a display mode: with the feature disabled the dropdown
+            // must show the plain server order, not the floated one. The favorite flags
+            // stay in the DB, so re-enabling brings the floated order back.
+            if (SharedPrefUtils.getFavoritesEnabled(getApplication())) {
+                serverList.addAll(appDatabase.serverDAO().getServersForDisplay());
+            } else {
+                serverList.addAll(appDatabase.serverDAO().getVisibleServerList());
+            }
 
             // copy previous pings
             if (lastPingedServers != null) {
