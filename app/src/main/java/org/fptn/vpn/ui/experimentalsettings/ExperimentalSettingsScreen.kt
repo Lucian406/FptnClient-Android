@@ -426,6 +426,13 @@ fun ExperimentalSettingsScreen(
                     onCheckedChange = {
                         autoFallbackEnabled = it
                         SharedPrefUtils.saveAutoFallbackEnabled(context, it)
+                        // Same cascade as favorites_enable below: the favorites-only choice is
+                        // a stored pref, so without clearing it here the dependent toggle stays
+                        // visibly ON (just disabled) while this master switch is off.
+                        if (!it) {
+                            autoFallbackFavoritesEnabled = false
+                            SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, false)
+                        }
                     },
                 )
                 // Mirrors the favorites-only choice made in the favorites card — when on,
