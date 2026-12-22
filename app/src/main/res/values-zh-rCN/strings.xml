@@ -144,7 +144,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="refresh_token">刷新令牌...</string>
     <string name="close_button_text">关闭</string>
     <string name="share_via_message">通过消息分享</string>
-    <string name="sni_text_description">SNI —— 连接 VPN 服务器时发送的网站地址。请指定一个在您所在国家无需 VPN 即可访问的常用网站。</string>
+    <string name="sni_text_description">SNI —— 连接 VPN 服务器时发送的网站地址。请指定一个在您所在国家无需 VPN 即可访问的常用网站</string>
     <string name="your_current_sni">当前 SNI:</string>
     <string name="default_sni">samsung.com</string>
     <string name="sni_text_view_hint">新 SNI</string>
@@ -181,7 +181,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
 
     <string name="experimental_features_label">附加设置</string>
-    <string name="experimental_features_info">通过附加设置微调连接行为。</string>
+    <string name="experimental_features_info">通过附加设置微调连接行为</string>
     <string name="reconnect_on_change">以下情况重新连接:</string>
     <string name="reconnect_on_change_network_type">网络类型变更</string>
     <string name="reconnect_on_change_ip_address">IP 地址变更</string>
@@ -195,7 +195,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="another_settings">其他设置:</string>
     <string name="quick_settings_tile_title">通知栏快捷开关</string>
-    <string name="quick_settings_tile_description">在 Android 快捷设置面板中添加 VPN 开关,无需打开应用即可控制 VPN。</string>
+    <string name="quick_settings_tile_description">在 Android 快捷设置面板中添加 VPN 开关,无需打开应用即可控制 VPN</string>
     <string name="quick_settings_tile_button">添加到快捷设置</string>
     <string name="tile_already_added">磁贴已添加</string>
     <string name="tile_added_successfully">磁贴添加成功</string>
@@ -205,14 +205,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="settings_reset_server_on_disconnect">断开后重置所选服务器</string>
     <string name="settings_reset_server_on_exception">仅在连接错误时重置服务器</string>
     <string name="favorites_settings_title">收藏服务器:</string>
-    <string name="favorites_settings_description">在列表中收藏服务器：收藏项将置顶显示在服务器菜单中，自动模式将只在收藏的服务器中选择。</string>
+    <string name="favorites_settings_description">在列表中收藏服务器：收藏项将置顶显示在服务器菜单中，自动模式将只在收藏的服务器中选择</string>
     <string name="favorites_enable">启用收藏服务器</string>
     <string name="favorites_auto_only">自动模式（仅限收藏服务器）</string>
     <string name="favorites_auto_fallback">自动切换到收藏服务器</string>
-    <string name="favorites_auto_fallback_requires_fallback">请在“自动切换到可用服务器”区域开启“连接丢失时切换服务器”。</string>
+    <string name="favorites_auto_fallback_requires_fallback">请在“自动切换到可用服务器”区域开启“连接丢失时切换服务器”</string>
     <string name="searching_for_server">正在搜索服务器...</string>
     <string name="custom_dns_title">自定义 DNS:</string>
-    <string name="custom_dns_description">使用自定义 DNS 服务器。</string>
+    <string name="custom_dns_description">使用自定义 DNS 服务器</string>
     <string name="custom_dns_enable">启用自定义 DNS</string>
     <string name="custom_dns_hint">DNS IPv4 地址 (例如 8.8.8.8)</string>
     <string name="custom_dns_invalid">无效的 IPv4 地址</string>
@@ -220,7 +220,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="reset_to_default_success">高级设置已恢复为默认值</string>
 
     <string name="ad_block_title">广告拦截:</string>
-    <string name="ad_block_description">在 DNS 层级为所有应用拦截广告和追踪器。请在系统设置中关闭私有 DNS (DoH),否则过滤会被绕过。</string>
+    <string name="ad_block_description">在 DNS 层级为所有应用拦截广告和追踪器。请在系统设置中关闭私有 DNS (DoH),否则过滤会被绕过</string>
     <string name="ad_block_enable">拦截广告和追踪器</string>
 
     <string name="split_tunnel_title">分流 (Split Tunneling):</string>
@@ -239,7 +239,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="traffic_notification_enable">状态栏显示连接流量</string>
 
     <string name="connect_failed_help_settings_title">连接失败提示:</string>
-    <string name="connect_failed_help_settings_description">若连接连续失败两次,将弹出对话框,建议更改绕过方法或获取新令牌。</string>
+    <string name="connect_failed_help_settings_description">若连接连续失败两次,将弹出对话框,建议更改绕过方法或获取新令牌</string>
     <string name="connect_failed_help_enable">连接失败后显示提示</string>
 
     <string name="home_screen_settings_title">主屏幕:</string>
@@ -248,18 +248,18 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="allow_landscape_label">自动旋转屏幕</string>
 
     <string name="kill_switch_title">Kill-switch (流量阻断开关):</string>
-    <string name="kill_switch_description">在无 VPN 时拦截流量。当重新连接尝试用尽或连接意外断开时触发。</string>
+    <string name="kill_switch_description">在无 VPN 时拦截流量。当重新连接尝试用尽或连接意外断开时触发</string>
     <string name="kill_switch_enable">无 VPN 时拦截流量</string>
-    <string name="kill_switch_system_hint">仅在应用运行时有效。如需完整保护,请在 Android 设置中同时启用 Always-on VPN。</string>
+    <string name="kill_switch_system_hint">仅在应用运行时有效。如需完整保护,请在 Android 设置中同时启用 Always-on VPN</string>
     <string name="kill_switch_system_button">打开 Android VPN 设置</string>
     <string name="kill_switch_blocked">Kill-switch 已触发: 流量已拦截</string>
     <string name="kill_switch_network_change_enable">在不同网络类型之间切换时拦截流量</string>
-    <string name="kill_switch_network_change_description">在网络之间切换时立即拦截所有流量: Wi-Fi、移动网络、以太网。</string>
-    <string name="kill_switch_infinite_warning">警告: 当重连尝试为无限次时,连接断开时 Kill-switch 不会触发 —— 仅在不同网络类型之间切换时生效: Wi-Fi、移动网络、以太网 (若已启用)。</string>
-    <string name="reconnect_attempts_description">Kill-switch 在这些尝试用尽时触发。</string>
+    <string name="kill_switch_network_change_description">在网络之间切换时立即拦截所有流量: Wi-Fi、移动网络、以太网</string>
+    <string name="kill_switch_infinite_warning">警告: 当重连尝试为无限次时,连接断开时 Kill-switch 不会触发 —— 仅在不同网络类型之间切换时生效: Wi-Fi、移动网络、以太网 (若已启用)</string>
+    <string name="reconnect_attempts_description">Kill-switch 在这些尝试用尽时触发</string>
     <string name="auto_fallback_title">自动切换到可用服务器:</string>
     <string name="auto_fallback_enable">连接丢失时切换服务器</string>
-    <string name="auto_fallback_favorites_note">连接丢失时将仅在收藏服务器中选择。</string>
+    <string name="auto_fallback_favorites_note">连接丢失时将仅在收藏服务器中选择</string>
     <string name="auto_fallback_threshold_label">切换服务器前的尝试次数:</string>
     <string name="auto_fallback_threshold_value">"%d"</string>
 
@@ -294,7 +294,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="settings_per_app_russian_notice"><![CDATA[为安全起见,已知的间谍应用始终绕过 VPN。完整排除应用列表及域名列表可在 GitHub 上查看。]]></string>
     <string name="per_app_vpn_mode_title">分应用 VPN 模式</string>
-    <string name="per_app_vpn_mode_info">仅允许的应用,或除所选外的全部。</string>
+    <string name="per_app_vpn_mode_info">仅允许的应用,或除所选外的全部</string>
     <string name="per_app_vpn_settings_title">隧道设置</string>
     <string name="all_app_mode_radio_button_label">已禁用</string>
     <string name="all_app_mode_radio_button_label_additional_info">所有应用都使用 VPN</string>
@@ -335,7 +335,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- App-wide font scale -->
     <string name="font_scale_title">字体大小</string>
-    <string name="font_scale_description">自定义应用中的文本大小。默认使用系统大小。</string>
+    <string name="font_scale_description">自定义应用中的文本大小。默认使用系统大小</string>
     <string name="font_scale_use_system">使用系统字体大小</string>
     <string name="font_scale_custom_label">自定义大小</string>
 
@@ -360,11 +360,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="backups_title">设置备份</string>
     <string name="backups_info">将所有 FPTN 设置保存到文件或从备份恢复</string>
     <string name="backup_save_title">保存设置</string>
-    <string name="backup_save_description">将所有设置导出为文件。可保存在本设备或分享。</string>
+    <string name="backup_save_description">将所有设置导出为文件。可保存在本设备或分享</string>
     <string name="backup_save_button">保存</string>
     <string name="backup_share_button">分享</string>
     <string name="backup_restore_title">恢复设置</string>
-    <string name="backup_restore_description">从之前保存的文件加载设置。当前设置将被覆盖。</string>
+    <string name="backup_restore_description">从之前保存的文件加载设置。当前设置将被覆盖</string>
     <string name="backup_restore_button">从文件加载</string>
     <string name="backup_saved_success">设置已保存到文件</string>
     <string name="backup_save_error">保存设置失败</string>
@@ -378,7 +378,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="connection_strategy_dual">双重滚动隧道</string>
     <string name="connection_strategy_triple">三重滚动隧道</string>
     <string name="token_management_title">令牌管理</string>
-    <string name="token_management_description">管理您的 FPTN 令牌。切换服务器的可见性。</string>
+    <string name="token_management_description">管理您的 FPTN 令牌。切换服务器的可见性</string>
     <string name="token_add">添加令牌</string>
     <string name="token_add_hint">在此粘贴令牌</string>
     <string name="token_delete">删除</string>
@@ -393,15 +393,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <!-- Auto-start on boot -->
     <string name="auto_start_on_boot_title">设备开机时自动启动</string>
-    <string name="auto_start_on_boot_description">VPN在设备启动时自动连接。需要VPN权限和电池优化豁免。</string>
+    <string name="auto_start_on_boot_description">VPN在设备启动时自动连接。需要VPN权限和电池优化豁免</string>
     <string name="auto_start_on_boot_enable">设备开机时连接VPN</string>
     <string name="auto_start_on_boot_hint_before">在某些设备上（</string>
     <string name="auto_start_on_boot_hint_oems">小米、华为、三星等</string>
-    <string name="auto_start_on_boot_hint_after">）您需要在设备设置中手动允许自动启动。</string>
+    <string name="auto_start_on_boot_hint_after">）您需要在设备设置中手动允许自动启动</string>
 
     <!-- Share button -->
     <string name="share_button_title">分享按钮</string>
-    <string name="share_button_hide_description">隐藏底部导航栏中的分享按钮。</string>
+    <string name="share_button_hide_description">隐藏底部导航栏中的分享按钮</string>
     <string name="hide_share_button_enable">隐藏分享按钮</string>
     <string name="token_import_from_file">从文件导入</string>
     <string name="token_import_error_not_txt">仅支持 .txt 文件</string>
