@@ -234,13 +234,14 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="allow_landscape_label">Автоповорот экрана</string>
 
     <string name="kill_switch_title">Kill-switch:</string>
-    <string name="kill_switch_description">Блокирует трафик без VPN. Срабатывает при исчерпании попыток переподключения или неожиданном разрыве связи.</string>    <string name="kill_switch_enable">Блокировать трафик без VPN</string>
+    <string name="kill_switch_description">Блокирует трафик без VPN. Срабатывает при исчерпании попыток переподключения или неожиданном разрыве связи.</string>
+    <string name="kill_switch_enable">Блокировать трафик без VPN</string>
     <string name="kill_switch_system_hint">Работает только пока приложение запущено. Для полной защиты включите Always-on VPN в настройках Android.</string>
     <string name="kill_switch_system_button">Открыть настройки VPN в Android</string>
     <string name="kill_switch_blocked">Сработал kill-switch: трафик заблокирован</string>
-    <string name="kill_switch_network_change_enable">Блокировать при переключении с Wi-Fi на мобильный интернет и наоборот</string>
-    <string name="kill_switch_network_change_description">Мгновенно блокирует весь трафик при переключении между Wi-Fi и мобильным интернетом.</string>
-    <string name="kill_switch_infinite_warning">Внимание: при бесконечных попытках переподключения Kill-switch не сработает при разрыве — только при переключении между Wi-Fi и мобильным интернетом (если включено).</string>
+    <string name="kill_switch_network_change_enable">Блокировать при переключении между типами сетей</string>
+    <string name="kill_switch_network_change_description">Мгновенно блокирует весь трафик при переключении между сетями: Wi-Fi, мобильный интернет, Ethernet.</string>
+    <string name="kill_switch_infinite_warning">Внимание: при бесконечных попытках переподключения Kill-switch не сработает при разрыве — только при переключении между типами сетей: Wi-Fi, мобильный интернет, Ethernet (если включено).</string>
     <string name="reconnect_attempts_description">Kill-switch срабатывает, когда эти попытки исчерпаны.</string>
     <string name="auto_fallback_title">Авто-переключение на доступные серверы:</string>
     <string name="auto_fallback_enable">Менять сервер при потере связи</string>
