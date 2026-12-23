@@ -197,12 +197,32 @@ public class BypassMethodsViewModel extends AndroidViewModel {
         });
     }
 
+    /**
+     * Servers for the SNI auto-select picker, in the ORIGINAL server order (the token
+     * delivery order the rest of the app reads via getVisibleServerList()) — not the
+     * home screen's favorites-first display order. lastPingedServers is a snapshot of
+     * the home dropdown list (AUTO head + favorites floated), so reusing it here leaked
+     * that display order into this dialog. Ping values are still worth keeping: copy
+     * them from the last ping cycle by (host, port), the way
+     * HomeActivityViewModel.refreshServerListFromDB() does.
+     */
     public ListenableFuture<List<ServerEntity>> getAllServers() {
-        List<ServerEntity> cached = HomeActivityViewModel.lastPingedServers;
-        if (cached != null && cached.size() > 1) {
-            return Futures.immediateFuture(cached.subList(1, cached.size()));
-        }
-        return appDatabase.serverDAO().getServerListAsync(false);
+        return Futures.submit(() -> {
+            List<ServerEntity> servers = new ArrayList<>(appDatabase.serverDAO().getVisibleServerList());
+            List<ServerEntity> pinged = HomeActivityViewModel.lastPingedServers;
+            if (pinged != null) {
+                for (ServerEntity loaded : servers) {
+                    for (ServerEntity pingedServer : pinged) {
+                        if (loaded.getHost().equals(pingedServer.getHost())
+                                && loaded.getPort() == pingedServer.getPort()) {
+                            loaded.setPingMs(pingedServer.getPingMs());
+                            break;
+                        }
+                    }
+                }
+            }
+            return servers;
+        }, executorService);
     }
 
     public void deleteAllSni() {
