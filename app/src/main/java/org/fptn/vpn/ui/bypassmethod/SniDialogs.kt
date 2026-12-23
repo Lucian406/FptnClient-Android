@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -44,6 +46,9 @@ import java.util.Locale
 private const val TAG = "SniDialogs"
 private const val MIN_SNI_SUGGESTION_LENGTH = 3
 
+/** The home layout pads its dropdown by 10dp per side: its anchor spans screen - 20dp. */
+private const val DROPDOWN_SCREEN_INSET_DP = 20
+
 /**
  * The two dialogs `BypassMethodsScreen` uses to manage SNI values: picking a server to
  * auto-scan against, and manually editing the SNI text (with autocomplete suggestions loaded
@@ -62,8 +67,13 @@ fun AutoSelectSniDialog(
     val dialogDensity = LocalDensity.current
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
+    val configuration = LocalConfiguration.current
     AlertDialog(
-        modifier = if (isTv) Modifier else Modifier.padding(horizontal = 16.dp),
+        // Phones: widen the dialog beyond the platform default width (~280dp), which
+        // squeezes the ServerDropdown anchor and truncates server names ("United
+        // Kingdom-Premium" barely fits) — the surface then spans the screen minus 8dp
+        // per side. TV keeps today's platform width and margins.
+        modifier = if (isTv) Modifier else Modifier.padding(horizontal = 8.dp),
         properties = DialogProperties(usePlatformDefaultWidth = isTv),
         onDismissRequest = onCancel,
 
@@ -73,12 +83,30 @@ fun AutoSelectSniDialog(
                     Text(stringResource(R.string.select_server_for_autoselect), modifier = Modifier.padding(bottom = 16.dp))
                     // Favorites are a home-screen concept: this picker only selects the
                     // scan target, so never show the (non-interactive) star icons here.
-                    ServerDropdown(
-                        servers = servers,
-                        selected = selected,
-                        onSelect = { selected = it },
-                        showFavorite = false,
-                    )
+                    // Widen the dropdown to the home screen's anchor width (screen -
+                    // 20dp) and center it in the dialog: requiredWidth forces the width
+                    // regardless of the AlertDialog's internal text-slot insets, and
+                    // TopCenter keeps it symmetric inside the surface. The open popup
+                    // mirrors the anchor's width and position (see ServerDropdown), so
+                    // the list ends up home-wide and centered as well. TV: null → the
+                    // platform-width dialog keeps the plain anchor width.
+                    val dropdownWidth = if (isTv) {
+                        null
+                    } else {
+                        configuration.screenWidthDp.dp - DROPDOWN_SCREEN_INSET_DP.dp
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        ServerDropdown(
+                            servers = servers,
+                            selected = selected,
+                            onSelect = { selected = it },
+                            showFavorite = false,
+                            modifier = dropdownWidth?.let { Modifier.requiredWidth(it) } ?: Modifier,
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
