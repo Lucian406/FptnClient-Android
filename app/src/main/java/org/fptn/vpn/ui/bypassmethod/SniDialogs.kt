@@ -3,6 +3,7 @@ package org.fptn.vpn.ui.bypassmethod
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -46,8 +46,16 @@ import java.util.Locale
 private const val TAG = "SniDialogs"
 private const val MIN_SNI_SUGGESTION_LENGTH = 3
 
-/** The home layout pads its dropdown by 10dp per side: its anchor spans screen - 20dp. */
-private const val DROPDOWN_SCREEN_INSET_DP = 20
+/**
+ * Material3 AlertDialog pads its content by 24dp on every side, so the text slot is 48dp
+ * narrower than the dialog surface. The dropdown extends back into that padding and stops
+ * 2dp short of the surface edge — the same margin the old screen - 20dp width produced in
+ * portrait.
+ */
+private const val DIALOG_CONTENT_PADDING_DP = 24
+private const val DROPDOWN_SURFACE_MARGIN_DP = 2
+private const val DROPDOWN_SURFACE_EXTENSION_DP =
+    (DIALOG_CONTENT_PADDING_DP - DROPDOWN_SURFACE_MARGIN_DP) * 2
 
 /**
  * The two dialogs `BypassMethodsScreen` uses to manage SNI values: picking a server to
@@ -67,7 +75,6 @@ fun AutoSelectSniDialog(
     val dialogDensity = LocalDensity.current
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
-    val configuration = LocalConfiguration.current
     AlertDialog(
         // Phones: widen the dialog beyond the platform default width (~280dp), which
         // squeezes the ServerDropdown anchor and truncates server names ("United
@@ -83,22 +90,19 @@ fun AutoSelectSniDialog(
                     Text(stringResource(R.string.select_server_for_autoselect), modifier = Modifier.padding(bottom = 16.dp))
                     // Favorites are a home-screen concept: this picker only selects the
                     // scan target, so never show the (non-interactive) star icons here.
-                    // Widen the dropdown to the home screen's anchor width (screen -
-                    // 20dp) and center it in the dialog: requiredWidth forces the width
-                    // regardless of the AlertDialog's internal text-slot insets, and
-                    // TopCenter keeps it symmetric inside the surface. The open popup
-                    // mirrors the anchor's width and position (see ServerDropdown), so
-                    // the list ends up home-wide and centered as well. TV: null → the
-                    // platform-width dialog keeps the plain anchor width.
-                    val dropdownWidth = if (isTv) {
-                        null
-                    } else {
-                        configuration.screenWidthDp.dp - DROPDOWN_SCREEN_INSET_DP.dp
-                    }
-                    Box(
+                    // Size the dropdown from the dialog's actual content width rather than
+                    // screenWidthDp: the AlertDialog surface is capped at Material3's
+                    // DialogMaxWidth (560dp), so on wide screens (landscape phones, tablets)
+                    // a screen-based width overflowed the surface and got clipped. The
+                    // requiredWidth extends the anchor into the 24dp content padding on both
+                    // sides, and TopCenter keeps it symmetric inside the surface. The open
+                    // popup mirrors the anchor's width and position (see ServerDropdown).
+                    // TV: null → the platform-width dialog keeps the plain anchor width.
+                    BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.TopCenter,
                     ) {
+                        val dropdownWidth = if (isTv) null else maxWidth + DROPDOWN_SURFACE_EXTENSION_DP.dp
                         ServerDropdown(
                             servers = servers,
                             selected = selected,
