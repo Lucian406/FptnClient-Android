@@ -362,7 +362,7 @@ public class FptnService extends VpnService {
 
     /* Static methods to start/stop service */
     public synchronized static void startToConnect(Context context, ServerEntity serverEntity) {
-        if (SniCheckerService.getStaticState() == SniCheckerServiceState.ACTIVE) {
+        if (SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE) {
             XLog.tag(TAG).w("Refusing to connect — SNI check is in progress");
             return;
         }
@@ -375,7 +375,7 @@ public class FptnService extends VpnService {
     }
 
     public synchronized static void startToConnect(Context context) {
-        if (SniCheckerService.getStaticState() == SniCheckerServiceState.ACTIVE) {
+        if (SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE) {
             XLog.tag(TAG).w("Refusing to connect — SNI check is in progress");
             return;
         }
@@ -392,7 +392,7 @@ public class FptnService extends VpnService {
 
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public synchronized static void startToConnectFromTile(android.service.quicksettings.TileService tileService) {
-        if (SniCheckerService.getStaticState() == SniCheckerServiceState.ACTIVE) {
+        if (SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE) {
             XLog.tag(TAG).w("Refusing to connect — SNI check is in progress");
             return;
         }

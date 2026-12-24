@@ -52,6 +52,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -233,6 +234,65 @@ public class BypassMethodsViewModel extends AndroidViewModel {
         });
     }
 
+    /**
+     * Loads the bundled default SNI lists on first run only: once the user has loaded their
+     * own list from a .txt/.sni file, re-entering the screen must not re-insert the defaults
+     * on top of it. Use [resetToDefaultSni] to bring the defaults back explicitly.
+     */
+    public void loadDefaultSniIfEmpty() {
+        executorService.submit(() -> {
+            if (appDatabase.sniDAO().count() > 0) {
+                refreshSniCount();
+                return;
+            }
+            try {
+                loadDefaultSni();
+            } catch (PVNClientException e) {
+                XLog.tag(TAG).w("Failed to load default SNI list: %s", e.errorMessage);
+            }
+        });
+    }
+
+    /**
+     * Replaces the SNI list with the sites loaded from a .txt/.sni file (one site per line,
+     * parsed by the UI). Every entry starts unchecked, so the next auto-select scans exactly
+     * the loaded list.
+     */
+    public void replaceSniList(List<String> sites) {
+        List<SniEntity> sniList = new ArrayList<>();
+        for (String site : sites) {
+            sniList.add(SniEntity.builder()
+                    .sni(site)
+                    .checked(false)
+                    .build());
+        }
+        executorService.submit(() -> {
+            appDatabase.sniDAO().deleteAll();
+            try {
+                appDatabase.sniDAO().insertAll(sniList).get();
+                XLog.tag(TAG).i("SNI list replaced from file [count=%d]", sniList.size());
+            } catch (ExecutionException | InterruptedException e) {
+                XLog.tag(TAG).e("Failed to insert SNI list from file: %s", e.getMessage());
+            }
+            refreshSniCount();
+        });
+    }
+
+    /**
+     * Drops the current SNI list (e.g. one loaded from a file) and restores the bundled
+     * default lists, all unchecked.
+     */
+    public void resetToDefaultSni() {
+        executorService.submit(() -> {
+            appDatabase.sniDAO().deleteAll();
+            try {
+                loadDefaultSni();
+            } catch (PVNClientException e) {
+                XLog.tag(TAG).w("Failed to load default SNI list: %s", e.errorMessage);
+            }
+        });
+    }
+
     public void readFileContent(Uri uri) throws PVNClientException {
         List<SniEntity> sniList = new ArrayList<>();
         try (InputStream inputStream = getApplication().getContentResolver().openInputStream(uri);
@@ -282,7 +342,7 @@ public class BypassMethodsViewModel extends AndroidViewModel {
 
         serviceServiceStateObserver = state -> {
             serviceState.postValue(state);
-            if (state == SniCheckerServiceState.ACTIVE) {
+            if (state != SniCheckerServiceState.INACTIVE) {
                 bypassCensorshipMethodMutableLiveData.postValue(service.getBypassCensorshipMethod());
             }
         };

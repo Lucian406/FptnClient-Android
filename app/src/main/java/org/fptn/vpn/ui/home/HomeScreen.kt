@@ -255,7 +255,7 @@ fun HomeScreen(
 
     fun onToggleConnectClick() {
         if (connectionState == ConnectionState.DISCONNECTED) {
-            if (SniCheckerService.getStaticState() == SniCheckerServiceState.ACTIVE) {
+            if (SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE) {
                 Toast.makeText(context, R.string.cannot_connect_sni_check_active, Toast.LENGTH_SHORT).show()
                 onNavigateBypassMethods()
                 return
