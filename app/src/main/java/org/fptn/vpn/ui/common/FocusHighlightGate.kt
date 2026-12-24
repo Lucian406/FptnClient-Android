@@ -3,7 +3,6 @@ package org.fptn.vpn.ui.common
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -97,19 +96,13 @@ object FocusHighlightGate {
  * - everything cancels on a navigation key ([onNavKey]), on pointer activity ([onPointer])
  *   or when a new dialog opens ([cancel]): from that moment the user is steering focus
  *   deliberately.
- *
- * Temporary Log.d tracing is included (tag "FocusGuard") until the mechanism is confirmed
- * on-device.
  */
 object DialogFocusRestore {
-    private const val TAG = "FocusGuard"
-
     // Generous on purpose: it only has to outlast the framework's post-close focus juggling
     // (window-focus regain, touch-mode bookkeeping), which can trail the dismissal well past
     // a second on a loaded emulator. Every correction inside the window is a no-op while the
     // opener already holds focus, and the guard is dropped as soon as the user navigates or
-    // taps. Must stay above the last [RETRY_DELAYS_MS] step (600ms used to exceed the old
-    // 500ms window, so that step silently dead-dropped and never ran).
+    // taps. Must stay above the last [RETRY_DELAYS_MS] step.
     private const val RESTORE_WINDOW_MS = 2000L
     private const val MAX_ENFORCE = 4
 
@@ -130,7 +123,6 @@ object DialogFocusRestore {
 
     private val windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
         if (focused && pendingRequester != null) {
-            Log.d(TAG, "window focus regained -> reassert")
             // Posted, not run inline: the steal may execute within the same dispatch as this
             // callback, and a posted re-assert always lands after that dispatch completes.
             handler.post { reassert() }
@@ -153,11 +145,6 @@ object DialogFocusRestore {
             observer.addOnWindowFocusChangeListener(windowFocusListener)
             hostObserver = observer
         }
-        Log.d(
-            TAG,
-            "arm target=" + System.identityHashCode(requester) +
-                " window=" + RESTORE_WINDOW_MS + "ms",
-        )
         for (delay in RETRY_DELAYS_MS) {
             handler.postDelayed(::reassert, delay)
         }
@@ -165,13 +152,11 @@ object DialogFocusRestore {
 
     /** Drop the armed guard; called when a (new) dialog opens. */
     internal fun cancel() {
-        Log.d(TAG, "cancel (a new dialog opened)")
         clearGuard()
     }
 
     /** A navigation key was pressed - the user is steering focus deliberately again. */
     internal fun onNavKey() {
-        Log.d(TAG, "navKey -> guard canceled")
         lastNavKeyAt = SystemClock.uptimeMillis()
         clearGuard()
     }
@@ -181,10 +166,7 @@ object DialogFocusRestore {
      * guard so a pending post-dialog restore cannot fight the element the user just tapped.
      */
     internal fun onPointer() {
-        if (pendingRequester != null) {
-            Log.d(TAG, "pointer -> guard canceled")
-            clearGuard()
-        }
+        clearGuard()
     }
 
     /**
@@ -205,18 +187,12 @@ object DialogFocusRestore {
             clearGuard()
             return
         }
-        val result = runCatching { target.requestFocus() }
-        Log.d(
-            TAG,
-            "preKeyReassert target=" + System.identityHashCode(target) +
-                " result=" + if (result.isSuccess) "ok" else "err:" + result.exceptionOrNull()?.message,
-        )
+        runCatching { target.requestFocus() }
     }
 
     private fun reassert() {
         val target = pendingRequester ?: return
-        val at = SystemClock.uptimeMillis() - armedAt
-        if (at > RESTORE_WINDOW_MS) {
+        if (SystemClock.uptimeMillis() - armedAt > RESTORE_WINDOW_MS) {
             clearGuard()
             return
         }
@@ -225,12 +201,7 @@ object DialogFocusRestore {
             clearGuard()
             return
         }
-        val result = runCatching { target.requestFocus() }
-        Log.d(
-            TAG,
-            "reassert +" + at + "ms target=" + System.identityHashCode(target) +
-                " result=" + if (result.isSuccess) "ok" else "err:" + result.exceptionOrNull()?.message,
-        )
+        runCatching { target.requestFocus() }
     }
 
     /**
@@ -249,11 +220,6 @@ object DialogFocusRestore {
         if (lastNavKeyAt >= armedAt) return
         if (enforceCount >= MAX_ENFORCE) return
         enforceCount++
-        Log.d(
-            TAG,
-            "steal detected: gained=" + System.identityHashCode(requester) +
-                " != target=" + System.identityHashCode(target) + " -> enforcing",
-        )
         handler.post {
             runCatching { target.requestFocus() }
         }
@@ -277,7 +243,6 @@ object DialogFocusRestore {
         if (lastNavKeyAt >= armedAt) return
         if (enforceCount >= MAX_ENFORCE) return
         enforceCount++
-        Log.d(TAG, "target lost focus -> enforcing")
         handler.post {
             runCatching { target.requestFocus() }
         }
@@ -375,10 +340,6 @@ fun ClearFocusAfterDialog(dialogOpen: Boolean) {
         if (dialogOpen) {
             opener.value = LastFocusedElement.requester
             DialogFocusRestore.cancel()
-            Log.d(
-                "FocusGuard",
-                "dialog open: opener snapshot=" + System.identityHashCode(opener.value),
-            )
         }
         val wasOpen = dialogOpen
         onDispose {
