@@ -70,6 +70,11 @@ fun <T> LegacySpinner(
     var anchorWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
+    // Same stale-focus story as the dialogs (see ClearFocusAfterDialog): the dropdown popup is
+    // its own focused window, and closing it on a phone with a hardware keyboard would reveal
+    // the spinner's focus as a yellow highlight nobody navigated to. TV skips the cleanup.
+    ClearFocusAfterDialog(dialogOpen = expanded)
+
     // Force LTR for the whole component to prevent popup positioning issues in RTL languages
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(modifier = if (width != null) modifier.width(width) else modifier.fillMaxWidth()) {

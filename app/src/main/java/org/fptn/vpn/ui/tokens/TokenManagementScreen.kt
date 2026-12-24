@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.TokenEntity
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.MultilineTextInputDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -160,6 +161,13 @@ fun TokenManagementScreen(
             )
         }
     }
+
+    // Same stale-focus story as the other screens (see ClearFocusAfterDialog): closing any of
+    // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
+    // as a yellow highlight nobody navigated to. TV skips the cleanup.
+    ClearFocusAfterDialog(
+        dialogOpen = showAddDialog || showErrorDialog || importError != null || tokenToDelete != null,
+    )
 
     if (showAddDialog) {
         val dialogDensity = LocalDensity.current

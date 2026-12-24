@@ -64,6 +64,7 @@ import org.fptn.vpn.services.snichecker.SniCheckerService
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -479,6 +480,14 @@ fun BypassMethodsScreen(
             settingsEnabled = !sniCheckingActive,
         )
     }
+
+    // Dialog windows keep the screen's focus alive underneath them; closing a dialog with a
+    // hardware keyboard attached then reveals that stale focus as a yellow highlight on a row
+    // nobody navigated to. Drop the focus and re-arm the highlight gate when the last dialog
+    // leaves composition (phones only — see ClearFocusAfterDialog).
+    ClearFocusAfterDialog(
+        dialogOpen = autoSelectServers != null || showEditSniDialog || showShareDialog,
+    )
 
     autoSelectServers?.let { servers ->
         AutoSelectSniDialog(

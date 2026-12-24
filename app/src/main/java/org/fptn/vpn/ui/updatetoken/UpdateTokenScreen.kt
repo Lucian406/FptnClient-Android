@@ -58,6 +58,7 @@ import com.elvishew.xlog.XLog
 import kotlinx.coroutines.launch
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
@@ -364,4 +365,10 @@ fun UpdateTokenScreen(
             onDismiss = { importError = null }
         )
     }
+
+    // Same as in HomeScreen / BypassMethodsScreen: closing any dialog must not reveal the
+    // screen's stale focus as a yellow highlight (phones with a hardware keyboard).
+    ClearFocusAfterDialog(
+        dialogOpen = showShareDialog || showNotFoundError || importError != null,
+    )
 }

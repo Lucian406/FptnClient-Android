@@ -1,9 +1,12 @@
 package org.fptn.vpn.ui.common
 
+import android.view.ViewTreeObserver
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -19,12 +24,22 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val TvFocusYellow = Color(0xFFFFEB3B) // Material Yellow 500 — the D-pad highlight color
 private const val TV_FOCUS_FILL_ALPHA = 0.45f // "semi-transparent": fill opacity of the highlight
 private val TV_FOCUS_BORDER_WIDTH = 2.dp
+
+/**
+ * The [FocusRequester] of the highlighted element that most recently gained focus. Snapshotted
+ * by [ClearFocusAfterDialog] the moment a dialog opens, so the TV restore can put focus back
+ * exactly where the user was, no matter what the dialog did to focus while it was up.
+ */
+object LastFocusedElement {
+    var requester: FocusRequester? = null
+}
 
 /**
  * TV focus indicator for D-pad / keyboard navigation: while the element is focused it gets a
@@ -51,6 +66,19 @@ private val TV_FOCUS_BORDER_WIDTH = 2.dp
  * Not gated behind a "is TV" check on purpose: hardware-keyboard focus on phones benefits the
  * same way, and [onFocusEvent] never fires for touch input.
  *
+ * Painting is additionally gated by [FocusHighlightGate]: the highlight appears only while the
+ * user is actually navigating with focus-moving keys. A focus change that no navigation caused
+ * — most visibly the stale screen focus revealed when a dialog window closes on a phone with a
+ * hardware keyboard — therefore stays unpainted. See [FocusHighlightGate] for the full story.
+ *
+ * The highlight also requires the element's own window to currently hold window focus
+ * ([rememberWindowFocused]). A dialog or dropdown popup is its own focused window: whatever
+ * kept focus on the screen underneath it — e.g. the item the user just pressed Enter on to
+ * open the dialog — stops painting the moment that window takes focus, and would otherwise
+ * keep glowing through the dim scrim for as long as the dialog is open. Items inside the
+ * dialog/popup see their own focused window and paint normally; when the dialog closes, the
+ * screen paints again (on TV that is exactly the wanted restored-focus behavior).
+ *
  * For elements whose focusability comes from an explicitly shared [InteractionSource] (e.g. the
  * discrete seekbars built on `Modifier.focusable(...)`), use the [tvFocusHighlight] overload
  * that takes an InteractionSource instead: it does not depend on FocusEventNode correlation at
@@ -63,13 +91,22 @@ private val TV_FOCUS_BORDER_WIDTH = 2.dp
  */
 fun Modifier.tvFocusHighlight(cornerRadius: Dp = 20.dp, circle: Boolean = false): Modifier = composed {
     var isFocused by remember { mutableStateOf(false) }
+    val requester = remember { FocusRequester() }
+    val windowFocused = rememberWindowFocused()
     val focusAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 1f else 0f,
+        targetValue = if (isFocused && FocusHighlightGate.enabled && windowFocused) 1f else 0f,
         animationSpec = tween(durationMillis = 120),
         label = "tvFocusHighlightAlpha",
     )
     this
-        .onFocusEvent { state -> isFocused = state.hasFocus }
+        .focusRequester(requester)
+        .onFocusEvent { state ->
+            isFocused = state.hasFocus
+            if (state.hasFocus) {
+                LastFocusedElement.requester = requester
+                DialogFocusRestore.onGain(requester)
+            }
+        }
         .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
 }
 
@@ -86,24 +123,64 @@ fun Modifier.tvFocusHighlight(
     circle: Boolean = false,
 ): Modifier = composed {
     var isFocused by remember { mutableStateOf(false) }
+    val requester = remember { FocusRequester() }
+    val windowFocused = rememberWindowFocused()
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
             when (interaction) {
-                is FocusInteraction.Focus -> isFocused = true
+                is FocusInteraction.Focus -> {
+                    isFocused = true
+                    LastFocusedElement.requester = requester
+                    DialogFocusRestore.onGain(requester)
+                }
                 is FocusInteraction.Unfocus -> isFocused = false
             }
         }
     }
     val focusAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 1f else 0f,
+        targetValue = if (isFocused && FocusHighlightGate.enabled && windowFocused) 1f else 0f,
         animationSpec = tween(durationMillis = 120),
         label = "tvFocusHighlightAlpha",
     )
-    this.drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
+    this
+        .focusRequester(requester)
+        .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
+}
+
+/**
+ * Reactive `View.hasWindowFocus` for the window this element is composed in, driven by
+ * [ViewTreeObserver.OnWindowFocusChangeListener].
+ *
+ * Compose focus and window focus are independent: a dialog or dropdown popup is a separate
+ * window that takes the window focus with it, while the host screen's compose tree keeps its
+ * focused node — no unfocus event fires, so [onFocusEvent] alone cannot detect this. Reading
+ * window focus here is what makes the highlight disappear under an open dialog/popup and come
+ * back on the still-focused item when it closes (the correct restored-focus behavior on TV).
+ *
+ * One listener per highlight instance: each entry is a single node in the view's
+ * ViewTreeObserver list, and per-instance registration keeps the state correct for every
+ * window (the main screen window, dialog windows, popup windows) without cross-window caches.
+ */
+@Composable
+private fun rememberWindowFocused(): Boolean {
+    val view = LocalView.current
+    var windowFocused by remember { mutableStateOf(view.hasWindowFocus()) }
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            windowFocused = focused
+        }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose {
+            view.viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+        }
+    }
+    return windowFocused
 }
 
 private fun DrawScope.drawTvFocusHighlight(focusAlpha: Float, cornerRadius: Dp, circle: Boolean) {
-    if (focusAlpha > 0f) {
+    // Hard gate in the draw phase as well: the highlight disappears the moment the gate flips
+    // OFF, with no leftover animation frames from a focus change nobody navigated into.
+    if (focusAlpha > 0f && FocusHighlightGate.enabled) {
         val fill = TvFocusYellow.copy(alpha = TV_FOCUS_FILL_ALPHA * focusAlpha)
         val border = TvFocusYellow.copy(alpha = focusAlpha)
         if (circle) {

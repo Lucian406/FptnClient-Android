@@ -54,6 +54,12 @@ fun ServerDropdown(
         }
     }
 
+    // Same stale-focus story as the dialogs (see ClearFocusAfterDialog): while the dropdown
+    // popup is open it owns the window focus, and closing it on a phone with a hardware
+    // keyboard would otherwise reveal the spinner's focus as a yellow highlight nobody
+    // navigated to. TV skips the cleanup, so the focus wiring below is untouched.
+    ClearFocusAfterDialog(dialogOpen = expanded)
+
     Box(modifier = modifier) {
         Box(
             modifier = Modifier

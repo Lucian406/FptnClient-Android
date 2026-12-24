@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.enums.PerAppVpnMode
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LinkifiedText
@@ -334,6 +335,13 @@ fun PerAppVpnModeScreen(
             onShare = { showShareDialog = true },
         )
     }
+
+    // Same stale-focus story as the other screens (see ClearFocusAfterDialog): closing any of
+    // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
+    // as a yellow highlight nobody navigated to. TV skips the cleanup.
+    ClearFocusAfterDialog(
+        dialogOpen = showSplitTunnelDialog || showShareDialog,
+    )
 
     if (showSplitTunnelDialog) {
         MultilineTextInputDialog(
