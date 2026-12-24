@@ -1,0 +1,458 @@
+package org.fptn.vpn.ui.common
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.fptn.vpn.R
+import org.fptn.vpn.network.DomainListIndex
+import org.fptn.vpn.network.DomainListStore
+import org.fptn.vpn.ui.theme.White
+import java.io.IOException
+import java.text.NumberFormat
+
+/** Lists above this many rules are managed through file import instead of the text field. */
+private const val EDIT_TEXT_MAX_RULES = 5_000
+
+enum class DomainImportError {
+    CANCELLED,
+    FILE_NOT_READABLE,
+    NO_VALID_RULES,
+    IO_ERROR,
+}
+
+private sealed interface DomainImportResult {
+    data class Success(val imported: Long, val skipped: Long) : DomainImportResult
+    data class Error(val error: DomainImportError) : DomainImportResult
+}
+
+private data class DomainListStats(
+    val exactCount: Int,
+    val wildcardCount: Int,
+) {
+    val total: Int get() = exactCount + wildcardCount
+}
+
+/**
+ * Management dialog for the split-tunnel and domain-blacklist rule lists.
+ *
+ * The list itself lives in a file (see [DomainListStore]) and is compiled into a
+ * memory-mapped index (see [DomainListIndex]), so multi-million-rule lists are
+ * imported from a .txt file instead of being loaded into a text field. Small
+ * lists keep the familiar text editor; large ones show the rule count and offer
+ * file import, reset to default and clear.
+ *
+ * Follows the app's dialog conventions: custom font scale via dialogDensity,
+ * single line spacing (17.sp at 12-14.sp), yellow focus highlight on rows and
+ * focus return to the opener row after nested dialogs close (touch and keys).
+ */
+@Composable
+fun DomainListDialog(
+    title: String,
+    listId: DomainListStore.ListId,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val dialogDensity = LocalDensity.current
+    var stats by remember { mutableStateOf<DomainListStats?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var showTextEditor by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    var importError by remember { mutableStateOf<DomainImportError?>(null) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var textEditorWasOpen by remember { mutableStateOf(false) }
+    var importErrorWasShown by remember { mutableStateOf(false) }
+    val editRowRequester = remember { FocusRequester() }
+    val importRowRequester = remember { FocusRequester() }
+
+    LaunchedEffect(listId, refreshKey) {
+        stats = null
+        stats = withContext(Dispatchers.IO) {
+            val index = DomainListIndex.loadOrBuild(context, listId)
+            DomainListStats(
+                exactCount = index.exactCount(),
+                wildcardCount = index.wildcardCount(),
+            )
+        }
+    }
+
+    val launchFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            pendingImportUri = uri
+        }
+    }
+
+    LaunchedEffect(pendingImportUri) {
+        val uri = pendingImportUri ?: return@LaunchedEffect
+        importing = true
+        val result = withContext(Dispatchers.IO) {
+            try {
+                val stream = context.contentResolver.openInputStream(uri)
+                if (stream == null) {
+                    DomainImportResult.Error(DomainImportError.FILE_NOT_READABLE)
+                } else {
+                    stream.use { input ->
+                        val imported = DomainListStore.importFromStream(context, listId, input)
+                        if (imported.imported == 0L) {
+                            DomainImportResult.Error(DomainImportError.NO_VALID_RULES)
+                        } else {
+                            DomainListIndex.loadOrBuild(context, listId)
+                            DomainImportResult.Success(imported.imported, imported.skipped)
+                        }
+                    }
+                }
+            } catch (e: SecurityException) {
+                DomainImportResult.Error(DomainImportError.FILE_NOT_READABLE)
+            } catch (e: IOException) {
+                DomainImportResult.Error(DomainImportError.IO_ERROR)
+            } catch (e: Exception) {
+                DomainImportResult.Error(DomainImportError.IO_ERROR)
+            }
+        }
+        importing = false
+        pendingImportUri = null
+        when (result) {
+            is DomainImportResult.Success -> {
+                refreshKey++
+                val message = if (result.skipped > 0) {
+                    context.getString(
+                        R.string.domain_list_imported_skipped,
+                        formatCount(result.imported),
+                        formatCount(result.skipped),
+                    )
+                } else {
+                    context.getString(R.string.domain_list_imported, formatCount(result.imported))
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+            is DomainImportResult.Error -> importError = result.error
+        }
+    }
+
+    // Nested dialogs are separate windows: when the text editor closes, put focus
+    // back on the row that opened it instead of letting the framework pick the
+    // first focusable element of the list dialog.
+    LaunchedEffect(showTextEditor) {
+        if (showTextEditor) {
+            textEditorWasOpen = true
+        } else if (textEditorWasOpen) {
+            textEditorWasOpen = false
+            delay(80)
+            runCatching { editRowRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(importError) {
+        if (importError != null) {
+            importErrorWasShown = true
+        } else if (importErrorWasShown) {
+            importErrorWasShown = false
+            delay(80)
+            runCatching { importRowRequester.requestFocus() }
+        }
+    }
+
+    AlertDialog(
+        // Dialog windows are separate from the activity root, so the app-level
+        // nav-key tracker never sees keys pressed here: track them on the dialog
+        // surface so the yellow focus highlight turns on for keyboard/D-pad
+        // navigation even when the dialog was opened by touch.
+        modifier = Modifier.trackFocusHighlightNavKeys(),
+        onDismissRequest = { if (!importing) onDismiss() },
+        title = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                Text(
+                    text = title,
+                    color = White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                )
+            }
+        },
+        text = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    val current = stats
+                    if (importing) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.size(10.dp))
+                            Text(
+                                text = stringResource(R.string.domain_list_importing),
+                                color = White,
+                                fontSize = 14.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                    } else if (current == null) {
+                        Text(
+                            text = stringResource(R.string.domain_list_rules_loading),
+                            color = White.copy(alpha = 0.7f),
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    } else {
+                        val countText = if (current.wildcardCount > 0) {
+                            stringResource(
+                                R.string.domain_list_rules_count_wildcards,
+                                formatCount(current.total),
+                                formatCount(current.wildcardCount),
+                            )
+                        } else {
+                            stringResource(R.string.domain_list_rules_count, formatCount(current.total))
+                        }
+                        Text(
+                            text = countText,
+                            color = White,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val actionsEnabled = !importing && current != null
+                    DomainActionRow(
+                        text = stringResource(R.string.token_import_from_file),
+                        enabled = actionsEnabled,
+                        onClick = { launchFilePicker.launch(arrayOf("text/plain", "*/*")) },
+                        modifier = Modifier.focusRequester(importRowRequester),
+                    )
+                    val canEdit = current != null && current.total <= EDIT_TEXT_MAX_RULES && !importing
+                    DomainActionRow(
+                        text = stringResource(R.string.domain_list_edit_text),
+                        enabled = canEdit,
+                        onClick = { showTextEditor = true },
+                        modifier = Modifier.focusRequester(editRowRequester),
+                    )
+                    if (current != null && current.total > EDIT_TEXT_MAX_RULES) {
+                        Text(
+                            text = stringResource(R.string.domain_list_edit_too_large),
+                            color = White.copy(alpha = 0.7f),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                    }
+                    DomainActionRow(
+                        text = stringResource(R.string.reset_default_button),
+                        enabled = actionsEnabled,
+                        onClick = {
+                            DomainListStore.resetToDefault(context, listId)
+                            refreshKey++
+                        },
+                    )
+                    DomainActionRow(
+                        text = stringResource(R.string.domain_list_clear),
+                        enabled = actionsEnabled,
+                        onClick = { showClearConfirm = true },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.domain_list_import_hint),
+                        color = White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                TextButton(onClick = onDismiss, enabled = !importing) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        },
+    )
+
+    if (showTextEditor) {
+        MultilineTextInputDialog(
+            title = title,
+            hint = stringResource(R.string.domain_blacklist_hint),
+            initialText = remember { DomainListStore.readText(context, listId) },
+            onSave = { text ->
+                DomainListStore.writeText(context, listId, text)
+                refreshKey++
+            },
+            onDismiss = { showTextEditor = false },
+        )
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    Text(
+                        text = stringResource(R.string.domain_list_clear_confirm_title),
+                        color = White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                    )
+                }
+            },
+            text = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    Text(
+                        text = stringResource(R.string.domain_list_clear_confirm_text),
+                        color = White,
+                        fontSize = 14.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            },
+            confirmButton = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    TextButton(onClick = {
+                        showClearConfirm = false
+                        DomainListStore.clear(context, listId)
+                        refreshKey++
+                    }) {
+                        Text(stringResource(R.string.domain_list_clear_confirm_button))
+                    }
+                }
+            },
+            dismissButton = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    TextButton(onClick = { showClearConfirm = false }) {
+                        Text(stringResource(R.string.cancel_button))
+                    }
+                }
+            },
+        )
+    }
+
+    DomainImportErrorDialog(
+        error = importError,
+        onDismiss = { importError = null },
+    )
+}
+
+@Composable
+private fun DomainActionRow(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .tvFocusHighlight(interactionSource = interactions, cornerRadius = 8.dp)
+            .clickable(
+                interactionSource = interactions,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) White else White.copy(alpha = 0.5f),
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+        )
+    }
+}
+
+@Composable
+fun DomainImportErrorDialog(
+    error: DomainImportError?,
+    onDismiss: () -> Unit,
+) {
+    if (error == null || error == DomainImportError.CANCELLED) {
+        return
+    }
+    val dialogDensity = LocalDensity.current
+    val messageResId = when (error) {
+        DomainImportError.FILE_NOT_READABLE -> R.string.domain_list_import_error_read
+        DomainImportError.NO_VALID_RULES -> R.string.domain_list_import_error_no_valid_rules
+        DomainImportError.IO_ERROR -> R.string.domain_list_import_error_io
+        DomainImportError.CANCELLED -> return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                Text(
+                    text = stringResource(R.string.domain_list_import_error_title),
+                    color = White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                )
+            }
+        },
+        text = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                Text(
+                    text = stringResource(messageResId),
+                    color = White,
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+        },
+        confirmButton = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        },
+    )
+}
+
+private fun formatCount(value: Long): String = NumberFormat.getIntegerInstance().format(value)
+
+private fun formatCount(value: Int): String = formatCount(value.toLong())

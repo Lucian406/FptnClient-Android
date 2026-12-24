@@ -70,7 +70,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -84,7 +83,7 @@ import inet.ipaddr.IPAddressString;
 import lombok.Getter;
 import lombok.Setter;
 
-import org.fptn.vpn.network.DomainWildcardSet;
+import org.fptn.vpn.network.DomainListIndex;
 
 public class FptnConnection extends Thread implements Splitter.Bridge {
     private static final String TAG = FptnConnection.class.getSimpleName();
@@ -153,8 +152,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final List<AppInfo> appInfos;
     private final ConnectivityManager connectivityManager;
     private final DomainBlocker domainBlocker; // null when ad blocking and domain blacklist are disabled
-    private final Set<String> bypassDomains; // null when split tunneling is off
-    private final DomainWildcardSet bypassWildcards; // null when split tunneling is off
+    private final DomainListIndex bypassIndex; // null when split tunneling is off
     private final Map<Integer, Long> bypassAddresses; // outlives reconnects
     private volatile Splitter splitter;
     private final String customDnsIpv4; // null when custom DNS is disabled
@@ -179,8 +177,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                           final String preFetchedToken,
                           final ConnectivityManager connectivityManager,
                           final DomainBlocker domainBlocker,
-                          final Set<String> bypassDomains,
-                          final DomainWildcardSet bypassWildcards,
+                          final DomainListIndex bypassIndex,
                           final Map<Integer, Long> bypassAddresses,
                           final String customDnsIpv4,
                           final DnsServers preFetchedDnsServers) {
@@ -193,8 +190,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         this.appInfos = appInfos;
         this.connectivityManager = connectivityManager;
         this.domainBlocker = domainBlocker;
-        this.bypassDomains = bypassDomains;
-        this.bypassWildcards = bypassWildcards;
+        this.bypassIndex = bypassIndex;
         this.bypassAddresses = bypassAddresses;
         this.customDnsIpv4 = customDnsIpv4;
         this.maxReconnectCount = maxReconnectCount;
@@ -224,9 +220,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         try {
             sendConnectionStateToService(ConnectionState.CONNECTING);
 
-            if ((bypassDomains != null && !bypassDomains.isEmpty())
-                    || (bypassWildcards != null && !bypassWildcards.isEmpty())) {
-                splitter = new Splitter(bypassDomains, bypassWildcards, bypassAddresses, this);
+            if (bypassIndex != null && !bypassIndex.isEmpty()) {
+                splitter = new Splitter(bypassIndex, bypassAddresses, this);
             }
 
             setupTun();

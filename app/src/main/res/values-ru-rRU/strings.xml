@@ -410,4 +410,23 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="token_import_error_read">Не удалось прочитать файл</string>
     <string name="token_import_error_empty">Файл пуст</string>
     <string name="token_import_error_io">Ошибка чтения файла</string>
+
+    <!-- Domain list management dialog -->
+    <string name="domain_list_rules_loading">Подсчёт правил…</string>
+    <string name="domain_list_rules_count">Правил: %1$s</string>
+    <string name="domain_list_rules_count_wildcards">Правил: %1$s (шаблонов: %2$s)</string>
+    <string name="domain_list_edit_text">Редактировать текстом</string>
+    <string name="domain_list_edit_too_large">Список слишком большой для редактирования текстом — импортируйте из файла</string>
+    <string name="domain_list_clear">Очистить список</string>
+    <string name="domain_list_clear_confirm_title">Очистить список?</string>
+    <string name="domain_list_clear_confirm_text">Все правила будут удалены.</string>
+    <string name="domain_list_clear_confirm_button">Очистить</string>
+    <string name="domain_list_importing">Импорт…</string>
+    <string name="domain_list_imported">Импортировано правил: %1$s</string>
+    <string name="domain_list_imported_skipped">Импортировано правил: %1$s, пропущено неверных строк: %2$s</string>
+    <string name="domain_list_import_hint">Импорт из файла .txt: по одному правилу на строку. Поддерживаются комментарии (#, !) и формат hosts (0.0.0.0 domain).</string>
+    <string name="domain_list_import_error_title">Ошибка импорта</string>
+    <string name="domain_list_import_error_read">Не удалось прочитать файл</string>
+    <string name="domain_list_import_error_no_valid_rules">В файле не найдено ни одного корректного правила</string>
+    <string name="domain_list_import_error_io">Ошибка чтения файла</string>
 </resources>

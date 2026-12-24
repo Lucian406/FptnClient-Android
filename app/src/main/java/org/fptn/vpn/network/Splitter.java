@@ -30,11 +30,9 @@ import java.net.Socket;
 import java.nio.channels.SelectableChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
-import java.util.Collections;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Queue;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -56,8 +54,7 @@ public class Splitter {
         boolean protect(DatagramSocket socket);
     }
 
-    private final Set<String> domains;
-    private final DomainWildcardSet wildcardDomains;
+    private final DomainListIndex domainIndex;
     private final Bridge bridge;
 
     private final Map<Integer, Long> addresses;
@@ -69,19 +66,18 @@ public class Splitter {
     private final Thread ioThread;
     private volatile boolean running = true;
 
-    public Splitter(Set<String> domains, DomainWildcardSet wildcardDomains,
+    public Splitter(DomainListIndex domainIndex,
                     Map<Integer, Long> addresses, Bridge bridge)
             throws IOException {
-        this.domains = domains != null ? domains : Collections.emptySet();
-        this.wildcardDomains = wildcardDomains != null ? wildcardDomains : DomainWildcardSet.of(null);
+        this.domainIndex = domainIndex != null ? domainIndex : DomainListIndex.empty();
         this.addresses = addresses;
         this.bridge = bridge;
         this.selector = Selector.open();
         this.ioThread = new Thread(this::runIoLoop, "splitter-io");
         this.ioThread.setDaemon(true);
         this.ioThread.start();
-        XLog.tag(TAG).i("Split tunneling enabled [domains=%d, knownAddresses=%d]",
-                domains.size(), addresses.size());
+        XLog.tag(TAG).i("Split tunneling enabled [rules=%d, knownAddresses=%d]",
+                this.domainIndex.ruleCount(), addresses.size());
     }
 
     public boolean handleOutbound(IPPacket packet) {
@@ -102,7 +98,7 @@ public class Splitter {
             return;
         }
         String domain = packet.getDnsDomain();
-        if (!DomainBlocker.matches(domains, wildcardDomains, domain)) {
+        if (!domainIndex.matches(domain)) {
             return;
         }
         for (InetAddress address : packet.getDnsAddresses()) {
@@ -112,7 +108,7 @@ public class Splitter {
 
     private boolean resetIfBypass(IPPacket packet) {
         String sni = packet.getSni();
-        if (!DomainBlocker.matches(domains, wildcardDomains, sni)) {
+        if (!domainIndex.matches(sni)) {
             return false;
         }
         remember(packet.getDestination(), sni, "sni");

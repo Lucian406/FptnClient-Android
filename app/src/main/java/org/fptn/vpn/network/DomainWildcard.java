@@ -272,7 +272,7 @@ public final class DomainWildcard {
     // back from Punycode, '*' wildcards are preserved. Returns null when the
     // pattern has no "xn--" label or when decoding fails — in both cases the
     // caller keeps the ASCII matcher only.
-    private static String toUnicodePattern(String pattern) {
+    static String toUnicodePattern(String pattern) {
         if (!pattern.contains("xn--")) {
             return null;
         }

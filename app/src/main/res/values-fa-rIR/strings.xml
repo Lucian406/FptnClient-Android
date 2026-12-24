@@ -412,4 +412,23 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="token_import_error_read">خواندن فایل ناموفق بود</string>
     <string name="token_import_error_empty">فایل خالی است</string>
     <string name="token_import_error_io">خطا در خواندن فایل</string>
+
+    <!-- Domain list management dialog -->
+    <string name="domain_list_rules_loading">در حال شمارش قوانین…</string>
+    <string name="domain_list_rules_count">قوانین: %1$s</string>
+    <string name="domain_list_rules_count_wildcards">قوانین: %1$s (الگوها: %2$s)</string>
+    <string name="domain_list_edit_text">ویرایش متن</string>
+    <string name="domain_list_edit_too_large">فهرست برای ویرایش متنی بیش از حد بزرگ است — از فایل وارد کنید</string>
+    <string name="domain_list_clear">پاک کردن فهرست</string>
+    <string name="domain_list_clear_confirm_title">فهرست پاک شود؟</string>
+    <string name="domain_list_clear_confirm_text">همه قوانین حذف خواهند شد.</string>
+    <string name="domain_list_clear_confirm_button">پاک کردن</string>
+    <string name="domain_list_importing">در حال ورود…</string>
+    <string name="domain_list_imported">قوانین واردشده: %1$s</string>
+    <string name="domain_list_imported_skipped">قوانین واردشده: %1$s، خطوط نامعتبر ردشده: %2$s</string>
+    <string name="domain_list_import_hint">ورود از فایل .txt: هر خط یک قانون. خطوط شروع‌شده با # یا ! و خطوط قالب hosts (0.0.0.0 domain) پشتیبانی می‌شوند.</string>
+    <string name="domain_list_import_error_title">خطای ورود</string>
+    <string name="domain_list_import_error_read">خواندن فایل ناموفق بود</string>
+    <string name="domain_list_import_error_no_valid_rules">هیچ قانون معتبری در فایل یافت نشد</string>
+    <string name="domain_list_import_error_io">خطا در خواندن فایل</string>
 </resources>

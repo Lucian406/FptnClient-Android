@@ -33,6 +33,7 @@ import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
+import org.fptn.vpn.network.DomainListStore;
 
 import java.util.Collections;
 import java.util.Objects;
@@ -345,14 +346,13 @@ public class SharedPrefUtils {
     }
 
     public static String getDomainBlacklistDomains(Context context) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getString(Constants.DOMAIN_BLACKLIST_DOMAINS_PREF_KEY, Constants.DOMAIN_BLACKLIST_DEFAULT);
+        return DomainListStore.readText(context, DomainListStore.ListId.BLACKLIST);
     }
 
     public static void saveDomainBlacklistDomains(Context context, String domains) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putString(Constants.DOMAIN_BLACKLIST_DOMAINS_PREF_KEY, domains).apply();
-        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_BLACKLIST_DOMAINS_PREF_KEY + " = " + domains);
+        DomainListStore.writeText(context, DomainListStore.ListId.BLACKLIST, domains);
+        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_BLACKLIST_DOMAINS_PREF_KEY + " [chars=%d]",
+                domains != null ? domains.length() : 0);
     }
 
     public static boolean getDomainBlacklistAdvancedModeEnabled(Context context) {
@@ -573,15 +573,13 @@ public class SharedPrefUtils {
     }
 
     public static String getSplitTunnelDomains(Context context) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        String domains = sharedPreferences.getString(Constants.SPLIT_TUNNEL_DOMAINS_LIST_PREF_KEY, null);
-        return domains != null ? domains : getSplitTunnelDomainsDefault(context);
+        return DomainListStore.readText(context, DomainListStore.ListId.SPLIT_TUNNEL);
     }
 
     public static void saveSplitTunnelDomains(Context context, String domains) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putString(Constants.SPLIT_TUNNEL_DOMAINS_LIST_PREF_KEY, domains).apply();
-        XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_DOMAINS_LIST_PREF_KEY + " = " + domains);
+        DomainListStore.writeText(context, DomainListStore.ListId.SPLIT_TUNNEL, domains);
+        XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_DOMAINS_LIST_PREF_KEY + " [chars=%d]",
+                domains != null ? domains.length() : 0);
     }
 
     /* Traffic chart on home screen */

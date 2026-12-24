@@ -500,4 +500,23 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="token_import_error_read">Failed to read file</string>
     <string name="token_import_error_empty">File is empty</string>
     <string name="token_import_error_io">Error reading file</string>
+
+    <!-- Domain list management dialog -->
+    <string name="domain_list_rules_loading">Counting rules…</string>
+    <string name="domain_list_rules_count">Rules: %1$s</string>
+    <string name="domain_list_rules_count_wildcards">Rules: %1$s (wildcards: %2$s)</string>
+    <string name="domain_list_edit_text">Edit text</string>
+    <string name="domain_list_edit_too_large">The list is too large to edit as text — import from a file</string>
+    <string name="domain_list_clear">Clear list</string>
+    <string name="domain_list_clear_confirm_title">Clear list?</string>
+    <string name="domain_list_clear_confirm_text">All rules will be removed.</string>
+    <string name="domain_list_clear_confirm_button">Clear</string>
+    <string name="domain_list_importing">Importing…</string>
+    <string name="domain_list_imported">Imported rules: %1$s</string>
+    <string name="domain_list_imported_skipped">Imported rules: %1$s, skipped invalid lines: %2$s</string>
+    <string name="domain_list_import_hint">Import from a .txt file: one rule per line. Lines starting with # or ! and hosts-format lines (0.0.0.0 domain) are supported.</string>
+    <string name="domain_list_import_error_title">Import error</string>
+    <string name="domain_list_import_error_read">Could not read the file</string>
+    <string name="domain_list_import_error_no_valid_rules">No valid rules found in the file</string>
+    <string name="domain_list_import_error_io">Error reading the file</string>
 </resources>
