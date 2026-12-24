@@ -69,6 +69,7 @@ import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
+import org.fptn.vpn.ui.home.HomeActivityViewModel
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.ui.theme.White
@@ -87,6 +88,7 @@ fun BypassMethodsScreen(
     onNavigateHome: () -> Unit,
     onNavigateSettings: () -> Unit,
     viewModel: BypassMethodsViewModel = viewModel(),
+    homeViewModel: HomeActivityViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -101,6 +103,8 @@ fun BypassMethodsScreen(
     val currentProgress by viewModel.currentProgress.observeAsState(android.util.Pair(0, 1))
     val selectedCheckingServer by viewModel.selectedServer.observeAsState(ServerEntity.AUTO)
     val foundedSni by viewModel.foundedSniEvent.observeAsState()
+    // Live server list from the same ping loop the home screen's dropdown uses.
+    val liveServers by homeViewModel.serverDtoListLiveData.observeAsState()
 
     var showShareDialog by remember { mutableStateOf(false) }
     var autoSelectServers by remember { mutableStateOf<List<ServerEntity>?>(null) }
@@ -489,7 +493,28 @@ fun BypassMethodsScreen(
         dialogOpen = autoSelectServers != null || showEditSniDialog || showShareDialog,
     )
 
-    autoSelectServers?.let { servers ->
+    // The home screen's ping loop is paused while this screen is in front, so run the same
+    // loop here while the auto-select dialog is open: its server list then refreshes with
+    // live pings exactly like the home dropdown does.
+    val autoSelectOpen = autoSelectServers != null
+    DisposableEffect(autoSelectOpen) {
+        if (autoSelectOpen) {
+            homeViewModel.refreshServerListFromDB()
+            homeViewModel.startCheckingPing()
+        }
+        onDispose {
+            if (autoSelectOpen) {
+                homeViewModel.stopCheckingPing()
+            }
+        }
+    }
+
+    autoSelectServers?.let { baseServers ->
+        // The live list is in the home dropdown's display order (favorites first, AUTO at
+        // the head); this dialog keeps the original server order, so swap in the live
+        // entities by id to pick up their fresh ping values.
+        val liveById = liveServers.orEmpty().associateBy { it.id }
+        val servers = baseServers.map { base -> liveById[base.id] ?: base }
         AutoSelectSniDialog(
             servers = servers,
             onCancel = { autoSelectServers = null },

@@ -55,6 +55,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 import kotlin.Pair;
 import kotlin.Triple;
@@ -153,6 +154,7 @@ public class HomeActivityViewModel extends AndroidViewModel {
     private final ConnectivityManager connectivityManager;
     private final ExecutorService pingExecutorService = Executors.newSingleThreadExecutor();
     private volatile boolean isPingCheckingActive = false;
+    private final AtomicLong pingRunId = new AtomicLong(0);
     private java.util.concurrent.Future<?> pingFuture = null;
     public static final int PING_DELAY_MILLIS = 1000;
     public static final int BATCH_SIZE = 8;
@@ -207,15 +209,19 @@ public class HomeActivityViewModel extends AndroidViewModel {
         // Save the Future so that stopCheckingPing() can actually interrupt the thread.
         // Without this, the thread continues running until the next flag check,
         // and a new startCheckingPing() call starts a parallel thread, causing a leak.
+        // Each run also gets its own id: a stopped run may still be finishing a batch
+        // (CompletableFuture.join() is uninterruptible), and once it does wake up it must
+        // neither keep looping nor clear the active flag of a newer run started meanwhile.
+        final long runId = pingRunId.incrementAndGet();
         pingFuture = pingExecutorService.submit(() -> {
-            while (isPingCheckingActive) {
+            while (isPingCheckingActive && pingRunId.get() == runId) {
                 List<ServerEntity> servers = serverDtoListLiveData.getValue();
                 if (servers == null || servers.isEmpty()) {
                     try {
                         Thread.sleep(PING_DELAY_MILLIS);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        isPingCheckingActive = false;
+                        return;
                     }
                     continue;
                 }
@@ -226,7 +232,7 @@ public class HomeActivityViewModel extends AndroidViewModel {
                         Thread.sleep(PING_DELAY_MILLIS);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        isPingCheckingActive = false;
+                        return;
                     }
                     continue;
                 }
@@ -290,7 +296,11 @@ public class HomeActivityViewModel extends AndroidViewModel {
                             Thread.sleep(PING_DELAY_MILLIS);
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
-                            isPingCheckingActive = false;
+                            // The cycle was cut short: let the next start run a full cycle
+                            // instead of waiting out the 5-minute interval with the servers
+                            // from the remaining batches still unpinged.
+                            lastPingCycleTime = 0;
+                            return;
                         }
                     }
                 } else {
@@ -305,6 +315,7 @@ public class HomeActivityViewModel extends AndroidViewModel {
 
     public void stopCheckingPing() {
         isPingCheckingActive = false;
+        pingRunId.incrementAndGet();
         // Actually cancel the task and interrupt the thread.
         // cancel(true) sends an interrupt signal — the thread will exit Thread.sleep()
         // and socket.connect() immediately instead of waiting for the next iteration.

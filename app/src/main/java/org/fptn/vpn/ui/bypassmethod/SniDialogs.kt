@@ -69,7 +69,10 @@ fun AutoSelectSniDialog(
     onCancel: () -> Unit,
     onStart: (ServerEntity, Boolean) -> Unit,
 ) {
-    var selected by remember(servers) { mutableStateOf(servers.firstOrNull() ?: ServerEntity.AUTO) }
+    // Track the selection by id: the server list refreshes with live pings while the dialog
+    // is open, and keying the state on the list itself would reset the choice on every update.
+    var selectedId by remember { mutableStateOf<Int?>(null) }
+    val selected = servers.firstOrNull { it.id == selectedId } ?: servers.firstOrNull() ?: ServerEntity.AUTO
     var resetChecked by remember { mutableStateOf(false) }
 
     val dialogDensity = LocalDensity.current
@@ -106,7 +109,7 @@ fun AutoSelectSniDialog(
                         ServerDropdown(
                             servers = servers,
                             selected = selected,
-                            onSelect = { selected = it },
+                            onSelect = { selectedId = it.id },
                             showFavorite = false,
                             modifier = dropdownWidth?.let { Modifier.requiredWidth(it) } ?: Modifier,
                         )
