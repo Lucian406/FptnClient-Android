@@ -31,6 +31,7 @@ import org.fptn.vpn.database.entity.AppInfoEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
+import org.fptn.vpn.network.DomainListStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
 
 import java.util.List;
@@ -69,8 +70,10 @@ public final class SettingsBackupManager {
         Boolean adBlockEnabled;
         Boolean splitTunnelDomainsEnabled;
         String splitTunnelDomains;
+        String splitTunnelDomainsGzipBase64;
         Boolean domainBlacklistEnabled;
         String domainBlacklist;
+        String domainBlacklistGzipBase64;
         Boolean customDnsEnabled;
         String customDnsIpv4;
         Boolean reconnectOnChangeNetworkType;
@@ -119,9 +122,19 @@ public final class SettingsBackupManager {
         settings.showSystemApps = SharedPrefUtils.getShowSystemApps(context);
         settings.adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(context);
         settings.splitTunnelDomainsEnabled = SharedPrefUtils.getSplitTunnelDomainsEnabled(context);
-        settings.splitTunnelDomains = SharedPrefUtils.getSplitTunnelDomains(context);
+        if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.SPLIT_TUNNEL)) {
+            settings.splitTunnelDomainsGzipBase64 =
+                    DomainListStore.exportForBackup(context, DomainListStore.ListId.SPLIT_TUNNEL);
+        } else {
+            settings.splitTunnelDomains = SharedPrefUtils.getSplitTunnelDomains(context);
+        }
         settings.domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(context);
-        settings.domainBlacklist = SharedPrefUtils.getDomainBlacklistDomains(context);
+        if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.BLACKLIST)) {
+            settings.domainBlacklistGzipBase64 =
+                    DomainListStore.exportForBackup(context, DomainListStore.ListId.BLACKLIST);
+        } else {
+            settings.domainBlacklist = SharedPrefUtils.getDomainBlacklistDomains(context);
+        }
         settings.customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(context);
         settings.customDnsIpv4 = SharedPrefUtils.getCustomDnsIpv4(context);
         settings.reconnectOnChangeNetworkType = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(context);
@@ -202,12 +215,18 @@ public final class SettingsBackupManager {
         }
         if (settings.splitTunnelDomains != null) {
             SharedPrefUtils.saveSplitTunnelDomains(context, settings.splitTunnelDomains);
+        } else if (settings.splitTunnelDomainsGzipBase64 != null) {
+            restoreCompressedList(context, DomainListStore.ListId.SPLIT_TUNNEL,
+                    settings.splitTunnelDomainsGzipBase64);
         }
         if (settings.domainBlacklistEnabled != null) {
             SharedPrefUtils.saveDomainBlacklistEnabled(context, settings.domainBlacklistEnabled);
         }
         if (settings.domainBlacklist != null) {
             SharedPrefUtils.saveDomainBlacklistDomains(context, settings.domainBlacklist);
+        } else if (settings.domainBlacklistGzipBase64 != null) {
+            restoreCompressedList(context, DomainListStore.ListId.BLACKLIST,
+                    settings.domainBlacklistGzipBase64);
         }
         if (settings.customDnsEnabled != null) {
             SharedPrefUtils.saveCustomDnsEnabled(context, settings.customDnsEnabled);
@@ -313,6 +332,14 @@ public final class SettingsBackupManager {
             AppInfoDAO appInfoDAO = AppDatabase.getInstance(context).appInfoDAO();
             appInfoDAO.deleteAll();
             appInfoDAO.insertAll(entities);
+        }
+    }
+
+    private static void restoreCompressedList(Context context, DomainListStore.ListId id, String gzipBase64) {
+        try {
+            DomainListStore.importFromBackup(context, id, null, gzipBase64);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Failed to restore " + id.name() + " list: " + e.getMessage());
         }
     }
 

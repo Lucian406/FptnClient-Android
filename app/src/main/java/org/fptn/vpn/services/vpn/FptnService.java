@@ -88,11 +88,9 @@ import org.fptn.vpn.vpnclient.exception.PVNClientException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -111,8 +109,8 @@ import kotlin.Pair;
 import kotlin.Triple;
 import lombok.Getter;
 
-import org.fptn.vpn.network.DomainWildcard;
-import org.fptn.vpn.network.DomainWildcardSet;
+import org.fptn.vpn.network.DomainListIndex;
+import org.fptn.vpn.network.DomainListStore;
 
 @SuppressLint("VpnServicePolicy")
 public class FptnService extends VpnService {
@@ -146,8 +144,6 @@ public class FptnService extends VpnService {
     private volatile DnsServers cachedDnsServers = null;
     private volatile int cachedDnsServersServerId = -1;
 
-    private volatile Set<String> bypassDomains = null;
-    private volatile DomainWildcardSet bypassWildcards = null;
     private final Map<Integer, Long> bypassAddresses = new ConcurrentHashMap<>();
 
     private volatile boolean restoringSession = false;
@@ -1128,43 +1124,21 @@ public class FptnService extends VpnService {
         // The advanced rule engine (TLD zones, IDN, wildcards) is merged into the
         // main split-tunnel toggle — always on. The stored preference is only
         // kept for settings-backup compatibility with older releases.
-        boolean splitTunnelAdvancedEnabled = true;
 
-        if (bypassDomains == null && useDetectorDomains && splitTunnelEnabled) {
-            Set<String> domains = new HashSet<>();
-            List<DomainWildcard> wildcards = new ArrayList<>();
-            for (String domain : SharedPrefUtils.getSplitTunnelDomains(this).split("[\n,]")) {
-                if (domain.trim().isEmpty()) {
-                    continue;
-                }
-                // Same grammar as the blacklist rules: "domain:" prefix, trailing
-                // dot, leading zone dot and IDN→Punycode in advanced mode;
-                // invalid entries are logged and skipped.
-                String d = DomainBlocker.normalizeRule(domain, splitTunnelAdvancedEnabled);
-                if (d == null) {
-                    XLog.tag(TAG).w("Split tunnel domains: ignoring invalid entry [%s]", domain.trim());
-                    continue;
-                }
-                if (d.indexOf('*') >= 0) {
-                    DomainWildcard w = DomainWildcard.compile(d);
-                    if (w != null) wildcards.add(w);
-                } else {
-                    domains.add(d);
-                }
-            }
-            bypassDomains = domains;
-            bypassWildcards = DomainWildcardSet.of(wildcards);
-        }
-        Set<String> connectionDomains = (useDetectorDomains && splitTunnelEnabled) ? bypassDomains : null;
-        DomainWildcardSet connectionWildcards = (useDetectorDomains && splitTunnelEnabled) ? bypassWildcards : null;
+        // Compiled, memory-mapped rule indexes: built once when the list changes
+        // and reused across connections, so multi-million-rule lists neither
+        // re-parse on every reconnect nor sit in the heap as strings.
+        DomainListIndex connectionIndex = (useDetectorDomains && splitTunnelEnabled)
+                ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.SPLIT_TUNNEL) : null;
 
         boolean adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(this);
         boolean domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(this);
         // Advanced rule engine merged into the main blacklist toggle (see above).
         boolean domainBlacklistAdvancedEnabled = true;
-        String domainBlacklist = domainBlacklistEnabled ? SharedPrefUtils.getDomainBlacklistDomains(this) : null;
-        DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, domainBlacklist,
-                useDetectorDomains && connectionDomains == null, domainBlacklistAdvancedEnabled);
+        DomainListIndex userBlacklist = domainBlacklistEnabled
+                ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.BLACKLIST) : null;
+        DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, userBlacklist,
+                useDetectorDomains && connectionIndex == null, domainBlacklistAdvancedEnabled);
 
         boolean customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(this);
         String customDnsIpv4 = customDnsEnabled ? SharedPrefUtils.getCustomDnsIpv4(this) : null;
@@ -1190,8 +1164,7 @@ public class FptnService extends VpnService {
                 preFetchedToken,
                 connectivityManager,
                 domainBlocker,
-                connectionDomains,
-                connectionWildcards,
+                connectionIndex,
                 bypassAddresses,
                 customDnsIpv4,
                 preFetchedDnsServers

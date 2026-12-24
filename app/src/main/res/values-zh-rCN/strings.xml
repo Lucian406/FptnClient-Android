@@ -423,4 +423,23 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="token_import_error_read">无法读取文件</string>
     <string name="token_import_error_empty">文件为空</string>
     <string name="token_import_error_io">读取文件时出错</string>
+
+    <!-- Domain list management dialog -->
+    <string name="domain_list_rules_loading">正在统计规则…</string>
+    <string name="domain_list_rules_count">规则：%1$s</string>
+    <string name="domain_list_rules_count_wildcards">规则：%1$s（通配符：%2$s）</string>
+    <string name="domain_list_edit_text">编辑文本</string>
+    <string name="domain_list_edit_too_large">列表过大，无法以文本编辑 — 请从文件导入</string>
+    <string name="domain_list_clear">清空列表</string>
+    <string name="domain_list_clear_confirm_title">清空列表？</string>
+    <string name="domain_list_clear_confirm_text">所有规则将被删除。</string>
+    <string name="domain_list_clear_confirm_button">清空</string>
+    <string name="domain_list_importing">正在导入…</string>
+    <string name="domain_list_imported">已导入规则：%1$s</string>
+    <string name="domain_list_imported_skipped">已导入规则：%1$s，跳过无效行：%2$s</string>
+    <string name="domain_list_import_hint">从 .txt 文件导入：每行一条规则。支持以 # 或 ! 开头的注释行以及 hosts 格式行（0.0.0.0 domain）。</string>
+    <string name="domain_list_import_error_title">导入错误</string>
+    <string name="domain_list_import_error_read">无法读取文件</string>
+    <string name="domain_list_import_error_no_valid_rules">文件中未找到有效规则</string>
+    <string name="domain_list_import_error_io">读取文件时出错</string>
 </resources>

@@ -56,13 +56,14 @@ import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LinkifiedText
-import org.fptn.vpn.ui.common.MultilineTextInputDialog
+import org.fptn.vpn.ui.common.DomainListDialog
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.TealAccent
 import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.network.DomainListStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -344,11 +345,9 @@ fun PerAppVpnModeScreen(
     )
 
     if (showSplitTunnelDialog) {
-        MultilineTextInputDialog(
+        DomainListDialog(
             title = stringResource(R.string.split_tunnel_title),
-            hint = stringResource(R.string.domain_blacklist_hint),
-            initialText = remember { SharedPrefUtils.getSplitTunnelDomains(context) },
-            onSave = { SharedPrefUtils.saveSplitTunnelDomains(context, it) },
+            listId = DomainListStore.ListId.SPLIT_TUNNEL,
             onDismiss = { showSplitTunnelDialog = false },
         )
     }

@@ -66,13 +66,14 @@ import org.fptn.vpn.services.vpn.FptnService
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LinkifiedText
-import org.fptn.vpn.ui.common.MultilineTextInputDialog
+import org.fptn.vpn.ui.common.DomainListDialog
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
+import org.fptn.vpn.network.DomainListStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -174,7 +175,7 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveShowTrafficChart(context, true)
         SharedPrefUtils.saveAdBlockEnabled(context, true)
         SharedPrefUtils.saveDomainBlacklistEnabled(context, true)
-        SharedPrefUtils.saveDomainBlacklistDomains(context, Constants.DOMAIN_BLACKLIST_DEFAULT)
+        DomainListStore.resetToDefault(context, DomainListStore.ListId.BLACKLIST)
         SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeIPEnabled(context, true)
@@ -773,11 +774,9 @@ fun ExperimentalSettingsScreen(
     )
 
     if (showDomainBlacklistDialog) {
-        MultilineTextInputDialog(
+        DomainListDialog(
             title = stringResource(R.string.domain_blacklist_title),
-            hint = stringResource(R.string.domain_blacklist_hint),
-            initialText = remember { SharedPrefUtils.getDomainBlacklistDomains(context) },
-            onSave = { SharedPrefUtils.saveDomainBlacklistDomains(context, it) },
+            listId = DomainListStore.ListId.BLACKLIST,
             onDismiss = { showDomainBlacklistDialog = false },
         )
     }
