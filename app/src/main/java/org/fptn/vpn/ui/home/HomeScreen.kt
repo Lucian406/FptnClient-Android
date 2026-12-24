@@ -79,6 +79,7 @@ import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.services.vpn.FptnService
 import org.fptn.vpn.services.vpn.FptnServiceState
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
@@ -725,6 +726,17 @@ fun HomeScreen(
             onDismiss = { showConnectFailedHelpDialog = false },
         )
     }
+
+    // Same as in BypassMethodsScreen: closing any of the dialogs above must not reveal the
+    // screen's stale focus as a yellow highlight (phones with a hardware keyboard).
+    ClearFocusAfterDialog(
+        dialogOpen = showShareDialog ||
+            showTokenReminderDialog ||
+            showVpnSwitchDialog ||
+            showVpnSetupErrorDialog ||
+            showBackgroundSetupDialog ||
+            showConnectFailedHelpDialog,
+    )
 }
 
 private fun openNotificationSettings(context: Context) {

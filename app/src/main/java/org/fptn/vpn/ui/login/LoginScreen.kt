@@ -48,6 +48,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import kotlinx.coroutines.launch
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -242,6 +243,10 @@ fun LoginScreen(
             modifier = Modifier.padding(start = 5.dp, top = 20.dp, end = 20.dp, bottom = 20.dp),
         )
     }
+
+    // Same as in HomeScreen / BypassMethodsScreen: closing the dialog must not reveal the
+    // screen's stale focus as a yellow highlight (phones with a hardware keyboard).
+    ClearFocusAfterDialog(dialogOpen = importError != null)
 
     // TV-only: file import error dialog
     if (importError != null) {

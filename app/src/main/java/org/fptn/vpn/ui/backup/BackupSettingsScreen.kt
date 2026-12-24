@@ -43,6 +43,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
@@ -224,6 +225,13 @@ fun BackupSettingsScreen(
             onShare = { showShareDialog = true },
         )
     }
+
+    // Same stale-focus story as the other screens (see ClearFocusAfterDialog): closing any of
+    // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
+    // as a yellow highlight nobody navigated to. TV skips the cleanup.
+    ClearFocusAfterDialog(
+        dialogOpen = showRestoreConfirm != null || showShareDialog,
+    )
 
     showRestoreConfirm?.let { uri ->
         val dialogDensity = LocalDensity.current

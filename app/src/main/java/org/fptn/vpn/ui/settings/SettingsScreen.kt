@@ -51,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
@@ -457,6 +458,16 @@ fun SettingsScreen(
             },
         )
     }
+
+    // Same as in HomeScreen / BypassMethodsScreen: closing any dialog must not reveal the
+    // screen's stale focus as a yellow highlight (phones with a hardware keyboard).
+    ClearFocusAfterDialog(
+        dialogOpen = showShareDialog ||
+            showLogoutConfirm ||
+            showBatteryOptimizationDialog ||
+            showBackgroundDataDialog ||
+            showClearLogsConfirm,
+    )
 }
 
 @SuppressLint("BatteryLife")

@@ -63,6 +63,7 @@ import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.enums.ConnectionState
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.services.vpn.FptnService
+import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.MultilineTextInputDialog
@@ -763,6 +764,13 @@ fun ExperimentalSettingsScreen(
             onShare = { showShareDialog = true },
         )
     }
+
+    // Same stale-focus story as the other screens (see ClearFocusAfterDialog): closing any of
+    // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
+    // as a yellow highlight nobody navigated to. TV skips the cleanup.
+    ClearFocusAfterDialog(
+        dialogOpen = showDomainBlacklistDialog || showShareDialog,
+    )
 
     if (showDomainBlacklistDialog) {
         MultilineTextInputDialog(

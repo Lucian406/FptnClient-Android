@@ -5,13 +5,18 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 import org.fptn.vpn.ui.navigation.AppNavHost
 import org.fptn.vpn.ui.navigation.AppRoute
 import org.fptn.vpn.ui.theme.FptnTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.Dispatchers
@@ -66,10 +71,20 @@ class MainActivity : ComponentActivity() {
                 } ?: systemDensity
 
                 CompositionLocalProvider(LocalDensity provides effectiveDensity) {
-                    AppNavHost(
-                        navController = navController,
-                        startRoute = startRoute,
-                    )
+                    // Root-level focus-highlight bookkeeping (see FocusHighlightGate): the
+                    // tunneling key hook and the pointer hook observe every event of the app
+                    // window no matter which screen or dialog is showing.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .trackFocusHighlightNavKeys()
+                            .trackFocusHighlightPointer(),
+                    ) {
+                        AppNavHost(
+                            navController = navController,
+                            startRoute = startRoute,
+                        )
+                    }
                 }
             }
         }
