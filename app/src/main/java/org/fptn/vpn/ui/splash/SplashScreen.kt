@@ -54,7 +54,8 @@ fun SplashScreen(
                 Pair(0, 0)
             }
         }
-        val sniActive = SniCheckerService.getStaticState() == SniCheckerServiceState.ACTIVE
+        // A paused scan is still an unfinished job: reopen on the screen that owns it.
+        val sniActive = SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE
         val route = when {
             serverCount > 0 && tokenCount > 0 ->
                 if (sniActive) SplashRoute.BypassMethods else SplashRoute.Home

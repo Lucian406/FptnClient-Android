@@ -72,10 +72,13 @@ public class SniCheckerService extends Service {
 
     public static final String ACTION_START = "SniCheckerService:START";
     public static final String ACTION_STOP = "SniCheckerService:STOP";
+    public static final String ACTION_PAUSE = "SniCheckerService:PAUSE";
+    public static final String ACTION_RESUME = "SniCheckerService:RESUME";
     public static final String ACTION_BIND = "SniCheckerService:BIND";
     public static final String SNI_CHECKER_POWER_LOCK = "SniCheckerService::POWER_LOCK";
 
     public static final int SNI_BATCH_SIZE = 25;
+    private static final long PAUSE_POLL_MILLIS = 100;
 
     @Getter
     private static final MutableLiveData<SniCheckerServiceState> staticServiceState = new MutableLiveData<>(SniCheckerServiceState.INACTIVE);
@@ -116,6 +119,16 @@ public class SniCheckerService extends Service {
 
     // Pending Intent to stop sni checking from notification
     private PendingIntent stopPendingIntent;
+
+    // Pending Intents to pause / resume sni checking from notification
+    private PendingIntent pausePendingIntent;
+    private PendingIntent resumePendingIntent;
+
+    // Last progress reported by the worker, so the paused notification (and the resumed one)
+    // can show where the scan stopped without waiting for the next checked SNI.
+    private volatile String lastCheckedSni = "";
+    private volatile int lastProgressNum = 0;
+    private volatile int lastProgressMax = 0;
 
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
 
@@ -162,6 +175,16 @@ public class SniCheckerService extends Service {
                         .setAction(SniCheckerService.ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE);
 
+        // Pending Intents to pause / resume sni checking from notification
+        pausePendingIntent = PendingIntent.getService(this, 0,
+                new Intent(this, SniCheckerService.class)
+                        .setAction(SniCheckerService.ACTION_PAUSE),
+                PendingIntent.FLAG_IMMUTABLE);
+        resumePendingIntent = PendingIntent.getService(this, 0,
+                new Intent(this, SniCheckerService.class)
+                        .setAction(SniCheckerService.ACTION_RESUME),
+                PendingIntent.FLAG_IMMUTABLE);
+
 
         serviceState.observeForever(staticServiceState::postValue);
     }
@@ -191,12 +214,36 @@ public class SniCheckerService extends Service {
         // No-op if the SNI checker isn't actually running — otherwise sending ACTION_STOP would
         // start the service just to immediately call stopCheckingProcess(), which would show
         // "SNI not found" notifications for a search that never happened (e.g. on logout).
-        if (getStaticState() != SniCheckerServiceState.ACTIVE) {
+        if (getStaticState() == SniCheckerServiceState.INACTIVE) {
             XLog.tag(TAG).i("stopChecking: service not active — nothing to do");
             return;
         }
         Intent intent = new Intent(context, SniCheckerService.class);
         intent.setAction(ACTION_STOP);
+        context.startService(intent);
+    }
+
+    public synchronized static void pauseChecking(Context context) {
+        // The service itself validates the exact transition (ACTIVE -> PAUSED); here we only
+        // skip the startService round-trip when nothing is running at all.
+        if (getStaticState() == SniCheckerServiceState.INACTIVE) {
+            XLog.tag(TAG).i("pauseChecking: service not active — nothing to do");
+            return;
+        }
+        Intent intent = new Intent(context, SniCheckerService.class);
+        intent.setAction(ACTION_PAUSE);
+        context.startService(intent);
+    }
+
+    public synchronized static void resumeChecking(Context context) {
+        // Same as pauseChecking: the service validates PAUSED -> ACTIVE itself, so a quick
+        // pause/resume tap never gets dropped by a stale static state.
+        if (getStaticState() == SniCheckerServiceState.INACTIVE) {
+            XLog.tag(TAG).i("resumeChecking: service not active — nothing to do");
+            return;
+        }
+        Intent intent = new Intent(context, SniCheckerService.class);
+        intent.setAction(ACTION_RESUME);
         context.startService(intent);
     }
 
@@ -270,9 +317,22 @@ public class SniCheckerService extends Service {
                         }
 
                         List<SniEntity> sniEntitiesToCheck = appDatabase.sniDAO().getUnchecked(SNI_BATCH_SIZE);
-                        while (serviceState.getValue() == SniCheckerServiceState.ACTIVE
+                        while (serviceState.getValue() != SniCheckerServiceState.INACTIVE
                                 && !sniEntitiesToCheck.isEmpty()
                                 && foundedSni == null) {
+                            if (serviceState.getValue() == SniCheckerServiceState.PAUSED) {
+                                // Paused: keep the worker (and the foreground notification) alive
+                                // and wait for either a resume (state back to ACTIVE) or a stop
+                                // (INACTIVE). The batch checked so far was already saved below, so
+                                // a resume continues with the next unchecked SNIs.
+                                try {
+                                    Thread.sleep(PAUSE_POLL_MILLIS);
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    break;
+                                }
+                                continue;
+                            }
 
                             List<SniEntity> checkedSniEntities = new ArrayList<>();
 
@@ -292,6 +352,9 @@ public class SniCheckerService extends Service {
 
                                 currentProgress.postValue(new Pair<>(currentNum, allUncheckedCount));
 
+                                lastCheckedSni = currentSni;
+                                lastProgressNum = currentNum;
+                                lastProgressMax = allUncheckedCount;
                                 updateNotificationWithProgress(currentSni, currentNum, allUncheckedCount);
 
                                 // checking current
@@ -321,6 +384,10 @@ public class SniCheckerService extends Service {
                     stopCheckingProcess();
                 });
 
+            } else if (ACTION_PAUSE.equalsIgnoreCase(intentAction)) {
+                pauseCheckingProcess();
+            } else if (ACTION_RESUME.equalsIgnoreCase(intentAction)) {
+                resumeCheckingProcess();
             } else if (ACTION_STOP.equalsIgnoreCase(intentAction)) {
                 stopCheckingProcess();
             }
@@ -328,6 +395,26 @@ public class SniCheckerService extends Service {
 
         // if it stops - it stops
         return START_NOT_STICKY;
+    }
+
+    private void pauseCheckingProcess() {
+        if (serviceState.getValue() != SniCheckerServiceState.ACTIVE) {
+            return;
+        }
+        serviceState.setValue(SniCheckerServiceState.PAUSED);
+        releasePowerLock();
+        updateNotificationPaused();
+        XLog.tag(TAG).i("SNI check paused [progress=%d/%d]", lastProgressNum, lastProgressMax);
+    }
+
+    private void resumeCheckingProcess() {
+        if (serviceState.getValue() != SniCheckerServiceState.PAUSED) {
+            return;
+        }
+        serviceState.setValue(SniCheckerServiceState.ACTIVE);
+        acquirePowerLock();
+        updateNotificationWithProgress(lastCheckedSni, lastProgressNum, lastProgressMax);
+        XLog.tag(TAG).i("SNI check resumed [progress=%d/%d]", lastProgressNum, lastProgressMax);
     }
 
     private void stopCheckingProcess() {
@@ -338,7 +425,8 @@ public class SniCheckerService extends Service {
         // the service even when the checker was never started (e.g. logout calls stopChecking()
         // defensively) — in that case foundedSni is null simply because no search ever ran, not
         // because the search ran out of candidates. Showing "SNI not found" then is misleading.
-        boolean wasActive = serviceState.getValue() == SniCheckerServiceState.ACTIVE;
+        // A paused search is still a running search: stopping it reports the result the same way.
+        boolean wasActive = serviceState.getValue() != SniCheckerServiceState.INACTIVE;
 
         if (foundedSni != null) {
             //todo: does need add save action to notification?
@@ -391,21 +479,46 @@ public class SniCheckerService extends Service {
     }
 
     private Notification createNotificationInProgress(String title, String message) {
-        return createNotification(title, message).build();
+        return createNotification(title, message, false).build();
     }
 
     private void updateNotificationWithProgress(String sni, int progress, int max) {
         NotificationManager notificationManager = (NotificationManager) getSystemService(
                 NOTIFICATION_SERVICE);
-        Notification.Builder builder = createNotification("Checking SNI: " + sni, "Checking " + progress + "/" + max);
-        builder.setProgress(max, progress, false);
+        Notification.Builder builder = max > 0
+                ? createNotification("Checking SNI: " + sni, "Checking " + progress + "/" + max, false)
+                : createNotification("Searching the best SNI", "", false);
+        if (max > 0) {
+            builder.setProgress(max, progress, false);
+        }
 
         Notification notification = builder.build();
         notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
     }
 
-    private Notification.Builder createNotification(String title, String message) {
+    private void updateNotificationPaused() {
+        NotificationManager notificationManager = (NotificationManager) getSystemService(
+                NOTIFICATION_SERVICE);
+        String message = lastProgressMax > 0
+                ? getString(R.string.sni_checking_paused_message, lastProgressNum, lastProgressMax)
+                : getString(R.string.sni_checking_paused_label);
+        Notification.Builder builder = createNotification(
+                getString(R.string.sni_checking_paused_title),
+                message,
+                true);
+        if (lastProgressMax > 0) {
+            builder.setProgress(lastProgressMax, lastProgressNum, false);
+        }
+
+        Notification notification = builder.build();
+        notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
+    }
+
+    private Notification.Builder createNotification(String title, String message, boolean paused) {
         // In Api level 24 an above, there is no icon in design!!!
+        Notification.Action pauseResumeAction = paused
+                ? new Notification.Action.Builder(null, getString(R.string.resume_sni_checking_button_label), resumePendingIntent).build()
+                : new Notification.Action.Builder(null, getString(R.string.pause_sni_checking_button_label), pausePendingIntent).build();
         Notification.Action actionStopChecking = new Notification.Action.Builder(null, getString(R.string.stop_sni_checking_button_label), stopPendingIntent)
                 .build();
         Notification.Builder builder = new Notification.Builder(this, Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
@@ -416,6 +529,7 @@ public class SniCheckerService extends Service {
                 .setOnlyAlertOnce(true) // so when data is updated don't make sound and alert in android 8.0+
                 .setAutoCancel(false) // for not remove notification after press it
                 .setOngoing(true) // user can't close notification (works only when screen locked)
+                .addAction(pauseResumeAction)
                 .addAction(actionStopChecking)
                 .setContentIntent(launchActivityPendingIntent);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

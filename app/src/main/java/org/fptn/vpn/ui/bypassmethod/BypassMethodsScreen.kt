@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -65,15 +67,19 @@ import org.fptn.vpn.services.snichecker.SniCheckerServiceState
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
+import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
+import org.fptn.vpn.ui.common.SniImportError
+import org.fptn.vpn.ui.common.SniImportErrorDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.rememberSniFilePicker
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.home.HomeActivityViewModel
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.vpnclient.exception.PVNClientException
+import org.fptn.vpn.ui.theme.Yellow
 
 private const val TAG = "BypassMethodsScreen"
 
@@ -109,14 +115,31 @@ fun BypassMethodsScreen(
     var showShareDialog by remember { mutableStateOf(false) }
     var autoSelectServers by remember { mutableStateOf<List<ServerEntity>?>(null) }
     var showEditSniDialog by remember { mutableStateOf(false) }
+    var sniImportError by remember { mutableStateOf<SniImportError?>(null) }
 
+    // Loads the bundled default SNI lists only when the table is still empty: a list loaded
+    // from a .txt/.sni file must survive re-entering the screen (reset brings defaults back).
     LaunchedEffect(Unit) {
-        try {
-            viewModel.loadDefaultSni()
-        } catch (err: PVNClientException) {
-            XLog.tag(TAG).w("Failed to load default SNI list: %s", err.errorMessage)
-        }
+        viewModel.loadDefaultSniIfEmpty()
     }
+
+    // .txt/.sni file picker for the SNI auto-select list: one site per line, parsed by the
+    // importer; file-level problems surface in SniImportErrorDialog below.
+    val launchSniFilePicker = rememberSniFilePicker(
+        onSitesLoaded = { sites ->
+            viewModel.replaceSniList(sites)
+            Toast.makeText(
+                context,
+                context.getString(R.string.sni_loaded_from_file, sites.size),
+                Toast.LENGTH_SHORT,
+            ).show()
+        },
+        onError = { error ->
+            if (error != SniImportError.CANCELLED) {
+                sniImportError = error
+            }
+        },
+    )
 
     LaunchedEffect(foundedSni) {
         foundedSni?.let { sni ->
@@ -174,51 +197,54 @@ fun BypassMethodsScreen(
     }
 
     fun onAutoSelectClicked() {
-        if (viewModel.serviceState.value == SniCheckerServiceState.INACTIVE) {
-            if (FptnTileService.getServiceStateMutableLiveData().value?.isActiveState == true) {
-                Toast.makeText(context, R.string.cannot_start_sni_check_vpn_active, Toast.LENGTH_SHORT).show()
-                onNavigateHome()
-                return
-            }
-            Futures.addCallback(
-                viewModel.getAllServers(),
-                object : FutureCallback<List<ServerEntity>> {
-                    override fun onSuccess(result: List<ServerEntity>) {
-                        autoSelectServers = result
-                    }
-
-                    override fun onFailure(t: Throwable) {
-                        XLog.tag(TAG).e("Failed to load server list for SNI auto-select: %s", t.message)
-                    }
-                },
-                ContextCompat.getMainExecutor(context),
-            )
-        } else {
-            SniCheckerService.stopChecking(context)
+        if (viewModel.serviceState.value != SniCheckerServiceState.INACTIVE) {
+            return
         }
+        if (FptnTileService.getServiceStateMutableLiveData().value?.isActiveState == true) {
+            Toast.makeText(context, R.string.cannot_start_sni_check_vpn_active, Toast.LENGTH_SHORT).show()
+            onNavigateHome()
+            return
+        }
+        Futures.addCallback(
+            viewModel.getAllServers(),
+            object : FutureCallback<List<ServerEntity>> {
+                override fun onSuccess(result: List<ServerEntity>) {
+                    autoSelectServers = result
+                }
+
+                override fun onFailure(t: Throwable) {
+                    XLog.tag(TAG).e("Failed to load server list for SNI auto-select: %s", t.message)
+                }
+            },
+            ContextCompat.getMainExecutor(context),
+        )
     }
 
     val showSniSection = bypassMethod == BypassCensorshipMethod.SNI_REALITY
-    // While SNI auto-select is scanning, keep the user on this screen — navigating away would
-    // lose sight of the running scan, and a fresh launch already reopens here too (see
-    // SplashScreen's `sniActive` routing). Blocks both the bottom nav (below) and the system
-    // back gesture — the NavHost's back stack can otherwise hold earlier screens reached via
-    // the reverse-bridge, since those don't `popUpTo` the way Splash's routing does.
+    // While SNI auto-select is actively scanning, keep the user on this screen — navigating
+    // away would lose sight of the running scan, and a fresh launch already reopens here too
+    // (see SplashScreen's `sniActive` routing). Blocks both the bottom nav (below) and the
+    // system back gesture — the NavHost's back stack can otherwise hold earlier screens
+    // reached via the reverse-bridge, since those don't `popUpTo` the way Splash's routing
+    // does. A PAUSED scan is not running: the user may leave it (the notification keeps the
+    // Continue / Stop actions) and come back to it later.
     val sniCheckingActive = serviceState == SniCheckerServiceState.ACTIVE
+    val sniCheckingPaused = serviceState == SniCheckerServiceState.PAUSED
+    val sniCheckingInProgress = serviceState != SniCheckerServiceState.INACTIVE
     BackHandler(enabled = sniCheckingActive) {}
 
-    // While checking is active, scroll down to the stop button so the user lands on it
+    // While checking is in progress, scroll down to the scan card so the user lands on it
     // straight away instead of having to scroll past everything above the SNI section —
     // whether that's opening the screen fresh (Splash already routes here while active) or
     // just switching away and back while a scan keeps running.
     val scrollState = rememberScrollState()
     var autoScanCardOffsetPx by remember { mutableIntStateOf(0) }
     var scrolledToActiveScan by remember { mutableStateOf(false) }
-    LaunchedEffect(sniCheckingActive, autoScanCardOffsetPx) {
-        if (sniCheckingActive && autoScanCardOffsetPx > 0 && !scrolledToActiveScan) {
+    LaunchedEffect(sniCheckingInProgress, autoScanCardOffsetPx) {
+        if (sniCheckingInProgress && autoScanCardOffsetPx > 0 && !scrolledToActiveScan) {
             scrolledToActiveScan = true
             scrollState.animateScrollTo(autoScanCardOffsetPx)
-        } else if (!sniCheckingActive) {
+        } else if (!sniCheckingInProgress) {
             scrolledToActiveScan = false
         }
     }
@@ -269,7 +295,7 @@ fun BypassMethodsScreen(
                         viewModel.setConnectionStrategy(it)
                     },
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    enabled = !sniCheckingActive,
+                    enabled = !sniCheckingInProgress,
                 )
             }
 
@@ -289,7 +315,7 @@ fun BypassMethodsScreen(
                             XLog.tag(TAG).i("Bypass method selected [method=TLS_OBFUSCATION]")
                             viewModel.setBypassMethod(BypassCensorshipMethod.TLS_OBFUSCATION)
                         },
-                        enabled = !sniCheckingActive,
+                        enabled = !sniCheckingInProgress,
                     )
                     BypassMethodRadioRow(
                         label = stringResource(R.string.sni_reality_radio_button_label),
@@ -298,7 +324,7 @@ fun BypassMethodsScreen(
                             XLog.tag(TAG).i("Bypass method selected [method=SNI_REALITY]")
                             viewModel.setBypassMethod(BypassCensorshipMethod.SNI_REALITY)
                         },
-                        enabled = !sniCheckingActive,
+                        enabled = !sniCheckingInProgress,
                     )
                 }
                 if (showSniSection) {
@@ -308,7 +334,7 @@ fun BypassMethodsScreen(
                         label = { sniSpoofingModeLabel(it) },
                         onSelect = { viewModel.setSniSpoofingMode(it) },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        enabled = !sniCheckingActive,
+                        enabled = !sniCheckingInProgress,
                     )
                 }
             }
@@ -320,7 +346,7 @@ fun BypassMethodsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .tvFocusHighlight(cornerRadius = 12.dp)
-                            .clickable(enabled = !sniCheckingActive) { showEditSniDialog = true },
+                            .clickable(enabled = !sniCheckingInProgress) { showEditSniDialog = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Image(
@@ -381,22 +407,61 @@ fun BypassMethodsScreen(
                         Text(
                             text = stringResource(R.string.loaded_sni_label),
                             color = White,
+                            lineHeight = 22.sp,
                             modifier = Modifier.padding(end = 5.dp),
                         )
-                        Text(text = sniCount.toString(), color = White)
+                        Text(text = sniCount.toString(), color = White, lineHeight = 22.sp)
                     }
 
-                    if (serviceState == SniCheckerServiceState.ACTIVE) {
+                    // Load the SNI list from a .txt/.sni file (one site per line) or reset it
+                    // back to the bundled defaults. Disabled while a scan is running or paused.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        LegacyPillButton(
+                            text = stringResource(R.string.load_sni_from_file),
+                            backgroundDrawable = R.drawable.round_back_secondary_100,
+                            textColor = Primary,
+                            bold = true,
+                            contentPadding = 10.dp,
+                            enabled = !sniCheckingInProgress,
+                            onClick = launchSniFilePicker,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        LegacyPillButton(
+                            text = stringResource(R.string.delete_loaded_sni),
+                            backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
+                            textColor = Primary,
+                            bold = true,
+                            contentPadding = 10.dp,
+                            enabled = !sniCheckingInProgress,
+                            onClick = { viewModel.resetToDefaultSni() },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.sni_file_format_hint),
+                        color = Gray,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
+                    )
+
+                    if (sniCheckingInProgress) {
                         Column(modifier = Modifier.padding(8.dp)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 6.dp),
                             ) {
-                                Text(text = stringResource(R.string.server_label), color = White)
+                                Text(text = stringResource(R.string.server_label), color = White, lineHeight = 22.sp)
                                 Text(
                                     text = selectedCheckingServer.serverInfo,
                                     color = White,
+                                    lineHeight = 22.sp,
                                     modifier = Modifier.weight(1f),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                 )
@@ -406,10 +471,11 @@ fun BypassMethodsScreen(
                                     .fillMaxWidth()
                                     .padding(top = 6.dp),
                             ) {
-                                Text(text = stringResource(R.string.checking_current_sni), color = White)
+                                Text(text = stringResource(R.string.checking_current_sni), color = White, lineHeight = 22.sp)
                                 Text(
                                     text = currentCheckingSni,
                                     color = White,
+                                    lineHeight = 22.sp,
                                     modifier = Modifier.weight(1f),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                 )
@@ -435,40 +501,86 @@ fun BypassMethodsScreen(
                                 Text(
                                     text = "${currentProgress.first}/${currentProgress.second}",
                                     color = White,
+                                    lineHeight = 22.sp,
+                                )
+                            }
+                            if (sniCheckingPaused) {
+                                Text(
+                                    text = stringResource(R.string.sni_checking_paused_label),
+                                    color = Yellow,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    modifier = Modifier.padding(top = 6.dp),
                                 )
                             }
                         }
                     }
 
-                    val toggleChecked = serviceState == SniCheckerServiceState.ACTIVE
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp)
-                            .legacyDrawableBackground(if (toggleChecked) R.drawable.round_back_secondary_100 else R.drawable.round_back_secondary_cancel_100)
-                            .then(
-                                if (sniCount > 0 || toggleChecked) {
-                                    Modifier.tvFocusHighlight()
-                                        .clickable { onAutoSelectClicked() }
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .padding(8.dp),
-                    ) {
-                        Text(
-                            text = if (toggleChecked) {
-                                stringResource(R.string.stop_sni_checking_button_label)
-                            } else {
-                                stringResource(R.string.auto_select_sni)
-                            },
-                            color = if (toggleChecked) White else Primary,
-                            fontSize = 16.sp,
+                    if (sniCheckingInProgress) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .align(Alignment.Center),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
+                                .padding(8.dp),
+                        ) {
+                            LegacyPillButton(
+                                text = stringResource(
+                                    if (sniCheckingPaused) {
+                                        R.string.resume_sni_checking_button_label
+                                    } else {
+                                        R.string.pause_sni_checking_button_label
+                                    },
+                                ),
+                                backgroundDrawable = R.drawable.round_back_secondary_100,
+                                textColor = Primary,
+                                bold = true,
+                                contentPadding = 10.dp,
+                                onClick = {
+                                    if (sniCheckingPaused) {
+                                        SniCheckerService.resumeChecking(context)
+                                    } else {
+                                        SniCheckerService.pauseChecking(context)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegacyPillButton(
+                                text = stringResource(R.string.stop_sni_checking_short_button_label),
+                                backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
+                                textColor = Primary,
+                                bold = true,
+                                contentPadding = 10.dp,
+                                onClick = { SniCheckerService.stopChecking(context) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp)
+                                .legacyDrawableBackground(R.drawable.round_back_secondary_cancel_100)
+                                .then(
+                                    if (sniCount > 0) {
+                                        Modifier.tvFocusHighlight()
+                                            .clickable { onAutoSelectClicked() }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.auto_select_sni),
+                                color = Primary,
+                                fontSize = 16.sp,
+                                lineHeight = 22.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.Center),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
@@ -490,7 +602,7 @@ fun BypassMethodsScreen(
     // nobody navigated to. Drop the focus and re-arm the highlight gate when the last dialog
     // leaves composition (phones only — see ClearFocusAfterDialog).
     ClearFocusAfterDialog(
-        dialogOpen = autoSelectServers != null || showEditSniDialog || showShareDialog,
+        dialogOpen = autoSelectServers != null || showEditSniDialog || showShareDialog || sniImportError != null,
     )
 
     // The home screen's ping loop is paused while this screen is in front, so run the same
@@ -549,6 +661,11 @@ fun BypassMethodsScreen(
     if (showShareDialog) {
         ShareDialog(onDismiss = { showShareDialog = false })
     }
+
+    SniImportErrorDialog(
+        error = sniImportError,
+        onDismiss = { sniImportError = null },
+    )
 }
 
 @Composable

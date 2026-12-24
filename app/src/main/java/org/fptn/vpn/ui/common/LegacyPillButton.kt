@@ -49,6 +49,7 @@ fun LegacyPillButton(
         style = TextStyle(
             color = textColor,
             fontSize = 16.sp,
+            lineHeight = 22.sp, // single line spacing (22.sp at 16.sp), same as the card headers
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.Center,
         ),
