@@ -57,37 +57,46 @@ object FocusHighlightGate {
 }
 
 /**
- * Short "keep the focus on the dialog opener" enforcement window, armed by
- * [ClearFocusAfterDialog] when a dialog closes and canceled when the next dialog opens or a
- * navigation key is pressed.
+ * Short "keep the focus on the dialog opener" guard, armed by [ClearFocusAfterDialog] when a
+ * dialog closes and canceled when the next dialog opens or a navigation key is pressed.
  *
  * Why it exists: closing a dialog on a keyboard/touch hybrid device does not reliably leave
  * focus on the element that opened it. A touch INSIDE the dialog (its "ОК"/"Отмена"/"Сохранить"
- * buttons) flips the display into touch mode and can drop the host screen's focused node; when
- * the dialog window is dismissed the focus vacuum is filled by whatever Compose picks - in
- * practice the first focusable of the screen, the "random top element" the next Enter press
- * then toggles. The immediate restore in [ClearFocusAfterDialog] covers the common case; this
- * window catches stragglers: if some other element grabs focus within [RESTORE_WINDOW_MS] and
- * the user has not navigated since the close, the opener is re-focused, with bounded retries so
- * we never fight the user or the framework in a loop.
+ * buttons) drops the host window's view-level focus; when the dialog window is then dismissed,
+ * androidx's AndroidComposeView.requestFocus (requestFocusBypassUnfocusableComposeView in
+ * ui 1.9.x) sees the compose view without view focus and runs a compose focusSearch from the
+ * ROOT - landing on the first focusable of the screen, the "random top element" - even when a
+ * compose-level restore already re-focused the opener. Keyboard closes restore the retained
+ * view focus chain instead and early-return, which is why only the tap-close path steals. The
+ * steal is a one-time event at the window transition, so besides the immediate restore and the
+ * on-gain enforcement below, [arm] schedules deterministic re-asserts AFTER the transition
+ * ([RETRY_DELAYS_MS]) - the last one lands after the steal and sticks.
  */
 object DialogFocusRestore {
-    private const val RESTORE_WINDOW_MS = 400L
+    private const val RESTORE_WINDOW_MS = 500L
     private const val MAX_ENFORCE = 2
+
+    // Re-assert times after the close (ms). Must cover the framework's window-focus-regain
+    // focus assignment, which happens shortly after the dialog window is dismissed.
+    private val RETRY_DELAYS_MS = longArrayOf(60L, 150L, 300L)
 
     private var pendingRequester: FocusRequester? = null
     private var armedAt = 0L
     private var enforceCount = 0
     private var lastNavKeyAt = 0L
+    private val handler = Handler(Looper.getMainLooper())
 
-    /** Arm the window for [requester]; called when a dialog closes. */
+    /** Arm the guard for [requester]; called when a dialog closes. */
     internal fun arm(requester: FocusRequester?) {
         pendingRequester = requester
         armedAt = SystemClock.uptimeMillis()
         enforceCount = 0
+        for (delay in RETRY_DELAYS_MS) {
+            handler.postDelayed(::reassert, delay)
+        }
     }
 
-    /** Drop the armed window; called when a (new) dialog opens. */
+    /** Drop the armed guard; called when a (new) dialog opens. */
     internal fun cancel() {
         pendingRequester = null
     }
@@ -95,12 +104,27 @@ object DialogFocusRestore {
     /** A navigation key was pressed - the user is steering focus deliberately again. */
     internal fun onNavKey() {
         lastNavKeyAt = SystemClock.uptimeMillis()
+        pendingRequester = null
+    }
+
+    private fun reassert() {
+        val target = pendingRequester ?: return
+        if (SystemClock.uptimeMillis() - armedAt > RESTORE_WINDOW_MS) {
+            pendingRequester = null
+            return
+        }
+        if (lastNavKeyAt >= armedAt) {
+            // The user moved focus deliberately after the dialog closed.
+            pendingRequester = null
+            return
+        }
+        runCatching { target.requestFocus() }
     }
 
     /**
      * A highlighted element gained focus. If it is not the dialog opener we are armed for and
-     * the user has not navigated since the close, treat it as the post-close vacuum fill and
-     * put the focus back on the opener (bounded retries).
+     * the user has not navigated since the close, treat it as the post-close steal and put the
+     * focus back on the opener (bounded retries).
      */
     internal fun onGain(requester: FocusRequester) {
         val target = pendingRequester ?: return
@@ -110,14 +134,10 @@ object DialogFocusRestore {
             return
         }
         if (requester == target) return
-        if (lastNavKeyAt >= armedAt) {
-            // The user moved focus deliberately after the dialog closed.
-            pendingRequester = null
-            return
-        }
+        if (lastNavKeyAt >= armedAt) return
         if (enforceCount >= MAX_ENFORCE) return
         enforceCount++
-        Handler(Looper.getMainLooper()).post {
+        handler.post {
             runCatching { target.requestFocus() }
         }
     }
