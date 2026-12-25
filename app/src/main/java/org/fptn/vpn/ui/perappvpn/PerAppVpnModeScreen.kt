@@ -41,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +61,8 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.DomainListDialog
+import org.fptn.vpn.ui.common.IpListDialog
+import org.fptn.vpn.ui.common.LastFocusedElement
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
@@ -66,6 +70,7 @@ import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.TealAccent
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.network.DomainListStore
+import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -93,8 +98,15 @@ fun PerAppVpnModeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by remember { mutableStateOf(viewModel.showSystemApps) }
     var splitTunnelEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsEnabled(context)) }
+    var directIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingDirectEnabled(context)) }
+    var vpnIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingVpnEnabled(context)) }
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
+    var showDirectIpDialog by remember { mutableStateOf(false) }
+    var showVpnIpDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
+    val splitTunnelLinkRequester = remember { FocusRequester() }
+    val directIpLinkRequester = remember { FocusRequester() }
+    val vpnIpLinkRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
@@ -187,8 +199,12 @@ fun PerAppVpnModeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 8.dp)
-                        .tvFocusHighlight(cornerRadius = 8.dp)
-                        .clickable { showSplitTunnelDialog = true }
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = splitTunnelLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = splitTunnelLinkRequester
+                            showSplitTunnelDialog = true
+                        }
                 )
 
                 val splitTunnelSwitchInteractions = remember { MutableInteractionSource() }
@@ -221,6 +237,84 @@ fun PerAppVpnModeScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)
+                )
+
+                IpSwitchRow(
+                    label = stringResource(R.string.ip_routing_direct_enable),
+                    checked = directIpEnabled,
+                    onCheckedChange = {
+                        directIpEnabled = it
+                        SharedPrefUtils.saveIpRoutingDirectEnabled(context, it)
+                    },
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_direct_list_link),
+                    color = White.copy(alpha = 0.8f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp)
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = directIpLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = directIpLinkRequester
+                            showDirectIpDialog = true
+                        }
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_direct_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)
+                )
+
+                IpSwitchRow(
+                    label = stringResource(R.string.ip_routing_vpn_enable),
+                    checked = vpnIpEnabled,
+                    onCheckedChange = {
+                        vpnIpEnabled = it
+                        SharedPrefUtils.saveIpRoutingVpnEnabled(context, it)
+                    },
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_vpn_list_link),
+                    color = White.copy(alpha = 0.8f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp)
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = vpnIpLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = vpnIpLinkRequester
+                            showVpnIpDialog = true
+                        }
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_vpn_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_formats_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 4.dp)
                 )
             }
 
@@ -345,7 +439,7 @@ fun PerAppVpnModeScreen(
     // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
     // as a yellow highlight nobody navigated to. TV skips the cleanup.
     ClearFocusAfterDialog(
-        dialogOpen = showSplitTunnelDialog || showShareDialog,
+        dialogOpen = showSplitTunnelDialog || showDirectIpDialog || showVpnIpDialog || showShareDialog,
     )
 
     if (showSplitTunnelDialog) {
@@ -353,6 +447,22 @@ fun PerAppVpnModeScreen(
             title = stringResource(R.string.split_tunnel_title),
             listId = DomainListStore.ListId.SPLIT_TUNNEL,
             onDismiss = { showSplitTunnelDialog = false },
+        )
+    }
+
+    if (showDirectIpDialog) {
+        IpListDialog(
+            title = stringResource(R.string.ip_routing_direct_title),
+            listId = IpRoutingStore.ListId.DIRECT,
+            onDismiss = { showDirectIpDialog = false },
+        )
+    }
+
+    if (showVpnIpDialog) {
+        IpListDialog(
+            title = stringResource(R.string.ip_routing_vpn_title),
+            listId = IpRoutingStore.ListId.VPN,
+            onDismiss = { showVpnIpDialog = false },
         )
     }
 
@@ -378,6 +488,31 @@ private fun SettingsCard(content: @Composable () -> Unit) {
             .padding(10.dp),
         content = { content() },
     )
+}
+
+@Composable
+private fun IpSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .tvFocusHighlight(interactionSource = interactions, cornerRadius = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = White,
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            interactionSource = interactions,
+        )
+    }
 }
 
 @Composable

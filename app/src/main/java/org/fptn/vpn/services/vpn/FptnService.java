@@ -109,6 +109,9 @@ import lombok.Getter;
 
 import org.fptn.vpn.network.DomainListIndex;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.network.iprouting.IpRoutingIndex;
+import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
+import org.fptn.vpn.network.iprouting.IpRoutingStore;
 
 @SuppressLint("VpnServicePolicy")
 public class FptnService extends VpnService {
@@ -1127,6 +1130,18 @@ public class FptnService extends VpnService {
         DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, userBlacklist,
                 useDetectorDomains && connectionIndex == null, domainBlacklistAdvancedEnabled);
 
+        IpRoutingIndex directIpIndex = loadIpRoutingIndex(
+                SharedPrefUtils.getIpRoutingDirectEnabled(this), IpRoutingStore.ListId.DIRECT);
+        IpRoutingIndex vpnIpIndex = loadIpRoutingIndex(
+                SharedPrefUtils.getIpRoutingVpnEnabled(this), IpRoutingStore.ListId.VPN);
+        IpRoutingIndex blockedIpIndex = loadIpRoutingIndex(
+                SharedPrefUtils.getIpRoutingBlockedEnabled(this), IpRoutingStore.ListId.BLOCKED);
+        IpRoutingPolicy ipRoutingPolicy = new IpRoutingPolicy(directIpIndex, vpnIpIndex, blockedIpIndex);
+        XLog.tag(TAG).i("IP routing [direct=%d, vpn=%d, blocked=%d]",
+                ipRoutingPolicy.directIndex().ruleCount(),
+                ipRoutingPolicy.vpnIndex().ruleCount(),
+                ipRoutingPolicy.blockedIndex().ruleCount());
+
         boolean customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(this);
         String customDnsIpv4 = customDnsEnabled ? SharedPrefUtils.getCustomDnsIpv4(this) : null;
 
@@ -1153,12 +1168,25 @@ public class FptnService extends VpnService {
                 domainBlocker,
                 connectionIndex,
                 bypassAddresses,
+                ipRoutingPolicy,
                 customDnsIpv4,
                 preFetchedDnsServers
         );
         connection.setConfigureVpnIntent(launchMainActivityPendingIntent);
         setActiveConnection(connection);
         connection.start();
+    }
+
+    private IpRoutingIndex loadIpRoutingIndex(boolean enabled, IpRoutingStore.ListId id) {
+        if (!enabled) {
+            return null;
+        }
+        try {
+            return IpRoutingIndex.loadOrBuild(this, id);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            XLog.tag(TAG).w("Failed to load IP routing list %s: %s", id.name(), e.getMessage());
+            return null;
+        }
     }
 
     private void handleFallbackToAllServers() {

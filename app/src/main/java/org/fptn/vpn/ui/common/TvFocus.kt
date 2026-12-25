@@ -89,9 +89,14 @@ object LastFocusedElement {
  * @param circle draw the highlight as a circle instead of a rounded rectangle — used for the
  *   round Connect button on HomeScreen.
  */
-fun Modifier.tvFocusHighlight(cornerRadius: Dp = 20.dp, circle: Boolean = false): Modifier = composed {
+fun Modifier.tvFocusHighlight(
+    cornerRadius: Dp = 20.dp,
+    circle: Boolean = false,
+    requester: FocusRequester? = null,
+): Modifier = composed {
     var isFocused by remember { mutableStateOf(false) }
-    val requester = remember { FocusRequester() }
+    val fallbackRequester = remember { FocusRequester() }
+    val actualRequester = requester ?: fallbackRequester
     val windowFocused = rememberWindowFocused()
     val focusAlpha by animateFloatAsState(
         targetValue = if (isFocused && FocusHighlightGate.enabled && windowFocused) 1f else 0f,
@@ -99,18 +104,18 @@ fun Modifier.tvFocusHighlight(cornerRadius: Dp = 20.dp, circle: Boolean = false)
         label = "tvFocusHighlightAlpha",
     )
     this
-        .focusRequester(requester)
+        .focusRequester(actualRequester)
         .onFocusEvent { state ->
             isFocused = state.hasFocus
             if (state.hasFocus) {
-                LastFocusedElement.requester = requester
-                DialogFocusRestore.onGain(requester)
+                LastFocusedElement.requester = actualRequester
+                DialogFocusRestore.onGain(actualRequester)
             } else {
                 // No navigation key and no pointer input ran since the last focus change
                 // (either one cancels the guard first), so a loss on the armed dialog opener
                 // is the post-close steal itself - report it even when the element focus
                 // moved TO carries no tvFocusHighlight (onGain never sees those).
-                DialogFocusRestore.onLoss(requester)
+                DialogFocusRestore.onLoss(actualRequester)
             }
         }
         .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
