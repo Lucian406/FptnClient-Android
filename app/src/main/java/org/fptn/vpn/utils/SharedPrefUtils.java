@@ -331,37 +331,61 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.AD_BLOCK_ENABLED_PREF_KEY + " = " + enabled);
     }
 
-    /* Domain blacklist */
-    public static boolean getDomainBlacklistEnabled(Context context) {
+    /* Blacklist */
+    public static boolean getBlacklistEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getBoolean(Constants.DOMAIN_BLACKLIST_ENABLED_PREF_KEY, true);
+        return getBooleanWithLegacyMigration(
+                sharedPreferences,
+                Constants.BLACKLIST_ENABLED_PREF_KEY,
+                Constants.LEGACY_DOMAIN_BLACKLIST_ENABLED_PREF_KEY,
+                true);
     }
 
-    public static void saveDomainBlacklistEnabled(Context context, boolean enabled) {
+    public static void saveBlacklistEnabled(Context context, boolean enabled) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putBoolean(Constants.DOMAIN_BLACKLIST_ENABLED_PREF_KEY, enabled).apply();
-        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_BLACKLIST_ENABLED_PREF_KEY + " = " + enabled);
+        sharedPreferences.edit().putBoolean(Constants.BLACKLIST_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.BLACKLIST_ENABLED_PREF_KEY + " = " + enabled);
     }
 
-    public static String getDomainBlacklistDomains(Context context) {
+    public static String getBlacklistDomains(Context context) {
         return DomainListStore.readText(context, DomainListStore.ListId.BLACKLIST);
     }
 
-    public static void saveDomainBlacklistDomains(Context context, String domains) {
+    public static void saveBlacklistDomains(Context context, String domains) {
         DomainListStore.writeText(context, DomainListStore.ListId.BLACKLIST, domains);
-        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_BLACKLIST_DOMAINS_PREF_KEY + " [chars=%d]",
+        XLog.tag(TAG).d("Saved " + Constants.BLACKLIST_DOMAINS_PREF_KEY + " [chars=%d]",
                 domains != null ? domains.length() : 0);
     }
 
-    public static boolean getDomainBlacklistAdvancedModeEnabled(Context context) {
+    public static boolean getBlacklistAdvancedModeEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getBoolean(Constants.DOMAIN_BLACKLIST_ADVANCED_MODE_PREF_KEY, false);
+        return getBooleanWithLegacyMigration(
+                sharedPreferences,
+                Constants.BLACKLIST_ADVANCED_MODE_PREF_KEY,
+                Constants.LEGACY_DOMAIN_BLACKLIST_ADVANCED_MODE_PREF_KEY,
+                false);
     }
 
-    public static void saveDomainBlacklistAdvancedModeEnabled(Context context, boolean enabled) {
+    public static void saveBlacklistAdvancedModeEnabled(Context context, boolean enabled) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putBoolean(Constants.DOMAIN_BLACKLIST_ADVANCED_MODE_PREF_KEY, enabled).apply();
-        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_BLACKLIST_ADVANCED_MODE_PREF_KEY + " = " + enabled);
+        sharedPreferences.edit().putBoolean(Constants.BLACKLIST_ADVANCED_MODE_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.BLACKLIST_ADVANCED_MODE_PREF_KEY + " = " + enabled);
+    }
+
+    private static boolean getBooleanWithLegacyMigration(
+            SharedPreferences sharedPreferences,
+            String key,
+            String legacyKey,
+            boolean defaultValue) {
+        if (sharedPreferences.contains(key)) {
+            return sharedPreferences.getBoolean(key, defaultValue);
+        }
+        if (sharedPreferences.contains(legacyKey)) {
+            boolean value = sharedPreferences.getBoolean(legacyKey, defaultValue);
+            sharedPreferences.edit().putBoolean(key, value).remove(legacyKey).apply();
+            return value;
+        }
+        return defaultValue;
     }
 
     /* Strict system Private DNS detection (for the domain blacklist hint) */

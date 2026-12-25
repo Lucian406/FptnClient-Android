@@ -170,7 +170,7 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveShowTrafficInNotification(context, false)
         SharedPrefUtils.saveShowTrafficChart(context, true)
         SharedPrefUtils.saveAdBlockEnabled(context, true)
-        SharedPrefUtils.saveDomainBlacklistEnabled(context, true)
+        SharedPrefUtils.saveBlacklistEnabled(context, true)
         DomainListStore.resetToDefault(context, DomainListStore.ListId.BLACKLIST)
         SharedPrefUtils.saveIpRoutingDirectEnabled(context, true)
         SharedPrefUtils.saveIpRoutingVpnEnabled(context, true)

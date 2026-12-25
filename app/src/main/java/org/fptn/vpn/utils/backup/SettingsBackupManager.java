@@ -24,6 +24,7 @@ import android.content.Context;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.annotations.SerializedName;
 
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.PerAppVpnMode;
@@ -73,9 +74,12 @@ public final class SettingsBackupManager {
         String splitTunnelDomains;
         String splitTunnelDomainsGzipBase64;
         Boolean splitTunnelDomainsDefault;
-        Boolean domainBlacklistEnabled;
-        String domainBlacklist;
-        String domainBlacklistGzipBase64;
+        @SerializedName(value = "blacklistEnabled", alternate = {"domainBlacklistEnabled"})
+        Boolean blacklistEnabled;
+        @SerializedName(value = "blacklist", alternate = {"domainBlacklist"})
+        String blacklist;
+        @SerializedName(value = "blacklistGzipBase64", alternate = {"domainBlacklistGzipBase64"})
+        String blacklistGzipBase64;
         Boolean ipRoutingDirectEnabled;
         String ipRoutingDirect;
         String ipRoutingDirectGzipBase64;
@@ -100,7 +104,8 @@ public final class SettingsBackupManager {
         Boolean killSwitchEnabled;
         Boolean killSwitchOnNetworkChange;
         Boolean splitTunnelDomainsAdvancedMode;
-        Boolean domainBlacklistAdvancedMode;
+        @SerializedName(value = "blacklistAdvancedMode", alternate = {"domainBlacklistAdvancedMode"})
+        Boolean blacklistAdvancedMode;
         String connectionStrategy;
         Boolean showTrafficInNotification;
         Boolean connectFailedHelpEnabled;
@@ -143,12 +148,12 @@ public final class SettingsBackupManager {
         } else {
             settings.splitTunnelDomainsDefault = true;
         }
-        settings.domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(context);
+        settings.blacklistEnabled = SharedPrefUtils.getBlacklistEnabled(context);
         if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.BLACKLIST)) {
-            settings.domainBlacklistGzipBase64 =
+            settings.blacklistGzipBase64 =
                     DomainListStore.exportForBackup(context, DomainListStore.ListId.BLACKLIST);
         } else {
-            settings.domainBlacklist = SharedPrefUtils.getDomainBlacklistDomains(context);
+            settings.blacklist = SharedPrefUtils.getBlacklistDomains(context);
         }
         settings.ipRoutingDirectEnabled = SharedPrefUtils.getIpRoutingDirectEnabled(context);
         settings.ipRoutingVpnEnabled = SharedPrefUtils.getIpRoutingVpnEnabled(context);
@@ -189,7 +194,7 @@ public final class SettingsBackupManager {
         settings.killSwitchEnabled = SharedPrefUtils.getKillSwitchEnabled(context);
         settings.killSwitchOnNetworkChange = SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(context);
         settings.splitTunnelDomainsAdvancedMode = SharedPrefUtils.getSplitTunnelDomainsAdvancedModeEnabled(context);
-        settings.domainBlacklistAdvancedMode = SharedPrefUtils.getDomainBlacklistAdvancedModeEnabled(context);
+        settings.blacklistAdvancedMode = SharedPrefUtils.getBlacklistAdvancedModeEnabled(context);
         settings.connectionStrategy = SharedPrefUtils.getConnectionStrategy(context).name();
         settings.showTrafficInNotification = SharedPrefUtils.getShowTrafficInNotification(context);
         settings.connectFailedHelpEnabled = SharedPrefUtils.getConnectFailedHelpEnabled(context);
@@ -264,14 +269,14 @@ public final class SettingsBackupManager {
         } else if (Boolean.TRUE.equals(settings.splitTunnelDomainsDefault)) {
             DomainListStore.resetToDefault(context, DomainListStore.ListId.SPLIT_TUNNEL);
         }
-        if (settings.domainBlacklistEnabled != null) {
-            SharedPrefUtils.saveDomainBlacklistEnabled(context, settings.domainBlacklistEnabled);
+        if (settings.blacklistEnabled != null) {
+            SharedPrefUtils.saveBlacklistEnabled(context, settings.blacklistEnabled);
         }
-        if (settings.domainBlacklist != null) {
-            SharedPrefUtils.saveDomainBlacklistDomains(context, settings.domainBlacklist);
-        } else if (settings.domainBlacklistGzipBase64 != null) {
+        if (settings.blacklist != null) {
+            SharedPrefUtils.saveBlacklistDomains(context, settings.blacklist);
+        } else if (settings.blacklistGzipBase64 != null) {
             restoreCompressedList(context, DomainListStore.ListId.BLACKLIST,
-                    settings.domainBlacklistGzipBase64);
+                    settings.blacklistGzipBase64);
         }
         if (settings.ipRoutingDirectEnabled != null) {
             SharedPrefUtils.saveIpRoutingDirectEnabled(context, settings.ipRoutingDirectEnabled);
@@ -342,8 +347,8 @@ public final class SettingsBackupManager {
         if (settings.splitTunnelDomainsAdvancedMode != null) {
             SharedPrefUtils.saveSplitTunnelDomainsAdvancedModeEnabled(context, settings.splitTunnelDomainsAdvancedMode);
         }
-        if (settings.domainBlacklistAdvancedMode != null) {
-            SharedPrefUtils.saveDomainBlacklistAdvancedModeEnabled(context, settings.domainBlacklistAdvancedMode);
+        if (settings.blacklistAdvancedMode != null) {
+            SharedPrefUtils.saveBlacklistAdvancedModeEnabled(context, settings.blacklistAdvancedMode);
         }
         ConnectionStrategy connectionStrategy = parseEnum(ConnectionStrategy.class, settings.connectionStrategy);
         if (connectionStrategy != null) {

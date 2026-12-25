@@ -100,18 +100,18 @@ fun PerAppVpnModeScreen(
     var splitTunnelEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsEnabled(context)) }
     var directIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingDirectEnabled(context)) }
     var vpnIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingVpnEnabled(context)) }
-    var domainBlacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getDomainBlacklistEnabled(context)) }
+    var blacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getBlacklistEnabled(context)) }
     var blockedIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingBlockedEnabled(context)) }
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
     var showDirectIpDialog by remember { mutableStateOf(false) }
     var showVpnIpDialog by remember { mutableStateOf(false) }
-    var showDomainBlacklistDialog by remember { mutableStateOf(false) }
+    var showBlacklistDialog by remember { mutableStateOf(false) }
     var showBlockedIpDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     val splitTunnelLinkRequester = remember { FocusRequester() }
     val directIpLinkRequester = remember { FocusRequester() }
     val vpnIpLinkRequester = remember { FocusRequester() }
-    val domainBlacklistLinkRequester = remember { FocusRequester() }
+    val blacklistLinkRequester = remember { FocusRequester() }
     val blockedIpLinkRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -324,10 +324,10 @@ fun PerAppVpnModeScreen(
                 )
             }
 
-            // Domain blacklist + Blocked IP card
+            // Blacklist + Blocked IP card
             SettingsCard {
                 Text(
-                    text = stringResource(R.string.domain_blacklist_title),
+                    text = stringResource(R.string.blacklist_title),
                     color = White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -336,7 +336,7 @@ fun PerAppVpnModeScreen(
                 )
 
                 Text(
-                    text = stringResource(R.string.domain_blacklist_description),
+                    text = stringResource(R.string.blacklist_description),
                     color = White.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -344,7 +344,7 @@ fun PerAppVpnModeScreen(
                 )
 
                 Text(
-                    text = stringResource(R.string.domain_blacklist_list_link),
+                    text = stringResource(R.string.blacklist_list_link),
                     color = White.copy(alpha = 0.8f),
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
@@ -354,19 +354,19 @@ fun PerAppVpnModeScreen(
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 8.dp)
                         .focusProperties { canFocus = true }
-                        .tvFocusHighlight(cornerRadius = 8.dp, requester = domainBlacklistLinkRequester)
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = blacklistLinkRequester)
                         .clickable {
-                            LastFocusedElement.requester = domainBlacklistLinkRequester
-                            showDomainBlacklistDialog = true
+                            LastFocusedElement.requester = blacklistLinkRequester
+                            showBlacklistDialog = true
                         }
                 )
 
                 IpSwitchRow(
-                    label = stringResource(R.string.domain_blacklist_enable),
-                    checked = domainBlacklistEnabled,
+                    label = stringResource(R.string.blacklist_enable),
+                    checked = blacklistEnabled,
                     onCheckedChange = {
-                        domainBlacklistEnabled = it
-                        SharedPrefUtils.saveDomainBlacklistEnabled(context, it)
+                        blacklistEnabled = it
+                        SharedPrefUtils.saveBlacklistEnabled(context, it)
                     },
                 )
 
@@ -536,7 +536,7 @@ fun PerAppVpnModeScreen(
     // as a yellow highlight nobody navigated to. TV skips the cleanup.
     ClearFocusAfterDialog(
         dialogOpen = showSplitTunnelDialog || showDirectIpDialog || showVpnIpDialog ||
-            showDomainBlacklistDialog || showBlockedIpDialog || showShareDialog,
+            showBlacklistDialog || showBlockedIpDialog || showShareDialog,
     )
 
     if (showSplitTunnelDialog) {
@@ -563,11 +563,11 @@ fun PerAppVpnModeScreen(
         )
     }
 
-    if (showDomainBlacklistDialog) {
+    if (showBlacklistDialog) {
         DomainListDialog(
-            title = stringResource(R.string.domain_blacklist_title),
+            title = stringResource(R.string.blacklist_title),
             listId = DomainListStore.ListId.BLACKLIST,
-            onDismiss = { showDomainBlacklistDialog = false },
+            onDismiss = { showBlacklistDialog = false },
         )
     }
 

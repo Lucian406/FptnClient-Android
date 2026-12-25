@@ -70,7 +70,7 @@ public final class DomainListStore {
     public static final int BACKUP_PLAIN_MAX_BYTES = 256 * 1024;
 
     public enum ListId {
-        BLACKLIST("domain_blacklist.txt", "domain_blacklist.idx", null, null),
+        BLACKLIST("blacklist.txt", "blacklist.idx", null, null),
         SPLIT_TUNNEL("split_tunnel_domains.txt", "split_tunnel_domains.idx",
                 "split_tunnel_domains.default.txt", "split_tunnel_domains.default.idx");
 
@@ -178,7 +178,7 @@ public final class DomainListStore {
     /** Built-in list used when the user has not stored a custom one. */
     public static String defaultText(Context context, ListId id) {
         if (id == ListId.BLACKLIST) {
-            return Constants.DOMAIN_BLACKLIST_DEFAULT;
+            return Constants.BLACKLIST_DEFAULT;
         }
         File file = ensureDefaultFile(context, id);
         if (file != null && file.exists()) {
@@ -194,7 +194,7 @@ public final class DomainListStore {
     /** Streaming comparison of a legacy pref value with the built-in default. */
     private static boolean defaultEquals(Context context, ListId id, String value) {
         if (id == ListId.BLACKLIST) {
-            return value.equals(Constants.DOMAIN_BLACKLIST_DEFAULT);
+            return value.equals(Constants.BLACKLIST_DEFAULT);
         }
         File file = ensureDefaultFile(context, id);
         if (file == null || !file.exists()) {
@@ -245,13 +245,38 @@ public final class DomainListStore {
             }
             SharedPreferences prefs = context.getSharedPreferences(
                     Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+            migrateLegacyFile(context, "domain_blacklist.txt", ListId.BLACKLIST.listFileName);
+            File legacyIndex = new File(context.getFilesDir(), "domain_blacklist.idx");
+            if (legacyIndex.exists()) {
+                legacyIndex.delete();
+            }
             migrateLegacy(prefs, context, ListId.BLACKLIST,
-                    Constants.DOMAIN_BLACKLIST_DOMAINS_PREF_KEY,
+                    Constants.LEGACY_DOMAIN_BLACKLIST_DOMAINS_PREF_KEY,
+                    defaultText(context, ListId.BLACKLIST));
+            migrateLegacy(prefs, context, ListId.BLACKLIST,
+                    Constants.BLACKLIST_DOMAINS_PREF_KEY,
                     defaultText(context, ListId.BLACKLIST));
             migrateLegacy(prefs, context, ListId.SPLIT_TUNNEL,
                     Constants.SPLIT_TUNNEL_DOMAINS_LIST_PREF_KEY,
                     defaultText(context, ListId.SPLIT_TUNNEL));
             migrated = true;
+        }
+    }
+
+    private static void migrateLegacyFile(Context context, String oldName, String newName) {
+        File oldFile = new File(context.getFilesDir(), oldName);
+        if (!oldFile.exists()) {
+            return;
+        }
+        File newFile = new File(context.getFilesDir(), newName);
+        if (newFile.exists()) {
+            oldFile.delete();
+            return;
+        }
+        if (oldFile.renameTo(newFile)) {
+            XLog.tag(TAG).i("Migrated legacy %s to %s", oldName, newName);
+        } else {
+            XLog.tag(TAG).w("Failed to rename legacy %s", oldName);
         }
     }
 

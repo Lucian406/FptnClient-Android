@@ -314,7 +314,7 @@ fun DomainListDialog(
     if (showTextEditor) {
         MultilineTextInputDialog(
             title = title,
-            hint = stringResource(R.string.domain_blacklist_hint),
+            hint = stringResource(R.string.blacklist_hint),
             initialText = remember { DomainListStore.readText(context, listId) },
             onSave = { text ->
                 DomainListStore.writeText(context, listId, text)

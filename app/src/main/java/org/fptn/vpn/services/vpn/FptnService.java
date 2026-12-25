@@ -1122,13 +1122,13 @@ public class FptnService extends VpnService {
                 ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.SPLIT_TUNNEL) : null;
 
         boolean adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(this);
-        boolean domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(this);
+        boolean blacklistEnabled = SharedPrefUtils.getBlacklistEnabled(this);
         // Advanced rule engine merged into the main blacklist toggle (see above).
-        boolean domainBlacklistAdvancedEnabled = true;
-        DomainListIndex userBlacklist = domainBlacklistEnabled
+        boolean blacklistAdvancedEnabled = true;
+        DomainListIndex userBlacklist = blacklistEnabled
                 ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.BLACKLIST) : null;
         DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, userBlacklist,
-                useDetectorDomains && connectionIndex == null, domainBlacklistAdvancedEnabled);
+                useDetectorDomains && connectionIndex == null, blacklistAdvancedEnabled);
 
         IpRoutingIndex directIpIndex = loadIpRoutingIndex(
                 SharedPrefUtils.getIpRoutingDirectEnabled(this), IpRoutingStore.ListId.DIRECT);

@@ -303,11 +303,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="split_tunnel_description">Traffic to the listed domains is routed outside the VPN tunnel.\nEntire domain zones (TLDs, e.g. .cn or cn — with or without a dot) and domains in any language (IDN) are supported.\nWildcard patterns with an asterisk (*) are supported:\n*google* matches any domain containing google (google.com, mail.google.com).\nkaspersky*.com — kaspersky1.com and similar domains.\n*-ads.test — my-ads.test and its subdomains.\nUse this feature with caution: misconfiguration may break how apps work.</string>
     <string name="split_tunnel_list_link">Domain list and rules</string>
 
-    <string name="domain_blacklist_title">Domain Blacklist:</string>
-    <string name="domain_blacklist_description">Blocks the listed domains and their subdomains.\nYou can also block entire domain zones (TLDs, e.g. .cn or cn — with or without a dot) and domains in any language (IDN) are supported.\nWildcard patterns with an asterisk (*) are supported:\n*google* matches any domain containing google (google.com, mail.google.com).\nkaspersky*.com — kaspersky1.com and similar domains.\n*-ads.test — my-ads.test and its subdomains.\nUse this feature with caution: misconfiguration may break how apps work.\nTurn off Private DNS (DoH) in system settings, otherwise filtering is bypassed.</string>
-    <string name="domain_blacklist_list_link">Domain list and rules</string>
-    <string name="domain_blacklist_enable">Block listed domains</string>
-    <string name="domain_blacklist_hint">example.com</string>
+    <string name="blacklist_title">Blacklist</string>
+    <string name="blacklist_description">Blocks the listed domains and their subdomains.\nYou can also block entire domain zones (TLDs, e.g. .cn or cn — with or without a dot) and domains in any language (IDN) are supported.\nWildcard patterns with an asterisk (*) are supported:\n*google* matches any domain containing google (google.com, mail.google.com).\nkaspersky*.com — kaspersky1.com and similar domains.\n*-ads.test — my-ads.test and its subdomains.\nUse this feature with caution: misconfiguration may break how apps work.\nTurn off Private DNS (DoH) in system settings, otherwise filtering is bypassed.</string>
+    <string name="blacklist_list_link">Domain list and rules</string>
+    <string name="blacklist_enable">Enable blacklist</string>
+    <string name="blacklist_hint">example.com</string>
 
     <string name="speed_notification_title">Notification:</string>
     <string name="speed_notification_enable">Connection speed in status bar</string>
