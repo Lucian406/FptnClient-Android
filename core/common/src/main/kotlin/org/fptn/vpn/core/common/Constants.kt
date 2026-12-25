@@ -107,7 +107,8 @@ object Constants {
     val FONT_SCALE_VALUES: FloatArray = floatArrayOf(0.85f, 1.0f, 1.1f, 1.2f)
     const val FONT_SCALE_DEFAULT_INDEX: Int = 1
     
-    // Default matches blacklist_domains in the fptn desktop client (settingsmodel.cpp)
-    const val BLACKLIST_DEFAULT: String =
+    const val BLACKLIST_DEFAULT: String = ""
+    // Previous built-in list, kept only so legacy prefs holding it are dropped during migration.
+    const val LEGACY_BLACKLIST_DEFAULT: String =
         "solovev-live.ru\nria.ru\ntass.ru\n1tv.ru\nntv.ru\nrt.com"
 }

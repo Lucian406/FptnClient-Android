@@ -4,8 +4,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -99,8 +97,11 @@ fun DomainListDialog(
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var textEditorWasOpen by remember { mutableStateOf(false) }
     var importErrorWasShown by remember { mutableStateOf(false) }
+    var clearConfirmWasOpen by remember { mutableStateOf(false) }
     val editRowRequester = remember { FocusRequester() }
     val importRowRequester = remember { FocusRequester() }
+    val clearRowRequester = remember { FocusRequester() }
+    var initialFocusRequested by remember { mutableStateOf(false) }
 
     LaunchedEffect(listId, refreshKey) {
         stats = null
@@ -191,6 +192,16 @@ fun DomainListDialog(
         }
     }
 
+    LaunchedEffect(showClearConfirm) {
+        if (showClearConfirm) {
+            clearConfirmWasOpen = true
+        } else if (clearConfirmWasOpen) {
+            clearConfirmWasOpen = false
+            delay(80)
+            runCatching { clearRowRequester.requestFocus() }
+        }
+    }
+
     AlertDialog(
         // Dialog windows are separate from the activity root, so the app-level
         // nav-key tracker never sees keys pressed here: track them on the dialog
@@ -217,6 +228,13 @@ fun DomainListDialog(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     val current = stats
+                    LaunchedEffect(current != null) {
+                        if (current != null && !initialFocusRequested) {
+                            initialFocusRequested = true
+                            delay(80)
+                            runCatching { importRowRequester.requestFocus() }
+                        }
+                    }
                     if (importing) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(
@@ -257,14 +275,15 @@ fun DomainListDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     val actionsEnabled = !importing && current != null
-                    DomainActionRow(
+                    ListActionButton(
                         text = stringResource(R.string.token_import_from_file),
                         enabled = actionsEnabled,
                         onClick = { launchFilePicker.launch(arrayOf("text/plain", "*/*")) },
                         modifier = Modifier.focusRequester(importRowRequester),
                     )
+                    Spacer(Modifier.height(8.dp))
                     val canEdit = current != null && current.total <= EDIT_TEXT_MAX_RULES && !importing
-                    DomainActionRow(
+                    ListActionButton(
                         text = stringResource(R.string.domain_list_edit_text),
                         enabled = canEdit,
                         onClick = { showTextEditor = true },
@@ -276,10 +295,11 @@ fun DomainListDialog(
                             color = White.copy(alpha = 0.7f),
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                         )
                     }
-                    DomainActionRow(
+                    Spacer(Modifier.height(8.dp))
+                    ListActionButton(
                         text = stringResource(R.string.reset_default_button),
                         enabled = actionsEnabled,
                         onClick = {
@@ -287,12 +307,15 @@ fun DomainListDialog(
                             refreshKey++
                         },
                     )
-                    DomainActionRow(
+                    Spacer(Modifier.height(8.dp))
+                    ListActionButton(
                         text = stringResource(R.string.domain_list_clear),
                         enabled = actionsEnabled,
                         onClick = { showClearConfirm = true },
+                        modifier = Modifier.focusRequester(clearRowRequester),
+                        primary = false,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.domain_list_import_hint),
                         color = White.copy(alpha = 0.7f),
@@ -373,36 +396,6 @@ fun DomainListDialog(
         error = importError,
         onDismiss = { importError = null },
     )
-}
-
-@Composable
-private fun DomainActionRow(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactions = remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .tvFocusHighlight(interactionSource = interactions, cornerRadius = 8.dp)
-            .clickable(
-                interactionSource = interactions,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            color = if (enabled) White else White.copy(alpha = 0.5f),
-            fontSize = 14.sp,
-            lineHeight = 17.sp,
-        )
-    }
 }
 
 @Composable

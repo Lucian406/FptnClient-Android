@@ -194,7 +194,8 @@ public final class DomainListStore {
     /** Streaming comparison of a legacy pref value with the built-in default. */
     private static boolean defaultEquals(Context context, ListId id, String value) {
         if (id == ListId.BLACKLIST) {
-            return value.equals(Constants.BLACKLIST_DEFAULT);
+            return value.equals(Constants.BLACKLIST_DEFAULT)
+                    || value.equals(Constants.LEGACY_BLACKLIST_DEFAULT);
         }
         File file = ensureDefaultFile(context, id);
         if (file == null || !file.exists()) {

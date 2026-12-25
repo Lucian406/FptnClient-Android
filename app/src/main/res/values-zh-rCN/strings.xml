@@ -232,7 +232,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="blacklist_description">拦截所列域名及其子域名。\n也可以拦截整个域名区域 (TLD,例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。\n支持通配符模式 (*)：\n*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)。\nkaspersky*.com —— kaspersky1.com 及类似域名。\n*-ads.test —— my-ads.test 及其子域名。\n请谨慎使用此功能：错误配置可能导致应用无法正常工作。\n请在系统设置中关闭私有 DNS (DoH),否则过滤不会生效。</string>
     <string name="blacklist_list_link">域名与规则列表</string>
     <string name="blacklist_enable">启用黑名单</string>
-    <string name="blacklist_hint">example.com</string>
+    <string name="blacklist_hint">.cn\n*google*\nkaspersky*.com\n*-ads.test</string>
 
     <string name="speed_notification_title">通知:</string>
     <string name="speed_notification_enable">状态栏显示连接速度</string>

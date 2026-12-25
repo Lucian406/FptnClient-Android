@@ -4,9 +4,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,15 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +41,6 @@ import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
 import org.fptn.vpn.network.iprouting.IpRoutingIndex
 import org.fptn.vpn.network.iprouting.IpRoutingStore
-import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.ui.theme.White
 import java.io.IOException
 import java.text.NumberFormat
@@ -287,7 +280,7 @@ fun IpListDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     val actionsEnabled = !importing && current != null
-                    IpActionButton(
+                    ListActionButton(
                         text = stringResource(R.string.token_import_from_file),
                         enabled = actionsEnabled,
                         onClick = { launchFilePicker.launch(arrayOf("text/plain", "*/*")) },
@@ -297,7 +290,7 @@ fun IpListDialog(
                     val tooLarge = current != null && (current.ruleCount > IP_EDIT_TEXT_MAX_RULES
                             || current.fileBytes > IP_EDIT_TEXT_MAX_BYTES)
                     val canEdit = current != null && !tooLarge && !importing
-                    IpActionButton(
+                    ListActionButton(
                         text = stringResource(R.string.domain_list_edit_text),
                         enabled = canEdit,
                         onClick = { showTextEditor = true },
@@ -313,7 +306,7 @@ fun IpListDialog(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    IpActionButton(
+                    ListActionButton(
                         text = stringResource(R.string.domain_list_clear),
                         enabled = actionsEnabled,
                         onClick = { showClearConfirm = true },
@@ -401,47 +394,6 @@ fun IpListDialog(
         error = importError,
         onDismiss = { importError = null },
     )
-}
-
-@Composable
-private fun IpActionButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    primary: Boolean = true,
-) {
-    val interactions = remember { MutableInteractionSource() }
-    val background = if (primary) {
-        R.drawable.round_back_secondary_100
-    } else {
-        R.drawable.round_back_secondary_cancel_100
-    }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.5f)
-            .legacyDrawableBackground(background)
-            .focusProperties { canFocus = enabled }
-            .tvFocusHighlight(interactionSource = interactions, cornerRadius = 100.dp)
-            .clickable(
-                interactionSource = interactions,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = Primary,
-            fontSize = 14.sp,
-            lineHeight = 17.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-    }
 }
 
 private fun formatIpCount(value: Long): String = NumberFormat.getIntegerInstance().format(value)

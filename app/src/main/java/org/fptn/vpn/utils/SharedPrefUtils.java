@@ -338,7 +338,7 @@ public class SharedPrefUtils {
                 sharedPreferences,
                 Constants.BLACKLIST_ENABLED_PREF_KEY,
                 Constants.LEGACY_DOMAIN_BLACKLIST_ENABLED_PREF_KEY,
-                true);
+                false);
     }
 
     public static void saveBlacklistEnabled(Context context, boolean enabled) {
