@@ -25,17 +25,16 @@ import android.content.Context;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
-import org.fptn.vpn.database.AppDatabase;
-import org.fptn.vpn.database.dao.AppInfoDAO;
-import org.fptn.vpn.database.entity.AppInfoEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.utils.AppRuleStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import android.content.pm.PackageManager;
 
@@ -57,6 +56,7 @@ public final class SettingsBackupManager {
         Integer version;
         BackupSettings settings;
         List<BackupAppRule> perAppVpnApps;
+        String perAppVpnAppsGzipBase64;
     }
 
     // Boxed types: a field missing from the file stays null and is skipped on
@@ -71,6 +71,7 @@ public final class SettingsBackupManager {
         Boolean splitTunnelDomainsEnabled;
         String splitTunnelDomains;
         String splitTunnelDomainsGzipBase64;
+        Boolean splitTunnelDomainsDefault;
         Boolean domainBlacklistEnabled;
         String domainBlacklist;
         String domainBlacklistGzipBase64;
@@ -122,11 +123,15 @@ public final class SettingsBackupManager {
         settings.showSystemApps = SharedPrefUtils.getShowSystemApps(context);
         settings.adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(context);
         settings.splitTunnelDomainsEnabled = SharedPrefUtils.getSplitTunnelDomainsEnabled(context);
-        if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.SPLIT_TUNNEL)) {
-            settings.splitTunnelDomainsGzipBase64 =
-                    DomainListStore.exportForBackup(context, DomainListStore.ListId.SPLIT_TUNNEL);
+        if (DomainListStore.isCustom(context, DomainListStore.ListId.SPLIT_TUNNEL)) {
+            if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.SPLIT_TUNNEL)) {
+                settings.splitTunnelDomainsGzipBase64 =
+                        DomainListStore.exportForBackup(context, DomainListStore.ListId.SPLIT_TUNNEL);
+            } else {
+                settings.splitTunnelDomains = SharedPrefUtils.getSplitTunnelDomains(context);
+            }
         } else {
-            settings.splitTunnelDomains = SharedPrefUtils.getSplitTunnelDomains(context);
+            settings.splitTunnelDomainsDefault = true;
         }
         settings.domainBlacklistEnabled = SharedPrefUtils.getDomainBlacklistEnabled(context);
         if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.BLACKLIST)) {
@@ -165,15 +170,19 @@ public final class SettingsBackupManager {
 
         backup.settings = settings;
 
-        backup.perAppVpnApps = AppDatabase.getInstance(context).appInfoDAO().getAll().stream()
-                .map(entity -> {
-                    BackupAppRule rule = new BackupAppRule();
-                    rule.packageName = entity.getPackageName();
-                    rule.allowed = entity.isAllowed();
-                    rule.disallowed = entity.isDisallowed();
-                    return rule;
-                })
-                .collect(Collectors.toList());
+        if (AppRuleStore.isLarge(context)) {
+            backup.perAppVpnAppsGzipBase64 = AppRuleStore.exportGzipBase64(context);
+        } else {
+            List<BackupAppRule> rules = new ArrayList<>();
+            for (AppRuleStore.Rule rule : AppRuleStore.exportRules(context)) {
+                BackupAppRule backupRule = new BackupAppRule();
+                backupRule.packageName = rule.packageName;
+                backupRule.allowed = (rule.flags & AppRuleStore.FLAG_ALLOWED) != 0;
+                backupRule.disallowed = (rule.flags & AppRuleStore.FLAG_DISALLOWED) != 0;
+                rules.add(backupRule);
+            }
+            backup.perAppVpnApps = rules;
+        }
 
         return new GsonBuilder().setPrettyPrinting().create().toJson(backup);
     }
@@ -218,6 +227,8 @@ public final class SettingsBackupManager {
         } else if (settings.splitTunnelDomainsGzipBase64 != null) {
             restoreCompressedList(context, DomainListStore.ListId.SPLIT_TUNNEL,
                     settings.splitTunnelDomainsGzipBase64);
+        } else if (Boolean.TRUE.equals(settings.splitTunnelDomainsDefault)) {
+            DomainListStore.resetToDefault(context, DomainListStore.ListId.SPLIT_TUNNEL);
         }
         if (settings.domainBlacklistEnabled != null) {
             SharedPrefUtils.saveDomainBlacklistEnabled(context, settings.domainBlacklistEnabled);
@@ -321,17 +332,26 @@ public final class SettingsBackupManager {
         }
 
         if (backup.perAppVpnApps != null) {
-
-            List<AppInfoEntity> entities = backup.perAppVpnApps.stream()
-                    .map(rule -> AppInfoEntity.builder()
-                            .packageName(rule.packageName)
-                            .allowed(rule.allowed)
-                            .disallowed(rule.disallowed)
-                            .build())
-                    .collect(Collectors.toList());
-            AppInfoDAO appInfoDAO = AppDatabase.getInstance(context).appInfoDAO();
-            appInfoDAO.deleteAll();
-            appInfoDAO.insertAll(entities);
+            List<AppRuleStore.Rule> rules = new ArrayList<>();
+            for (BackupAppRule rule : backup.perAppVpnApps) {
+                if (rule == null || rule.packageName == null) {
+                    continue;
+                }
+                int flags = (rule.allowed ? AppRuleStore.FLAG_ALLOWED : 0)
+                        | (rule.disallowed ? AppRuleStore.FLAG_DISALLOWED : 0);
+                rules.add(new AppRuleStore.Rule(rule.packageName, flags));
+            }
+            try {
+                AppRuleStore.importRules(context, rules);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("Failed to restore per-app rules: " + e.getMessage());
+            }
+        } else if (backup.perAppVpnAppsGzipBase64 != null) {
+            try {
+                AppRuleStore.importGzipBase64(context, backup.perAppVpnAppsGzipBase64);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("Failed to restore per-app rules: " + e.getMessage());
+            }
         }
     }
 

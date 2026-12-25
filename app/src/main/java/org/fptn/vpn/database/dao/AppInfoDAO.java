@@ -34,6 +34,9 @@ public interface AppInfoDAO {
     @Query("SELECT * FROM app_info")
     List<AppInfoEntity> getAll();
 
+    @Query("SELECT * FROM app_info WHERE package_name > :lastPackage ORDER BY package_name LIMIT :limit")
+    List<AppInfoEntity> getAfter(String lastPackage, int limit);
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void insert(AppInfoEntity appInfo);
 

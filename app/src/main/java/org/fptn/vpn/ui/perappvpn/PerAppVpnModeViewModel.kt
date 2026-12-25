@@ -27,10 +27,9 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.fptn.vpn.database.AppDatabase
-import org.fptn.vpn.database.entity.AppInfoEntity
 import org.fptn.vpn.enums.PerAppVpnMode
 import org.fptn.vpn.utils.AppExclusion
+import org.fptn.vpn.utils.AppRuleStore
 import org.fptn.vpn.utils.SharedPrefUtils
 
 class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,8 +38,6 @@ class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(applic
         MutableLiveData(SharedPrefUtils.getPerAppVPNMode(application))
 
     val appListMutableLiveData = MutableLiveData<List<AppInfo>>(emptyList())
-
-    private val appDatabase = AppDatabase.getInstance(application)
 
     private var allLoadedApps: List<AppInfo> = emptyList()
 
@@ -60,17 +57,8 @@ class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(applic
 
     fun loadInstalledApps(pm: PackageManager) {
         viewModelScope.launch(Dispatchers.IO) {
-            val savedAppsMap = appDatabase.appInfoDAO().getAll().associateBy(
-                keySelector = { it.packageName },
-                valueTransform = { entity ->
-                    AppInfo(entity.packageName).apply {
-                        isAllowed = entity.isAllowed
-                        isDisallowed = entity.isDisallowed
-                    }
-                },
-            )
-
             val application = getApplication<Application>()
+            val rules = AppRuleStore.loadOrBuild(application)
             val thisAppPackageName = application.packageName
             val exclusion = AppExclusion(application)
             val packages = application.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
@@ -78,11 +66,13 @@ class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(applic
             val apps = packages
                 .filterNot { it.packageName.equals(thisAppPackageName, ignoreCase = true) }
                 .map { appInfo ->
-                    (savedAppsMap[appInfo.packageName] ?: AppInfo(appInfo.packageName)).apply {
-                        icon = appInfo.loadIcon(pm)
+                    val flags = rules.getFlags(appInfo.packageName)
+                    AppInfo(appInfo.packageName).apply {
                         label = appInfo.loadLabel(pm).toString()
                         isSystemApp = pm.getLaunchIntentForPackage(appInfo.packageName) == null
                         isForcedExcluded = exclusion.isExcluded(appInfo.packageName)
+                        isAllowed = (flags and AppRuleStore.FLAG_ALLOWED) != 0
+                        isDisallowed = (flags and AppRuleStore.FLAG_DISALLOWED) != 0
                     }
                 }
                 .sortedWith { a, b -> a.label.compareTo(b.label, ignoreCase = true) }
@@ -92,22 +82,15 @@ class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun saveSelectedApps() {
+    fun saveAppRule(app: AppInfo) {
         val perAppVpnMode = perAppVpnModeMutableLiveData.value
-        // save app list only if selected mode
+        // save app rule only if selected mode
         if (perAppVpnMode == PerAppVpnMode.EXCEPT_DISALLOWED || perAppVpnMode == PerAppVpnMode.ONLY_ALLOWED) {
-            // use the full list: appListMutableLiveData is filtered by showSystemApps,
-            // saving it would drop rules for hidden system apps
-            val appInfoList = allLoadedApps
+            val application = getApplication<Application>()
+            val allowed = app.isAllowed
+            val disallowed = app.isDisallowed
             viewModelScope.launch(Dispatchers.IO) {
-                if (appInfoList.isNotEmpty()) {
-                    val entities = appInfoList.map {
-                        AppInfoEntity.of(it.packageName, it.isAllowed, it.isDisallowed)
-                    }
-                    val appInfoDAO = appDatabase.appInfoDAO()
-                    appInfoDAO.deleteAll() // delete all previous records
-                    appInfoDAO.insertAll(entities)
-                }
+                AppRuleStore.setRule(application, app.packageName, allowed, disallowed)
             }
         }
     }

@@ -35,9 +35,7 @@ import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
 
-import java.util.Collections;
 import java.util.Objects;
-import java.util.Set;
 
 public class SharedPrefUtils {
     private static final String TAG = SharedPrefUtils.class.getSimpleName();
@@ -476,17 +474,6 @@ public class SharedPrefUtils {
     }
 
     /* Remote exclusion lists (synced from GitHub, see RemoteExclusionListSync) */
-    public static Set<String> getRemoteExcludedApps(Context context) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getStringSet(Constants.REMOTE_EXCLUDED_APPS_PREF_KEY, Collections.emptySet());
-    }
-
-    public static void saveRemoteExcludedApps(Context context, Set<String> packages) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putStringSet(Constants.REMOTE_EXCLUDED_APPS_PREF_KEY, packages).apply();
-        XLog.tag(TAG).d("Saved " + Constants.REMOTE_EXCLUDED_APPS_PREF_KEY + " = " + packages);
-    }
-
     public static long getRemoteListsLastSyncDate(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         return sharedPreferences.getLong(Constants.REMOTE_LISTS_LAST_SYNC_DATE_PREF_KEY, 0L);
@@ -569,7 +556,7 @@ public class SharedPrefUtils {
     }
 
     public static String getSplitTunnelDomainsDefault(Context context) {
-        return String.join("\n", context.getResources().getStringArray(R.array.split_tunnel_domains));
+        return DomainListStore.defaultText(context, DomainListStore.ListId.SPLIT_TUNNEL);
     }
 
     public static String getSplitTunnelDomains(Context context) {

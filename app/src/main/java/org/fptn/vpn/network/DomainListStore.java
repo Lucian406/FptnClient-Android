@@ -22,6 +22,7 @@ package org.fptn.vpn.network;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
 import android.util.Base64;
 import android.util.Base64OutputStream;
 
@@ -29,6 +30,7 @@ import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.utils.AppVersion;
 
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
@@ -41,6 +43,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -67,15 +70,24 @@ public final class DomainListStore {
     public static final int BACKUP_PLAIN_MAX_BYTES = 256 * 1024;
 
     public enum ListId {
-        BLACKLIST("domain_blacklist.txt", "domain_blacklist.idx"),
-        SPLIT_TUNNEL("split_tunnel_domains.txt", "split_tunnel_domains.idx");
+        BLACKLIST("domain_blacklist.txt", "domain_blacklist.idx", null, null),
+        SPLIT_TUNNEL("split_tunnel_domains.txt", "split_tunnel_domains.idx",
+                "split_tunnel_domains.default.txt", "split_tunnel_domains.default.idx");
 
         final String listFileName;
         final String indexFileName;
+        final String defaultFileName;
+        final String defaultIndexFileName;
 
-        ListId(String listFileName, String indexFileName) {
+        ListId(String listFileName, String indexFileName, String defaultFileName, String defaultIndexFileName) {
             this.listFileName = listFileName;
             this.indexFileName = indexFileName;
+            this.defaultFileName = defaultFileName;
+            this.defaultIndexFileName = defaultIndexFileName;
+        }
+
+        String defaultVersionPrefKey() {
+            return name() + "_DEFAULT_VERSION";
         }
     }
 
@@ -90,6 +102,7 @@ public final class DomainListStore {
     }
 
     private static final Object MIGRATION_LOCK = new Object();
+    private static final Object DEFAULT_LOCK = new Object();
     private static volatile boolean migrated = false;
 
     private DomainListStore() {
@@ -103,12 +116,119 @@ public final class DomainListStore {
         return new File(context.getFilesDir(), id.indexFileName);
     }
 
+    /** Materialized built-in list file, or null when the default is a small constant. */
+    public static File defaultFile(Context context, ListId id) {
+        return id.defaultFileName == null ? null : new File(context.getFilesDir(), id.defaultFileName);
+    }
+
+    public static File defaultIndexFile(Context context, ListId id) {
+        return id.defaultIndexFileName == null ? null : new File(context.getFilesDir(), id.defaultIndexFileName);
+    }
+
+    /**
+     * Streams the bundled raw default list (res/raw/split_tunnel_domains.txt) into a
+     * file once per app version, so multi-million-entry defaults are never loaded
+     * through a string-array resource. Returns null when the list has no raw default.
+     */
+    public static File ensureDefaultFile(Context context, ListId id) {
+        File file = defaultFile(context, id);
+        if (file == null) {
+            return null;
+        }
+        SharedPreferences prefs = context.getSharedPreferences(
+                Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        int version = AppVersion.code(context);
+        if (file.exists() && prefs.getInt(id.defaultVersionPrefKey(), -1) == version) {
+            return file;
+        }
+        synchronized (DEFAULT_LOCK) {
+            if (file.exists() && prefs.getInt(id.defaultVersionPrefKey(), -1) == version) {
+                return file;
+            }
+            File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+            try (InputStream in = context.getResources().openRawResource(R.raw.split_tunnel_domains);
+                 OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 64 * 1024)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                }
+                out.flush();
+            } catch (IOException | Resources.NotFoundException e) {
+                XLog.tag(TAG).w("Failed to materialize default %s list: %s", id.name(), e.getMessage());
+                tmp.delete();
+                return file.exists() ? file : null;
+            }
+            try (FileOutputStream fos = new FileOutputStream(tmp, true)) {
+                fos.getFD().sync();
+            } catch (IOException ignored) {
+            }
+            replaceFile(tmp, file);
+            File defaultIndex = defaultIndexFile(context, id);
+            if (defaultIndex != null) {
+                defaultIndex.delete();
+                new File(defaultIndex.getParentFile(), defaultIndex.getName() + ".tmp").delete();
+            }
+            DomainListIndex.invalidateDefaultSplitTunnel();
+            prefs.edit().putInt(id.defaultVersionPrefKey(), version).apply();
+            return file;
+        }
+    }
+
     /** Built-in list used when the user has not stored a custom one. */
     public static String defaultText(Context context, ListId id) {
         if (id == ListId.BLACKLIST) {
             return Constants.DOMAIN_BLACKLIST_DEFAULT;
         }
-        return String.join("\n", context.getResources().getStringArray(R.array.split_tunnel_domains));
+        File file = ensureDefaultFile(context, id);
+        if (file != null && file.exists()) {
+            try {
+                return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                XLog.tag(TAG).w("Failed to read default %s list: %s", id.name(), e.getMessage());
+            }
+        }
+        return "";
+    }
+
+    /** Streaming comparison of a legacy pref value with the built-in default. */
+    private static boolean defaultEquals(Context context, ListId id, String value) {
+        if (id == ListId.BLACKLIST) {
+            return value.equals(Constants.DOMAIN_BLACKLIST_DEFAULT);
+        }
+        File file = ensureDefaultFile(context, id);
+        if (file == null || !file.exists()) {
+            return false;
+        }
+        byte[] valueBytes = value.getBytes(StandardCharsets.UTF_8);
+        long len = file.length();
+        boolean allowTrailingNewline = len == valueBytes.length + 1L;
+        if (len != valueBytes.length && !allowTrailingNewline) {
+            return false;
+        }
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int pos = 0;
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                for (int i = 0; i < read; i++) {
+                    if (pos < valueBytes.length) {
+                        if (buffer[i] != valueBytes[pos]) {
+                            return false;
+                        }
+                        pos++;
+                    } else {
+                        if (!allowTrailingNewline || buffer[i] != '\n' || pos != valueBytes.length) {
+                            return false;
+                        }
+                        pos++;
+                    }
+                }
+            }
+            return pos == valueBytes.length || (allowTrailingNewline && pos == valueBytes.length + 1);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
@@ -150,7 +270,7 @@ public final class DomainListStore {
         if (value == null || listFile(context, id).exists()) {
             return;
         }
-        if (value.equals(defaultText)) {
+        if (defaultEquals(context, id, value)) {
             return;   // built-in default already applies without a file
         }
         writeFileAtomic(listFile(context, id), value);
@@ -276,7 +396,7 @@ public final class DomainListStore {
         ensureMigrated(context);
         File file = listFile(context, id);
         if (!file.exists()) {
-            return defaultText(context, id);
+            return null;
         }
         if (file.length() <= BACKUP_PLAIN_MAX_BYTES) {
             return readText(context, id);

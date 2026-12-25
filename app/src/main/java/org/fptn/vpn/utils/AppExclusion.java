@@ -28,19 +28,21 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
+/**
+ * Always-excluded app packages: the bundled raw list plus the remotely synced list
+ * are looked up through {@link AppExclusionIndex} (compact memory-mapped hash index),
+ * so a multi-million-entry list does not allocate a HashSet of strings on every
+ * connection. The small exceptions list stays in memory.
+ */
 public final class AppExclusion {
 
-    private final Set<String> excluded = new HashSet<>();
+    private final AppExclusionIndex index;
     private final Set<String> exceptions = new HashSet<>();
+    private final String ownPackage;
 
     public AppExclusion(Context context) {
-        for (String packageName : context.getResources().getStringArray(R.array.always_excluded_apps)) {
-            excluded.add(packageName.toLowerCase(Locale.ROOT));
-        }
-        for (String packageName : SharedPrefUtils.getRemoteExcludedApps(context)) {
-            excluded.add(packageName.toLowerCase(Locale.ROOT));
-        }
-        excluded.add(context.getPackageName().toLowerCase(Locale.ROOT));
+        this.index = AppExclusionIndex.loadOrBuild(context);
+        this.ownPackage = context.getPackageName().toLowerCase(Locale.ROOT);
         for (String packageName : context.getResources().getStringArray(R.array.app_exclusion_exceptions)) {
             exceptions.add(packageName.toLowerCase(Locale.ROOT));
         }
@@ -54,12 +56,19 @@ public final class AppExclusion {
         if (matches(exceptions, pkg)) {
             return false;
         }
-        return matches(excluded, pkg);
+        String prefix = pkg;
+        while (prefix.indexOf('.') >= 0) {
+            if (prefix.equals(ownPackage) || index.contains(prefix)) {
+                return true;
+            }
+            prefix = prefix.substring(0, prefix.lastIndexOf('.'));
+        }
+        return false;
     }
 
     private static boolean matches(Set<String> set, String packageName) {
         String prefix = packageName;
-        while (prefix.contains(".")) {
+        while (prefix.indexOf('.') >= 0) {
             if (set.contains(prefix)) {
                 return true;
             }
