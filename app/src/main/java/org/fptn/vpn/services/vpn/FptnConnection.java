@@ -300,8 +300,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 int length = inputStream.read(byteBuffer);
 
                 IPPacket packet = new IPPacket(byteBuffer, length);
-                // Blacklist has priority over split-tunnel bypass: if a domain is
-                // explicitly blocked, it must be blocked regardless of bypass list.
+                // Domain blocking runs before split-tunnel bypass. DomainBlocker
+                // itself honors the user's blacklist/split-tunnel priority, so a
+                // bypass-listed domain can win when split-tunnel priority is set.
                 if (packet.isOk() && domainBlocker != null) {
                     byte[] blockedResponse = domainBlocker.processPacket(packet);
                     if (blockedResponse == null) {
@@ -611,7 +612,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 }
                 IPPacket packet = new IPPacket(data, data.length);
                 if (packet.isOk() && packet.isIpv4()
-                        && ipRoutingPolicy.isBlocked(packet.getSourceIpv4())) {
+                        && ipRoutingPolicy.decide(packet.getSourceIpv4()) == IpRoutingPolicy.Decision.BLOCK) {
                     continue;
                 }
                 if (packet.isOk() && splitter != null) {

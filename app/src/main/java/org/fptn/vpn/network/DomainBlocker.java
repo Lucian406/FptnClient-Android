@@ -25,6 +25,7 @@ import android.content.res.Resources;
 
 import com.elvishew.xlog.XLog;
 import org.fptn.vpn.R;
+import org.fptn.vpn.enums.DomainRulePriority;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -50,19 +51,25 @@ public class DomainBlocker {
     // per process instead of re-reading the gzip on every connection attempt.
     private static volatile Set<String> cachedBlocklist;
 
-    // Built-in lists: ad-block feed + detector index. Never overridden by user rules.
+    // Built-in lists: ad-block feed + detector index. User rules win ties at
+    // every level, and split-tunnel priority can bypass all domain blocking.
     private final Set<String> blockedDomains;
     private final DomainListIndex detectorIndex;
     private final Set<String> allowedDomains;
     // User blacklist — checked before the built-in lists at every level, so an
     // explicit user rule can never be vetoed by the ad-block protection allowlist.
     private final DomainListIndex userBlockedIndex;
+    private final DomainListIndex bypassIndex;
+    private final boolean splitTunnelPriority;
     private final DomainWildcardSet allowedWildcards;
     private final boolean advancedModeEnabled;
 
     public DomainBlocker(Context context, boolean adBlockEnabled, DomainListIndex userBlacklist,
-                         boolean blockDetectorDomains, boolean advancedModeEnabled) {
+                         boolean blockDetectorDomains, boolean advancedModeEnabled,
+                         DomainListIndex bypassIndex, DomainRulePriority priority) {
         this.advancedModeEnabled = advancedModeEnabled;
+        this.bypassIndex = bypassIndex;
+        this.splitTunnelPriority = priority == DomainRulePriority.SPLIT_TUNNEL;
         blockedDomains = adBlockEnabled ? loadBlocklist(context) : Collections.emptySet();
         allowedDomains = new HashSet<>();
         List<DomainWildcard> allowedWildcardList = new ArrayList<>();
@@ -82,13 +89,16 @@ public class DomainBlocker {
         detectorIndex = blockDetectorDomains
                 ? DomainListIndex.loadDefaultSplitTunnel(context) : null;
         allowedWildcards = DomainWildcardSet.of(allowedWildcardList);
-        XLog.tag(TAG).i("Blocklist DNS loaded [domains=%d, allowed=%d, detector=%d, detectorWildcards=%d, allowedWildcards=%d, user=%d, userWildcards=%d, advanced=%b]",
+        XLog.tag(TAG).i("Blocklist DNS loaded [domains=%d, allowed=%d, detector=%d, detectorWildcards=%d, allowedWildcards=%d, user=%d, userWildcards=%d, bypass=%d, bypassWildcards=%d, splitTunnelPriority=%b, advanced=%b]",
                 blockedDomains.size(), allowedDomains.size(),
                 detectorIndex != null ? detectorIndex.exactCount() : 0,
                 detectorIndex != null ? detectorIndex.wildcardCount() : 0,
                 allowedWildcardList.size(),
                 userBlockedIndex != null ? userBlockedIndex.exactCount() : 0,
                 userBlockedIndex != null ? userBlockedIndex.wildcardCount() : 0,
+                bypassIndex != null ? bypassIndex.exactCount() : 0,
+                bypassIndex != null ? bypassIndex.wildcardCount() : 0,
+                splitTunnelPriority,
                 advancedModeEnabled);
     }
 
@@ -196,6 +206,12 @@ public class DomainBlocker {
     private boolean isDomainBlocked(String domain) {
         String d = normalizeDomain(domain);
         if (d == null) return false;
+        // Split-tunnel priority: a domain explicitly routed outside the VPN must
+        // not be blocked by the blacklist/ad-block lists, otherwise the bypass
+        // rule could never win.
+        if (splitTunnelPriority && bypassIndex != null && bypassIndex.matchesNormalized(d)) {
+            return false;
+        }
         // Phase 1: exact walk, most-specific level first
         String suffix = d;
         while (suffix.indexOf('.') >= 0) {

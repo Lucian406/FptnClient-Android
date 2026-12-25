@@ -67,6 +67,7 @@ import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.ConnectionState;
+import org.fptn.vpn.enums.DomainRulePriority;
 import org.fptn.vpn.enums.NetworkType;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
@@ -111,6 +112,7 @@ import org.fptn.vpn.network.DomainListIndex;
 import org.fptn.vpn.network.DomainListStore;
 import org.fptn.vpn.network.iprouting.IpRoutingIndex;
 import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
+import org.fptn.vpn.network.iprouting.IpRoutingPriority;
 import org.fptn.vpn.network.iprouting.IpRoutingStore;
 
 @SuppressLint("VpnServicePolicy")
@@ -1127,8 +1129,10 @@ public class FptnService extends VpnService {
         boolean blacklistAdvancedEnabled = true;
         DomainListIndex userBlacklist = blacklistEnabled
                 ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.BLACKLIST) : null;
+        DomainRulePriority domainRulePriority = SharedPrefUtils.getDomainRulePriority(this);
         DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, userBlacklist,
-                useDetectorDomains && connectionIndex == null, blacklistAdvancedEnabled);
+                useDetectorDomains && connectionIndex == null, blacklistAdvancedEnabled,
+                connectionIndex, domainRulePriority);
 
         IpRoutingIndex directIpIndex = loadIpRoutingIndex(
                 SharedPrefUtils.getIpRoutingDirectEnabled(this), IpRoutingStore.ListId.DIRECT);
@@ -1136,11 +1140,14 @@ public class FptnService extends VpnService {
                 SharedPrefUtils.getIpRoutingVpnEnabled(this), IpRoutingStore.ListId.VPN);
         IpRoutingIndex blockedIpIndex = loadIpRoutingIndex(
                 SharedPrefUtils.getIpRoutingBlockedEnabled(this), IpRoutingStore.ListId.BLOCKED);
-        IpRoutingPolicy ipRoutingPolicy = new IpRoutingPolicy(directIpIndex, vpnIpIndex, blockedIpIndex);
-        XLog.tag(TAG).i("IP routing [direct=%d, vpn=%d, blocked=%d]",
+        IpRoutingPriority ipRoutingPriority = SharedPrefUtils.getIpRoutingPriority(this);
+        IpRoutingPolicy ipRoutingPolicy = new IpRoutingPolicy(
+                directIpIndex, vpnIpIndex, blockedIpIndex, ipRoutingPriority);
+        XLog.tag(TAG).i("IP routing [direct=%d, vpn=%d, blocked=%d, priority=%s]",
                 ipRoutingPolicy.directIndex().ruleCount(),
                 ipRoutingPolicy.vpnIndex().ruleCount(),
-                ipRoutingPolicy.blockedIndex().ruleCount());
+                ipRoutingPolicy.blockedIndex().ruleCount(),
+                ipRoutingPriority);
 
         boolean customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(this);
         String customDnsIpv4 = customDnsEnabled ? SharedPrefUtils.getCustomDnsIpv4(this) : null;

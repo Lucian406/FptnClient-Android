@@ -31,9 +31,11 @@ import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
+import org.fptn.vpn.enums.DomainRulePriority;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.network.iprouting.IpRoutingPriority;
 
 import java.util.Objects;
 
@@ -611,6 +613,38 @@ public class SharedPrefUtils {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putBoolean(Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY, enabled).apply();
         XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static IpRoutingPriority getIpRoutingPriority(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        String value = sharedPreferences.getString(Constants.IP_ROUTING_PRIORITY_PREF_KEY, null);
+        IpRoutingPriority priority = IpRoutingPriority.fromString(value);
+        return priority != null ? priority : IpRoutingPriority.DEFAULT;
+    }
+
+    public static void saveIpRoutingPriority(Context context, IpRoutingPriority priority) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        IpRoutingPriority value = priority != null ? priority : IpRoutingPriority.DEFAULT;
+        sharedPreferences.edit().putString(Constants.IP_ROUTING_PRIORITY_PREF_KEY, value.toPreferenceString()).apply();
+        XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_PRIORITY_PREF_KEY + " = " + value);
+    }
+
+    public static DomainRulePriority getDomainRulePriority(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        String name = sharedPreferences.getString(Constants.DOMAIN_RULE_PRIORITY_PREF_KEY, null);
+        for (DomainRulePriority value : DomainRulePriority.values()) {
+            if (Objects.equals(name, value.name())) {
+                return value;
+            }
+        }
+        return DomainRulePriority.BLACKLIST;
+    }
+
+    public static void saveDomainRulePriority(Context context, DomainRulePriority priority) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        DomainRulePriority value = priority != null ? priority : DomainRulePriority.BLACKLIST;
+        sharedPreferences.edit().putString(Constants.DOMAIN_RULE_PRIORITY_PREF_KEY, value.name()).apply();
+        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_RULE_PRIORITY_PREF_KEY + " = " + value);
     }
 
     public static String getSplitTunnelDomainsDefault(Context context) {

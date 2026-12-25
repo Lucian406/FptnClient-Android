@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.ImageBitmap
@@ -55,10 +56,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
+import org.fptn.vpn.enums.DomainRulePriority
 import org.fptn.vpn.enums.PerAppVpnMode
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
+import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.DomainListDialog
 import org.fptn.vpn.ui.common.IpListDialog
@@ -69,7 +72,9 @@ import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.TealAccent
 import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DomainListStore
+import org.fptn.vpn.network.iprouting.IpRoutingPriority
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.ui.text.style.TextAlign
@@ -102,6 +107,12 @@ fun PerAppVpnModeScreen(
     var vpnIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingVpnEnabled(context)) }
     var blacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getBlacklistEnabled(context)) }
     var blockedIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingBlockedEnabled(context)) }
+    var domainRulePriority by remember { mutableStateOf(SharedPrefUtils.getDomainRulePriority(context)) }
+    var ipRoutingPriority by remember { mutableStateOf(SharedPrefUtils.getIpRoutingPriority(context)) }
+    val domainPriorityEnabled = splitTunnelEnabled && blacklistEnabled
+    val activeIpOrder = ipRoutingPriority.activeOrder(directIpEnabled, vpnIpEnabled, blockedIpEnabled)
+    val ipPriorityEnabled = activeIpOrder.size >= 2
+    val ipPriorityOptions = remember(activeIpOrder) { IpRoutingPriority.permutations(activeIpOrder) }
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
     var showDirectIpDialog by remember { mutableStateOf(false) }
     var showVpnIpDialog by remember { mutableStateOf(false) }
@@ -414,6 +425,87 @@ fun PerAppVpnModeScreen(
                 )
             }
 
+            // Domain and IP rule priority card
+            SettingsCard {
+                Text(
+                    text = stringResource(R.string.domain_rule_priority_title),
+                    color = White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 22.sp,
+                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .selectableGroup(),
+                ) {
+                    PriorityRadioRow(
+                        label = stringResource(R.string.blacklist_title),
+                        selected = domainRulePriority == DomainRulePriority.BLACKLIST,
+                        enabled = domainPriorityEnabled,
+                        onSelect = {
+                            domainRulePriority = DomainRulePriority.BLACKLIST
+                            SharedPrefUtils.saveDomainRulePriority(context, DomainRulePriority.BLACKLIST)
+                        },
+                    )
+                    PriorityRadioRow(
+                        label = stringResource(R.string.domain_rule_priority_split_tunnel),
+                        selected = domainRulePriority == DomainRulePriority.SPLIT_TUNNEL,
+                        enabled = domainPriorityEnabled,
+                        onSelect = {
+                            domainRulePriority = DomainRulePriority.SPLIT_TUNNEL
+                            SharedPrefUtils.saveDomainRulePriority(context, DomainRulePriority.SPLIT_TUNNEL)
+                        },
+                    )
+                }
+
+                if (!domainPriorityEnabled) {
+                    Text(
+                        text = stringResource(R.string.domain_rule_priority_hint),
+                        color = Yellow,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.ip_routing_priority_label),
+                    color = White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+                )
+
+                LegacySpinner(
+                    items = ipPriorityOptions,
+                    selected = activeIpOrder,
+                    label = { order -> ipPriorityLabel(order) },
+                    onSelect = { order ->
+                        val updated = ipRoutingPriority.withActiveOrder(order)
+                        ipRoutingPriority = updated
+                        SharedPrefUtils.saveIpRoutingPriority(context, updated)
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    enabled = ipPriorityEnabled,
+                    maxVisibleItems = 6,
+                )
+
+                if (!ipPriorityEnabled) {
+                    Text(
+                        text = stringResource(R.string.ip_routing_priority_hint),
+                        color = Yellow,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
+                    )
+                }
+            }
+
             // Per-app VPN method card
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -626,6 +718,49 @@ private fun IpSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boole
             interactionSource = interactions,
         )
     }
+}
+
+@Composable
+private fun PriorityRadioRow(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
+            .focusProperties { canFocus = enabled }
+            .tvFocusHighlight(cornerRadius = 12.dp)
+            .selectable(selected = selected, enabled = enabled, onClick = onSelect)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Text(
+            text = label,
+            color = White,
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun ipPriorityLabel(order: List<IpRoutingStore.ListId>): String {
+    if (order.isEmpty()) {
+        return stringResource(R.string.ip_routing_priority_none)
+    }
+    val parts = order.map { id ->
+        when (id) {
+            IpRoutingStore.ListId.BLOCKED -> stringResource(R.string.ip_routing_priority_blocked_short)
+            IpRoutingStore.ListId.VPN -> stringResource(R.string.ip_routing_priority_vpn_short)
+            IpRoutingStore.ListId.DIRECT -> stringResource(R.string.ip_routing_priority_direct_short)
+        }
+    }
+    return parts.joinToString(" ➔ ")
 }
 
 @Composable

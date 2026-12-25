@@ -120,7 +120,8 @@ public class Splitter {
     }
 
     private boolean resetIfBypass(IPPacket packet) {
-        if (ipRoutingPolicy.isVpn(packet.getDestinationIpv4())) {
+        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
         String sni = packet.getSni();
@@ -181,7 +182,8 @@ public class Splitter {
     }
 
     private boolean handleTcp(IPPacket packet) {
-        if (ipRoutingPolicy.isVpn(packet.getDestinationIpv4())) {
+        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
         long flowKey = flowKey(packet);
@@ -205,7 +207,8 @@ public class Splitter {
     }
 
     private boolean handleUdp(IPPacket packet) {
-        if (ipRoutingPolicy.isVpn(packet.getDestinationIpv4())) {
+        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
         long flowKey = flowKey(packet);
@@ -256,10 +259,11 @@ public class Splitter {
     }
 
     private boolean isBypass(int address) {
-        if (ipRoutingPolicy.isVpn(address)) {
+        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(address);
+        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
-        if (ipRoutingPolicy.isDirect(address)) {
+        if (decision == IpRoutingPolicy.Decision.DIRECT) {
             return true;
         }
         Long expiry = addresses.get(address);
@@ -278,7 +282,7 @@ public class Splitter {
             return;
         }
         int key = toInt(address);
-        if (ipRoutingPolicy.isVpn(key) || ipRoutingPolicy.isDirect(key)) {
+        if (ipRoutingPolicy.decide(key) != IpRoutingPolicy.Decision.DEFAULT) {
             return;
         }
         long expiry = System.currentTimeMillis() + ADDRESS_TTL_MILLIS;

@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -14,6 +13,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +71,13 @@ fun <T> LegacySpinner(
     var expanded by remember { mutableStateOf(false) }
     var anchorWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val anchorRequester = remember { FocusRequester() }
+
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            expanded = false
+        }
+    }
 
     // Same stale-focus story as the dialogs (see ClearFocusAfterDialog): the dropdown popup is
     // its own focused window, and closing it on a phone with a hardware keyboard would reveal
@@ -81,23 +90,28 @@ fun <T> LegacySpinner(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .alpha(if (enabled) 1f else 0.4f)
                     .onGloballyPositioned { anchorWidthPx = it.size.width }
                     .legacyDrawableBackground(
                         if (expanded) R.drawable.spinner_background_up else R.drawable.spinner_background_down,
                     )
-                    .tvFocusHighlight()
-                    .clickable(enabled = enabled) { expanded = true }
-                    .padding(horizontal = 8.dp),
+                    .focusProperties { canFocus = enabled }
+                    .tvFocusHighlight(requester = anchorRequester)
+                    .clickable(enabled = enabled) {
+                        LastFocusedElement.requester = anchorRequester
+                        expanded = true
+                    }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = label(selected),
                     color = Primary,
                     fontSize = 14.sp,
+                    lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -107,7 +121,8 @@ fun <T> LegacySpinner(
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
                     .width(with(density) { anchorWidthPx.toDp() })
-                    .heightIn(max = DROPDOWN_ITEM_HEIGHT * maxVisibleItems + DROPDOWN_VERTICAL_PADDING),
+                    .heightIn(max = DROPDOWN_ITEM_HEIGHT * maxVisibleItems + DROPDOWN_VERTICAL_PADDING)
+                    .trackFocusHighlightNavKeys(),
                 shape = RoundedCornerShape(20.dp),
                 containerColor = Color.White,
             ) {
@@ -118,7 +133,16 @@ fun <T> LegacySpinner(
                     items.forEach { item ->
                         DropdownMenuItem(
                             modifier = Modifier.tvFocusHighlight(cornerRadius = 8.dp),
-                            text = { Text(label(item), color = Color.Black) },
+                            text = {
+                                Text(
+                                    text = label(item),
+                                    color = Color.Black,
+                                    fontSize = 14.sp,
+                                    lineHeight = 17.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             onClick = {
                                 onSelect(item)
                                 expanded = false

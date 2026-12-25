@@ -22,9 +22,8 @@ package org.fptn.vpn.network.iprouting;
 
 /**
  * Routing decision for an IPv4 destination address based on the three user
- * lists. Precedence is Blocked > VPN > Direct: an address listed in several
- * lists is blocked first, then forced through the VPN, and only otherwise
- * bypasses the tunnel.
+ * lists. The default precedence is Blocked > VPN > Direct, but the user can
+ * choose any permutation of the enabled lists (see {@link IpRoutingPriority}).
  */
 public final class IpRoutingPolicy {
     public enum Decision {
@@ -39,11 +38,18 @@ public final class IpRoutingPolicy {
     private final IpRoutingIndex directIndex;
     private final IpRoutingIndex vpnIndex;
     private final IpRoutingIndex blockedIndex;
+    private final IpRoutingPriority priority;
 
     public IpRoutingPolicy(IpRoutingIndex directIndex, IpRoutingIndex vpnIndex, IpRoutingIndex blockedIndex) {
+        this(directIndex, vpnIndex, blockedIndex, IpRoutingPriority.DEFAULT);
+    }
+
+    public IpRoutingPolicy(IpRoutingIndex directIndex, IpRoutingIndex vpnIndex, IpRoutingIndex blockedIndex,
+                           IpRoutingPriority priority) {
         this.directIndex = directIndex != null ? directIndex : IpRoutingIndex.empty();
         this.vpnIndex = vpnIndex != null ? vpnIndex : IpRoutingIndex.empty();
         this.blockedIndex = blockedIndex != null ? blockedIndex : IpRoutingIndex.empty();
+        this.priority = priority != null ? priority : IpRoutingPriority.DEFAULT;
     }
 
     public static IpRoutingPolicy empty() {
@@ -51,16 +57,30 @@ public final class IpRoutingPolicy {
     }
 
     public Decision decide(int ipv4) {
-        if (blockedIndex.contains(ipv4)) {
-            return Decision.BLOCK;
-        }
-        if (vpnIndex.contains(ipv4)) {
-            return Decision.VPN;
-        }
-        if (directIndex.contains(ipv4)) {
-            return Decision.DIRECT;
+        for (IpRoutingStore.ListId id : priority.order()) {
+            switch (id) {
+                case BLOCKED:
+                    if (blockedIndex.contains(ipv4)) {
+                        return Decision.BLOCK;
+                    }
+                    break;
+                case VPN:
+                    if (vpnIndex.contains(ipv4)) {
+                        return Decision.VPN;
+                    }
+                    break;
+                case DIRECT:
+                    if (directIndex.contains(ipv4)) {
+                        return Decision.DIRECT;
+                    }
+                    break;
+            }
         }
         return Decision.DEFAULT;
+    }
+
+    public IpRoutingPriority priority() {
+        return priority;
     }
 
     public boolean isBlocked(int ipv4) {

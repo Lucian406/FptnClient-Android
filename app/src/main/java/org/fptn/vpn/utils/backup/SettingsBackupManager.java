@@ -27,9 +27,11 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.SerializedName;
 
 import org.fptn.vpn.enums.BypassCensorshipMethod;
+import org.fptn.vpn.enums.DomainRulePriority;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.network.iprouting.IpRoutingPriority;
 import org.fptn.vpn.network.iprouting.IpRoutingStore;
 import org.fptn.vpn.utils.AppRuleStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
@@ -89,6 +91,8 @@ public final class SettingsBackupManager {
         Boolean ipRoutingBlockedEnabled;
         String ipRoutingBlocked;
         String ipRoutingBlockedGzipBase64;
+        String ipRoutingPriority;
+        String domainRulePriority;
         Boolean customDnsEnabled;
         String customDnsIpv4;
         Boolean reconnectOnChangeNetworkType;
@@ -158,6 +162,8 @@ public final class SettingsBackupManager {
         settings.ipRoutingDirectEnabled = SharedPrefUtils.getIpRoutingDirectEnabled(context);
         settings.ipRoutingVpnEnabled = SharedPrefUtils.getIpRoutingVpnEnabled(context);
         settings.ipRoutingBlockedEnabled = SharedPrefUtils.getIpRoutingBlockedEnabled(context);
+        settings.ipRoutingPriority = SharedPrefUtils.getIpRoutingPriority(context).toPreferenceString();
+        settings.domainRulePriority = SharedPrefUtils.getDomainRulePriority(context).name();
         if (IpRoutingStore.isBackupCompressed(context, IpRoutingStore.ListId.DIRECT)) {
             settings.ipRoutingDirectGzipBase64 =
                     IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.DIRECT);
@@ -301,6 +307,14 @@ public final class SettingsBackupManager {
             IpRoutingStore.writeText(context, IpRoutingStore.ListId.BLOCKED, settings.ipRoutingBlocked);
         } else if (settings.ipRoutingBlockedGzipBase64 != null) {
             restoreIpList(context, IpRoutingStore.ListId.BLOCKED, settings.ipRoutingBlockedGzipBase64);
+        }
+        IpRoutingPriority ipRoutingPriority = IpRoutingPriority.fromString(settings.ipRoutingPriority);
+        if (ipRoutingPriority != null) {
+            SharedPrefUtils.saveIpRoutingPriority(context, ipRoutingPriority);
+        }
+        DomainRulePriority domainRulePriority = parseEnum(DomainRulePriority.class, settings.domainRulePriority);
+        if (domainRulePriority != null) {
+            SharedPrefUtils.saveDomainRulePriority(context, domainRulePriority);
         }
         if (settings.customDnsEnabled != null) {
             SharedPrefUtils.saveCustomDnsEnabled(context, settings.customDnsEnabled);
