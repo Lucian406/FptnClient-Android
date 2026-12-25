@@ -498,6 +498,7 @@ fun PerAppVpnModeScreen(
                     },
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     enabled = ipPriorityEnabled,
+                    minHeight = 68.dp,
                     maxVisibleItems = 6,
                 )
 

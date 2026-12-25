@@ -66,6 +66,7 @@ fun <T> LegacySpinner(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     width: Dp? = null,
+    minHeight: Dp = 40.dp,
     maxVisibleItems: Int = 5,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -90,7 +91,7 @@ fun <T> LegacySpinner(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = minHeight)
                     .alpha(if (enabled) 1f else 0.4f)
                     .onGloballyPositioned { anchorWidthPx = it.size.width }
                     .legacyDrawableBackground(
