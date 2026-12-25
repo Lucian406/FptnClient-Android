@@ -1,6 +1,8 @@
 package org.fptn.vpn.ui.common
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,6 +85,9 @@ fun IpListDialog(
     val dialogDensity = LocalDensity.current
     var stats by remember { mutableStateOf<IpListStats?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingProgress by remember { mutableIntStateOf(0) }
+    var importProgress by remember { mutableIntStateOf(0) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var showTextEditor by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -98,9 +103,12 @@ fun IpListDialog(
 
     LaunchedEffect(listId, refreshKey) {
         stats = null
+        loadingProgress = 0
         stats = withContext(Dispatchers.IO) {
             runCatching {
-                val index = IpRoutingIndex.loadOrBuild(context, listId)
+                val index = IpRoutingIndex.loadOrBuild(context, listId) { percent ->
+                    mainHandler.post { loadingProgress = percent }
+                }
                 IpListStats(
                     ruleCount = index.ruleCount(),
                     intervalCount = index.intervalCount(),
@@ -110,6 +118,7 @@ fun IpListDialog(
                 IpListStats(ruleCount = 0, intervalCount = 0, fileBytes = 0)
             }
         }
+        loadingProgress = 0
     }
 
     val launchFilePicker = rememberLauncherForActivityResult(
@@ -123,6 +132,7 @@ fun IpListDialog(
     LaunchedEffect(pendingImportUri) {
         val uri = pendingImportUri ?: return@LaunchedEffect
         importing = true
+        importProgress = 0
         val result = withContext(Dispatchers.IO) {
             try {
                 val stream = context.contentResolver.openInputStream(uri)
@@ -134,7 +144,9 @@ fun IpListDialog(
                         if (imported.imported == 0L) {
                             IpImportResult.Error(DomainImportError.NO_VALID_RULES)
                         } else {
-                            IpRoutingIndex.loadOrBuild(context, listId)
+                            IpRoutingIndex.loadOrBuild(context, listId) { percent ->
+                                mainHandler.post { importProgress = percent }
+                            }
                             IpImportResult.Success(imported.imported, imported.skipped)
                         }
                     }
@@ -148,6 +160,7 @@ fun IpListDialog(
             }
         }
         importing = false
+        importProgress = 0
         pendingImportUri = null
         when (result) {
             is IpImportResult.Success -> {
@@ -245,7 +258,11 @@ fun IpListDialog(
                             )
                             Spacer(Modifier.size(10.dp))
                             Text(
-                                text = stringResource(R.string.domain_list_importing),
+                                text = if (importProgress > 0) {
+                                    "${stringResource(R.string.domain_list_importing)} $importProgress%"
+                                } else {
+                                    stringResource(R.string.domain_list_importing)
+                                },
                                 color = White,
                                 fontSize = 14.sp,
                                 lineHeight = 17.sp,
@@ -253,7 +270,11 @@ fun IpListDialog(
                         }
                     } else if (current == null) {
                         Text(
-                            text = stringResource(R.string.domain_list_rules_loading),
+                            text = if (loadingProgress > 0) {
+                                "${stringResource(R.string.domain_list_rules_loading)} $loadingProgress%"
+                            } else {
+                                stringResource(R.string.domain_list_rules_loading)
+                            },
                             color = White.copy(alpha = 0.7f),
                             fontSize = 14.sp,
                             lineHeight = 17.sp,

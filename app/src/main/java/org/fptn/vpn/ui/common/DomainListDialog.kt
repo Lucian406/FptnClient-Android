@@ -1,6 +1,8 @@
 package org.fptn.vpn.ui.common
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,6 +92,9 @@ fun DomainListDialog(
     val dialogDensity = LocalDensity.current
     var stats by remember { mutableStateOf<DomainListStats?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingProgress by remember { mutableIntStateOf(0) }
+    var importProgress by remember { mutableIntStateOf(0) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var showTextEditor by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -105,13 +110,17 @@ fun DomainListDialog(
 
     LaunchedEffect(listId, refreshKey) {
         stats = null
+        loadingProgress = 0
         stats = withContext(Dispatchers.IO) {
-            val index = DomainListIndex.loadOrBuild(context, listId)
+            val index = DomainListIndex.loadOrBuild(context, listId) { percent ->
+                mainHandler.post { loadingProgress = percent }
+            }
             DomainListStats(
                 exactCount = index.exactCount(),
                 wildcardCount = index.wildcardCount(),
             )
         }
+        loadingProgress = 0
     }
 
     val launchFilePicker = rememberLauncherForActivityResult(
@@ -125,6 +134,7 @@ fun DomainListDialog(
     LaunchedEffect(pendingImportUri) {
         val uri = pendingImportUri ?: return@LaunchedEffect
         importing = true
+        importProgress = 0
         val result = withContext(Dispatchers.IO) {
             try {
                 val stream = context.contentResolver.openInputStream(uri)
@@ -136,7 +146,9 @@ fun DomainListDialog(
                         if (imported.imported == 0L) {
                             DomainImportResult.Error(DomainImportError.NO_VALID_RULES)
                         } else {
-                            DomainListIndex.loadOrBuild(context, listId)
+                            DomainListIndex.loadOrBuild(context, listId) { percent ->
+                                mainHandler.post { importProgress = percent }
+                            }
                             DomainImportResult.Success(imported.imported, imported.skipped)
                         }
                     }
@@ -150,6 +162,7 @@ fun DomainListDialog(
             }
         }
         importing = false
+        importProgress = 0
         pendingImportUri = null
         when (result) {
             is DomainImportResult.Success -> {
@@ -243,7 +256,11 @@ fun DomainListDialog(
                             )
                             Spacer(Modifier.size(10.dp))
                             Text(
-                                text = stringResource(R.string.domain_list_importing),
+                                text = if (importProgress > 0) {
+                                    "${stringResource(R.string.domain_list_importing)} $importProgress%"
+                                } else {
+                                    stringResource(R.string.domain_list_importing)
+                                },
                                 color = White,
                                 fontSize = 14.sp,
                                 lineHeight = 17.sp,
@@ -251,7 +268,11 @@ fun DomainListDialog(
                         }
                     } else if (current == null) {
                         Text(
-                            text = stringResource(R.string.domain_list_rules_loading),
+                            text = if (loadingProgress > 0) {
+                                "${stringResource(R.string.domain_list_rules_loading)} $loadingProgress%"
+                            } else {
+                                stringResource(R.string.domain_list_rules_loading)
+                            },
                             color = White.copy(alpha = 0.7f),
                             fontSize = 14.sp,
                             lineHeight = 17.sp,

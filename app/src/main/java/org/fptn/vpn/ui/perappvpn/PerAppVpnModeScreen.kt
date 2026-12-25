@@ -74,6 +74,7 @@ import org.fptn.vpn.ui.theme.TealAccent
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DomainListStore
+import org.fptn.vpn.network.IndexPrebuilder
 import org.fptn.vpn.network.iprouting.IpRoutingPriority
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
@@ -243,6 +244,7 @@ fun PerAppVpnModeScreen(
                         onCheckedChange = {
                             splitTunnelEnabled = it
                             SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, it)
+                            if (it) IndexPrebuilder.prebuildAsync(context)
                         },
                         interactionSource = splitTunnelSwitchInteractions,
                     )
@@ -262,6 +264,7 @@ fun PerAppVpnModeScreen(
                     onCheckedChange = {
                         directIpEnabled = it
                         SharedPrefUtils.saveIpRoutingDirectEnabled(context, it)
+                        if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
 
@@ -297,6 +300,7 @@ fun PerAppVpnModeScreen(
                     onCheckedChange = {
                         vpnIpEnabled = it
                         SharedPrefUtils.saveIpRoutingVpnEnabled(context, it)
+                        if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
 
@@ -378,6 +382,7 @@ fun PerAppVpnModeScreen(
                     onCheckedChange = {
                         blacklistEnabled = it
                         SharedPrefUtils.saveBlacklistEnabled(context, it)
+                        if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
 
@@ -387,6 +392,7 @@ fun PerAppVpnModeScreen(
                     onCheckedChange = {
                         blockedIpEnabled = it
                         SharedPrefUtils.saveIpRoutingBlockedEnabled(context, it)
+                        if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
 

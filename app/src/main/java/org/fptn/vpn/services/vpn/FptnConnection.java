@@ -317,28 +317,29 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 }
 
                 boolean forceTunnel = false;
+                IpRoutingPolicy.Decision routingDecision = IpRoutingPolicy.Decision.DEFAULT;
                 if (packet.isOk() && packet.isIpv4()) {
-                    IpRoutingPolicy.Decision decision =
-                            ipRoutingPolicy.decide(packet.getDestinationIpv4());
-                    if (decision == IpRoutingPolicy.Decision.BLOCK) {
+                    routingDecision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+                    if (routingDecision == IpRoutingPolicy.Decision.BLOCK) {
                         byte[] blockedResponse = buildBlockedIpResponse(packet);
                         if (blockedResponse != null && outputStream != null) {
                             outputStream.write(blockedResponse);
                         }
                         continue;
                     }
-                    if (decision == IpRoutingPolicy.Decision.DIRECT) {
+                    if (routingDecision == IpRoutingPolicy.Decision.DIRECT) {
                         if (splitter != null) {
-                            splitter.handleOutbound(packet);
+                            splitter.handleOutbound(packet, routingDecision);
                         }
                         continue;
                     }
-                    if (decision == IpRoutingPolicy.Decision.VPN) {
+                    if (routingDecision == IpRoutingPolicy.Decision.VPN) {
                         forceTunnel = true;
                     }
                 }
 
-                if (!forceTunnel && packet.isOk() && splitter != null && splitter.handleOutbound(packet)) {
+                if (!forceTunnel && packet.isOk() && splitter != null
+                        && splitter.handleOutbound(packet, routingDecision)) {
                     continue;
                 }
 

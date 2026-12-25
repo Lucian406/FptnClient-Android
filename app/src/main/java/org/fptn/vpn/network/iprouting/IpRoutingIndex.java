@@ -24,6 +24,9 @@ import android.content.Context;
 
 import com.elvishew.xlog.XLog;
 
+import org.fptn.vpn.network.IndexBuildListener;
+import org.fptn.vpn.network.ProgressInputStream;
+
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -109,15 +112,21 @@ public final class IpRoutingIndex {
      * or missing. Never throws: a broken list degrades to an empty index.
      */
     public static IpRoutingIndex loadOrBuild(Context context, IpRoutingStore.ListId id) {
+        return loadOrBuild(context, id, null);
+    }
+
+    public static IpRoutingIndex loadOrBuild(Context context, IpRoutingStore.ListId id,
+                                             IndexBuildListener listener) {
         int slot = id.ordinal();
         File raw = IpRoutingStore.listFile(context, id);
         if (!raw.exists()) {
             return EMPTY;
         }
-        return loadOrBuildFromFile(slot, raw, IpRoutingStore.indexFile(context, id));
+        return loadOrBuildFromFile(slot, raw, IpRoutingStore.indexFile(context, id), listener);
     }
 
-    private static IpRoutingIndex loadOrBuildFromFile(int slot, File raw, File indexFile) {
+    private static IpRoutingIndex loadOrBuildFromFile(int slot, File raw, File indexFile,
+                                                      IndexBuildListener listener) {
         long size = raw.length();
         long mtime = raw.lastModified();
         String sourceName = raw.getName();
@@ -133,7 +142,7 @@ public final class IpRoutingIndex {
             }
             IpRoutingIndex loaded = tryMap(indexFile, size, mtime, sourceName);
             if (loaded == null) {
-                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName);
+                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName, listener);
             }
             if (GENERATIONS.get(slot) == generation) {
                 CACHE.set(slot, loaded);
@@ -262,12 +271,20 @@ public final class IpRoutingIndex {
     }
 
     private static IpRoutingIndex buildFromFile(File raw, long size, long mtime, File indexFile,
-                                                String sourceName) {
+                                                String sourceName, IndexBuildListener listener) {
         long startedAt = System.currentTimeMillis();
         try {
+            if (listener != null) {
+                listener.onProgress(0);
+            }
             Built built;
             try (InputStream in = new FileInputStream(raw)) {
-                built = readRules(in, size, mtime);
+                InputStream progressIn = listener != null
+                        ? new ProgressInputStream(in, size, listener) : in;
+                built = readRules(progressIn, size, mtime);
+            }
+            if (listener != null) {
+                listener.onProgress(100);
             }
             File tmp = new File(indexFile.getParentFile(), indexFile.getName() + ".tmp");
             try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 64 * 1024)) {

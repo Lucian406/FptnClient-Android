@@ -97,11 +97,25 @@ public class Splitter {
         if (!packet.isIpv4()) {
             return false;
         }
+        return handleOutbound(packet, ipRoutingPolicy.decide(packet.getDestinationIpv4()));
+    }
+
+    /**
+     * Same as {@link #handleOutbound(IPPacket)} but reuses the routing decision
+     * already computed by the caller for this packet, avoiding repeated binary
+     * searches over the IP routing indexes.
+     */
+    public boolean handleOutbound(IPPacket packet, IpRoutingPolicy.Decision decision) {
+        if (!packet.isIpv4()) {
+            return false;
+        }
+        IpRoutingPolicy.Decision effective = decision != null
+                ? decision : ipRoutingPolicy.decide(packet.getDestinationIpv4());
         if (packet.isTcp()) {
-            return handleTcp(packet);
+            return handleTcp(packet, effective);
         }
         if (packet.isUdp()) {
-            return handleUdp(packet);
+            return handleUdp(packet, effective);
         }
         return false;
     }
@@ -119,8 +133,7 @@ public class Splitter {
         }
     }
 
-    private boolean resetIfBypass(IPPacket packet) {
-        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+    private boolean resetIfBypass(IPPacket packet, IpRoutingPolicy.Decision decision) {
         if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
@@ -181,8 +194,7 @@ public class Splitter {
         udpFlows.remove(flowKey);
     }
 
-    private boolean handleTcp(IPPacket packet) {
-        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+    private boolean handleTcp(IPPacket packet, IpRoutingPolicy.Decision decision) {
         if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
@@ -193,9 +205,9 @@ public class Splitter {
             return true;
         }
         if (!packet.isSyn() || packet.isAck()) {
-            return resetIfBypass(packet);
+            return resetIfBypass(packet, decision);
         }
-        if (!isBypass(packet.getDestinationIpv4())) {
+        if (!isBypass(packet.getDestinationIpv4(), decision)) {
             return false;
         }
         relay = TcpRelay.open(this, bridge, flowKey, packet);
@@ -206,15 +218,14 @@ public class Splitter {
         return true;
     }
 
-    private boolean handleUdp(IPPacket packet) {
-        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
+    private boolean handleUdp(IPPacket packet, IpRoutingPolicy.Decision decision) {
         if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }
         long flowKey = flowKey(packet);
         UdpRelay relay = udpFlows.get(flowKey);
         if (relay == null) {
-            if (!isBypass(packet.getDestinationIpv4())) {
+            if (!isBypass(packet.getDestinationIpv4(), decision)) {
                 // No SNI visibility on UDP (QUIC ClientHello is encrypted): a QUIC flow to
                 // an address never learned via DNS/SNI may belong to a bypass-listed site
                 // whose CDN rotated to a fresh IP — tunneling it would leak VPN-exit traffic
@@ -258,8 +269,7 @@ public class Splitter {
                 | packet.getDestinationPort();
     }
 
-    private boolean isBypass(int address) {
-        IpRoutingPolicy.Decision decision = ipRoutingPolicy.decide(address);
+    private boolean isBypass(int address, IpRoutingPolicy.Decision decision) {
         if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
             return false;
         }

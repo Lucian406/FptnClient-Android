@@ -32,6 +32,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.fptn.vpn.network.IndexPrebuilder;
 import org.fptn.vpn.utils.SharedPrefUtils;
 import org.fptn.vpn.utils.XLogInitializer;
 
@@ -49,6 +50,8 @@ public class App extends Application {
         org.fptn.vpn.ui.theme.FontScaleState.INSTANCE.load(this);
         // Same idea: BottomNavBar reads ShareButtonState.hidden reactively in Compose.
         org.fptn.vpn.ui.common.ShareButtonState.INSTANCE.load(this);
+        // Warm the compiled list indexes off the UI/connection path.
+        IndexPrebuilder.prebuildAsync(this);
     }
 
     // Android TV is always landscape — force allowLandscape on first launch so the user

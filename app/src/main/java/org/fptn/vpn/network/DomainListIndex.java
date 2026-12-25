@@ -171,17 +171,22 @@ public final class DomainListIndex {
      * or missing. Never throws: a broken list degrades to an empty index.
      */
     public static DomainListIndex loadOrBuild(Context context, DomainListStore.ListId id) {
+        return loadOrBuild(context, id, null);
+    }
+
+    public static DomainListIndex loadOrBuild(Context context, DomainListStore.ListId id,
+                                              IndexBuildListener listener) {
         int slot = id.ordinal();
         DomainListStore.ensureMigrated(context);
         File raw = DomainListStore.listFile(context, id);
         if (raw.exists()) {
-            return loadOrBuildFromFile(context, slot, raw, DomainListStore.indexFile(context, id));
+            return loadOrBuildFromFile(context, slot, raw, DomainListStore.indexFile(context, id), listener);
         }
         if (id == DomainListStore.ListId.SPLIT_TUNNEL) {
             File def = DomainListStore.ensureDefaultFile(context, id);
             if (def != null && def.exists()) {
                 return loadOrBuildFromFile(context, DEFAULT_SPLIT_TUNNEL_SLOT, def,
-                        DomainListStore.defaultIndexFile(context, id));
+                        DomainListStore.defaultIndexFile(context, id), listener);
             }
         }
         String def = DomainListStore.defaultText(context, id);
@@ -211,10 +216,11 @@ public final class DomainListIndex {
             return EMPTY;
         }
         return loadOrBuildFromFile(context, DEFAULT_SPLIT_TUNNEL_SLOT, def,
-                DomainListStore.defaultIndexFile(context, DomainListStore.ListId.SPLIT_TUNNEL));
+                DomainListStore.defaultIndexFile(context, DomainListStore.ListId.SPLIT_TUNNEL), null);
     }
 
-    private static DomainListIndex loadOrBuildFromFile(Context context, int slot, File raw, File indexFile) {
+    private static DomainListIndex loadOrBuildFromFile(Context context, int slot, File raw, File indexFile,
+                                                       IndexBuildListener listener) {
         long size = raw.length();
         long mtime = raw.lastModified();
         String sourceName = raw.getName();
@@ -230,7 +236,7 @@ public final class DomainListIndex {
             }
             DomainListIndex loaded = tryMap(indexFile, size, mtime, sourceName);
             if (loaded == null) {
-                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName);
+                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName, listener);
             }
             if (GENERATIONS.get(slot) == generation) {
                 CACHE.set(slot, loaded);
@@ -1059,12 +1065,20 @@ public final class DomainListIndex {
     }
 
     private static DomainListIndex buildFromFile(File raw, long size, long mtime, File indexFile,
-                                                 String sourceName) {
+                                                 String sourceName, IndexBuildListener listener) {
         long startedAt = System.currentTimeMillis();
         try {
+            if (listener != null) {
+                listener.onProgress(0);
+            }
             Built built;
             try (InputStream in = new FileInputStream(raw)) {
-                built = readRules(in, size, mtime);
+                InputStream progressIn = listener != null
+                        ? new ProgressInputStream(in, size, listener) : in;
+                built = readRules(progressIn, size, mtime);
+            }
+            if (listener != null) {
+                listener.onProgress(100);
             }
             File tmp = new File(indexFile.getParentFile(), indexFile.getName() + ".tmp");
             try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 64 * 1024)) {

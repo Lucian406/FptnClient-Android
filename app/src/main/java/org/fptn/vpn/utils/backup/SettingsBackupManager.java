@@ -31,6 +31,7 @@ import org.fptn.vpn.enums.DomainRulePriority;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.network.IndexPrebuilder;
 import org.fptn.vpn.network.iprouting.IpRoutingPriority;
 import org.fptn.vpn.network.iprouting.IpRoutingStore;
 import org.fptn.vpn.utils.AppRuleStore;
@@ -430,6 +431,7 @@ public final class SettingsBackupManager {
                 throw new IllegalArgumentException("Failed to restore per-app rules: " + e.getMessage());
             }
         }
+        IndexPrebuilder.prebuildAsync(context);
     }
 
     private static void restoreCompressedList(Context context, DomainListStore.ListId id, String gzipBase64) {
