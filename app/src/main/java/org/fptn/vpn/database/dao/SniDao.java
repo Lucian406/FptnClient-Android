@@ -58,6 +58,9 @@ public interface SniDao {
     @Query("SELECT * FROM sni_table where checked = 0 ORDER BY RANDOM() limit :limit")
     List<SniEntity> getUnchecked(int limit);
 
+    @Query("SELECT sni FROM sni_table WHERE sni > :lastSni ORDER BY sni LIMIT :limit")
+    List<String> getSnisAfter(String lastSni, int limit);
+
     @Query("UPDATE sni_table SET checked = 0")
     void resetAll();
 

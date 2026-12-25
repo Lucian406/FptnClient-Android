@@ -309,6 +309,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="sni_checking_paused_title">بررسی SNI متوقف شد</string>
     <string name="sni_checking_paused_message">توقف در %1$d/%2$d</string>
     <string name="sni_file_format_hint">فایل .txt یا .sni، هر سایت در یک خط</string>
+    <string name="sni_importing">در حال بارگذاری SNI...</string>
     <string name="sni_loaded_from_file">SNI بارگذاری شد: %1$d</string>
     <string name="sni_import_error_title">خطای بارگذاری SNI</string>
     <string name="sni_import_error_not_supported_extension">فقط فایل‌های .txt و .sni پشتیبانی می‌شوند</string>

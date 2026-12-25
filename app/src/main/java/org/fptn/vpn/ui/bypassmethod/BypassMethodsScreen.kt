@@ -64,13 +64,13 @@ import org.fptn.vpn.enums.ConnectionStrategy
 import org.fptn.vpn.enums.SniSpoofingMode
 import org.fptn.vpn.services.snichecker.SniCheckerService
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState
+import org.fptn.vpn.services.snichecker.SniImportError
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
-import org.fptn.vpn.ui.common.SniImportError
 import org.fptn.vpn.ui.common.SniImportErrorDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.rememberSniFilePicker
@@ -104,6 +104,8 @@ fun BypassMethodsScreen(
     val sniSpoofingMode by viewModel.sniSpoofingModeMutableLiveData.observeAsState(SniSpoofingMode.SNI)
     val currentSni by viewModel.sniMutableLiveData.observeAsState("")
     val sniCount by viewModel.sniCountLiveData.observeAsState(0)
+    val sniImporting by viewModel.sniImportingLiveData.observeAsState(false)
+    val sniImportResult by viewModel.sniImportResultLiveData.observeAsState()
     val serviceState by viewModel.serviceState.observeAsState(SniCheckerServiceState.INACTIVE)
     val currentCheckingSni by viewModel.currentCheckingSniInfo.observeAsState("")
     val currentProgress by viewModel.currentProgress.observeAsState(android.util.Pair(0, 1))
@@ -123,16 +125,12 @@ fun BypassMethodsScreen(
         viewModel.loadDefaultSniIfEmpty()
     }
 
-    // .txt/.sni file picker for the SNI auto-select list: one site per line, parsed by the
-    // importer; file-level problems surface in SniImportErrorDialog below.
+    // .txt/.sni file picker for the SNI auto-select list: one site per line. The picked
+    // document is streamed into the SNI store on a background thread; the result arrives
+    // via sniImportResultLiveData below.
     val launchSniFilePicker = rememberSniFilePicker(
-        onSitesLoaded = { sites ->
-            viewModel.replaceSniList(sites)
-            Toast.makeText(
-                context,
-                context.getString(R.string.sni_loaded_from_file, sites.size),
-                Toast.LENGTH_SHORT,
-            ).show()
+        onFilePicked = { uri ->
+            viewModel.importSniFile(uri)
         },
         onError = { error ->
             if (error != SniImportError.CANCELLED) {
@@ -140,6 +138,20 @@ fun BypassMethodsScreen(
             }
         },
     )
+
+    LaunchedEffect(sniImportResult) {
+        val result = sniImportResult ?: return@LaunchedEffect
+        if (result.error == null) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.sni_loaded_from_file, result.count),
+                Toast.LENGTH_SHORT,
+            ).show()
+        } else if (result.error != SniImportError.CANCELLED) {
+            sniImportError = result.error
+        }
+        viewModel.clearSniImportResult()
+    }
 
     LaunchedEffect(foundedSni) {
         foundedSni?.let { sni ->
@@ -426,7 +438,7 @@ fun BypassMethodsScreen(
                             textColor = Primary,
                             bold = true,
                             contentPadding = 10.dp,
-                            enabled = !sniCheckingInProgress,
+                            enabled = !sniCheckingInProgress && !sniImporting,
                             onClick = launchSniFilePicker,
                             modifier = Modifier.weight(1f),
                         )
@@ -437,13 +449,15 @@ fun BypassMethodsScreen(
                             textColor = Primary,
                             bold = true,
                             contentPadding = 10.dp,
-                            enabled = !sniCheckingInProgress,
+                            enabled = !sniCheckingInProgress && !sniImporting,
                             onClick = { viewModel.resetToDefaultSni() },
                             modifier = Modifier.weight(1f),
                         )
                     }
                     Text(
-                        text = stringResource(R.string.sni_file_format_hint),
+                        text = stringResource(
+                            if (sniImporting) R.string.sni_importing else R.string.sni_file_format_hint,
+                        ),
                         color = Gray,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -561,7 +575,7 @@ fun BypassMethodsScreen(
                                 .padding(8.dp)
                                 .legacyDrawableBackground(R.drawable.round_back_secondary_cancel_100)
                                 .then(
-                                    if (sniCount > 0) {
+                                    if (sniCount > 0 && !sniImporting) {
                                         Modifier.tvFocusHighlight()
                                             .clickable { onAutoSelectClicked() }
                                     } else {

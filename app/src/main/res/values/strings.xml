@@ -397,6 +397,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="sni_checking_paused_title">SNI check paused</string>
     <string name="sni_checking_paused_message">Paused at %1$d/%2$d</string>
     <string name="sni_file_format_hint">File .txt or .sni, one site per line</string>
+    <string name="sni_importing">Importing SNI...</string>
     <string name="sni_loaded_from_file">Loaded SNI: %1$d</string>
     <string name="sni_import_error_title">SNI import error</string>
     <string name="sni_import_error_not_supported_extension">Only .txt and .sni files are supported</string>

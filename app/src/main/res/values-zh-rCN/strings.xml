@@ -322,6 +322,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="sni_checking_paused_title">SNI 检查已暂停</string>
     <string name="sni_checking_paused_message">暂停于 %1$d/%2$d</string>
     <string name="sni_file_format_hint">文件 .txt 或 .sni，每行一个站点</string>
+    <string name="sni_importing">正在导入 SNI...</string>
     <string name="sni_loaded_from_file">已加载 SNI：%1$d</string>
     <string name="sni_import_error_title">SNI 导入错误</string>
     <string name="sni_import_error_not_supported_extension">仅支持 .txt 和 .sni 文件</string>
