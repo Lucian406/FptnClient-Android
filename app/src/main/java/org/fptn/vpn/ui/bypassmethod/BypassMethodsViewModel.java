@@ -30,29 +30,28 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
 import com.elvishew.xlog.XLog;
-import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.database.AppDatabase;
 import org.fptn.vpn.database.entity.ServerEntity;
-import org.fptn.vpn.database.entity.SniEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.services.snichecker.SniCheckerService;
-import org.fptn.vpn.ui.home.HomeActivityViewModel;
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState;
+import org.fptn.vpn.services.snichecker.SniImportError;
+import org.fptn.vpn.services.snichecker.SniStore;
+import org.fptn.vpn.ui.home.HomeActivityViewModel;
 import org.fptn.vpn.utils.SharedPrefUtils;
 import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
-import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -62,6 +61,10 @@ public class BypassMethodsViewModel extends AndroidViewModel {
     private final MutableLiveData<String> sniMutableLiveData;
     private final MutableLiveData<BypassCensorshipMethod> bypassCensorshipMethodMutableLiveData;
     private final MutableLiveData<Integer> sniCountLiveData = new MutableLiveData<>(0);
+
+    private final MutableLiveData<Boolean> sniImportingLiveData = new MutableLiveData<>(false);
+
+    private final MutableLiveData<SniStore.ImportResult> sniImportResultLiveData = new MutableLiveData<>();
 
     private final MutableLiveData<SniCheckerServiceState> serviceState = new MutableLiveData<>(SniCheckerServiceState.INACTIVE);
 
@@ -114,6 +117,18 @@ public class BypassMethodsViewModel extends AndroidViewModel {
 
     public MutableLiveData<Integer> getSniCountLiveData() {
         return sniCountLiveData;
+    }
+
+    public MutableLiveData<Boolean> getSniImportingLiveData() {
+        return sniImportingLiveData;
+    }
+
+    public MutableLiveData<SniStore.ImportResult> getSniImportResultLiveData() {
+        return sniImportResultLiveData;
+    }
+
+    public void clearSniImportResult() {
+        sniImportResultLiveData.postValue(null);
     }
 
     public MutableLiveData<SniCheckerServiceState> getServiceState() {
@@ -193,7 +208,8 @@ public class BypassMethodsViewModel extends AndroidViewModel {
 
     public void refreshSniCount() {
         executorService.submit(() -> {
-            int sniCount = appDatabase.sniDAO().count();
+            SniStore.ensureMigrated(getApplication());
+            int sniCount = SniStore.getCount(getApplication());
             sniCountLiveData.postValue(sniCount);
         });
     }
@@ -228,9 +244,8 @@ public class BypassMethodsViewModel extends AndroidViewModel {
 
     public void deleteAllSni() {
         executorService.submit(() -> {
-            appDatabase.sniDAO().deleteAll();
-            int sniCount = appDatabase.sniDAO().count();
-            sniCountLiveData.postValue(sniCount);
+            SniStore.clear(getApplication());
+            sniCountLiveData.postValue(0);
         });
     }
 
@@ -241,8 +256,10 @@ public class BypassMethodsViewModel extends AndroidViewModel {
      */
     public void loadDefaultSniIfEmpty() {
         executorService.submit(() -> {
-            if (appDatabase.sniDAO().count() > 0) {
-                refreshSniCount();
+            SniStore.ensureMigrated(getApplication());
+            int count = SniStore.getCount(getApplication());
+            if (count > 0) {
+                sniCountLiveData.postValue(count);
                 return;
             }
             try {
@@ -254,27 +271,38 @@ public class BypassMethodsViewModel extends AndroidViewModel {
     }
 
     /**
-     * Replaces the SNI list with the sites loaded from a .txt/.sni file (one site per line,
-     * parsed by the UI). Every entry starts unchecked, so the next auto-select scans exactly
-     * the loaded list.
+     * Replaces the SNI list with the sites from a .txt/.sni file. The file is streamed into
+     * a temp file and atomically swapped in on a background thread, so a multi-million-line
+     * list uses constant memory and a failed import leaves the previous list untouched.
      */
-    public void replaceSniList(List<String> sites) {
-        List<SniEntity> sniList = new ArrayList<>();
-        for (String site : sites) {
-            sniList.add(SniEntity.builder()
-                    .sni(site)
-                    .checked(false)
-                    .build());
-        }
+    public void importSniFile(Uri uri) {
+        sniImportingLiveData.postValue(true);
         executorService.submit(() -> {
-            appDatabase.sniDAO().deleteAll();
+            SniStore.ImportResult result;
+            InputStream inputStream = null;
             try {
-                appDatabase.sniDAO().insertAll(sniList).get();
-                XLog.tag(TAG).i("SNI list replaced from file [count=%d]", sniList.size());
-            } catch (ExecutionException | InterruptedException e) {
-                XLog.tag(TAG).e("Failed to insert SNI list from file: %s", e.getMessage());
+                inputStream = getApplication().getContentResolver().openInputStream(uri);
+                if (inputStream == null) {
+                    result = new SniStore.ImportResult(0, SniImportError.FILE_NOT_READABLE);
+                } else {
+                    result = SniStore.importFromStream(getApplication(), inputStream, true);
+                }
+            } catch (SecurityException | FileNotFoundException e) {
+                result = new SniStore.ImportResult(0, SniImportError.FILE_NOT_READABLE);
+            } catch (Throwable t) {
+                XLog.tag(TAG).e("Failed to import SNI file: %s", t.getMessage());
+                result = new SniStore.ImportResult(0, SniImportError.IO_ERROR);
+            } finally {
+                closeQuietly(inputStream);
             }
-            refreshSniCount();
+            sniImportingLiveData.postValue(false);
+            if (result.isSuccess()) {
+                XLog.tag(TAG).i("SNI list replaced from file [count=%d]", result.count);
+                sniCountLiveData.postValue(result.count);
+            } else {
+                XLog.tag(TAG).w("SNI import failed [error=%s]", result.error);
+            }
+            sniImportResultLiveData.postValue(result);
         });
     }
 
@@ -284,54 +312,12 @@ public class BypassMethodsViewModel extends AndroidViewModel {
      */
     public void resetToDefaultSni() {
         executorService.submit(() -> {
-            appDatabase.sniDAO().deleteAll();
             try {
                 loadDefaultSni();
             } catch (PVNClientException e) {
                 XLog.tag(TAG).w("Failed to load default SNI list: %s", e.errorMessage);
             }
         });
-    }
-
-    public void readFileContent(Uri uri) throws PVNClientException {
-        List<SniEntity> sniList = new ArrayList<>();
-        try (InputStream inputStream = getApplication().getContentResolver().openInputStream(uri);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
-            reader.lines().forEach(line -> {
-                        // Trim whitespace and ignore empty or commented lines
-                        String trimmedLine = line.trim();
-                        if (!trimmedLine.isEmpty() && !trimmedLine.startsWith("#")) {
-                            sniList.add(SniEntity.builder()
-                                    .sni(trimmedLine)
-                                    .checked(false)
-                                    .build());
-                        }
-                    }
-            );
-        } catch (Exception e) {
-            XLog.tag(TAG).e("Failed to read SNI file: %s", e.getMessage());
-            throw new PVNClientException("Error: Could not read the file.");
-        }
-
-        if (!sniList.isEmpty()) {
-            ListenableFuture<Void> future = appDatabase.sniDAO().insertAll(sniList);
-            Futures.addCallback(future, new FutureCallback<>() {
-                @Override
-                public void onSuccess(Void result) {
-                    XLog.tag(TAG).i("SNI entries inserted to DB [count=%d]", sniList.size());
-                    refreshSniCount();
-                }
-
-                @Override
-                public void onFailure(Throwable t) {
-                    XLog.tag(TAG).e("Failed to insert SNI entries to DB: %s", t.getMessage());
-                }
-            }, executorService);
-
-        } else {
-            XLog.tag(TAG).w("No valid SNI entries found in file — aborting insert");
-            throw new PVNClientException("File is empty or contains no valid SNI entries.");
-        }
     }
 
     public void subscribeService(SniCheckerService service) {
@@ -385,65 +371,36 @@ public class BypassMethodsViewModel extends AndroidViewModel {
     }
 
     public void loadDefaultSni() throws PVNClientException {
-        List<SniEntity> sniList = new ArrayList<>();
-
-        // load global
-        try (InputStream inputStream = getApplication().getResources().openRawResource(R.raw.global);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
-            reader.lines().forEach(line -> {
-                        // Trim whitespace and ignore empty or commented lines
-                        String trimmedLine = line.trim();
-                        if (!trimmedLine.isEmpty() && !trimmedLine.startsWith("#")) {
-                            sniList.add(SniEntity.builder()
-                                    .sni(trimmedLine)
-                                    .checked(false)
-                                    .build());
-                        }
-                    }
-            );
+        InputStream global = null;
+        InputStream russia = null;
+        try {
+            global = getApplication().getResources().openRawResource(R.raw.global);
+            russia = getApplication().getResources().openRawResource(R.raw.russia);
+            SniStore.ImportResult result = SniStore.importFromStreams(
+                    getApplication(), Arrays.asList(global, russia), false);
+            if (!result.isSuccess()) {
+                XLog.tag(TAG).e("Failed to load default SNI lists [error=%s]", result.error);
+                throw new PVNClientException("Error: Could not read the file.");
+            }
+            XLog.tag(TAG).i("Default SNI entries loaded [count=%d]", result.count);
+            sniCountLiveData.postValue(result.count);
+        } catch (PVNClientException e) {
+            throw e;
         } catch (Exception e) {
-            XLog.tag(TAG).e("Failed to read global SNI file: %s", e.getMessage());
+            XLog.tag(TAG).e("Failed to read default SNI files: %s", e.getMessage());
             throw new PVNClientException("Error: Could not read the file.");
+        } finally {
+            closeQuietly(global);
+            closeQuietly(russia);
         }
+    }
 
-        // load russia
-        try (InputStream inputStream = getApplication().getResources().openRawResource(R.raw.russia);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
-            reader.lines().forEach(line -> {
-                        // Trim whitespace and ignore empty or commented lines
-                        String trimmedLine = line.trim();
-                        if (!trimmedLine.isEmpty() && !trimmedLine.startsWith("#")) {
-                            sniList.add(SniEntity.builder()
-                                    .sni(trimmedLine)
-                                    .checked(false)
-                                    .build());
-                        }
-                    }
-            );
-        } catch (Exception e) {
-            XLog.tag(TAG).e("Failed to read Russia SNI file: %s", e.getMessage());
-            throw new PVNClientException("Error: Could not read the file.");
-        }
-
-        // save to db
-        if (!sniList.isEmpty()) {
-            ListenableFuture<Void> future = appDatabase.sniDAO().insertAll(sniList);
-            Futures.addCallback(future, new FutureCallback<>() {
-                @Override
-                public void onSuccess(Void result) {
-                    XLog.tag(TAG).i("Default SNI entries inserted to DB [count=%d]", sniList.size());
-                    refreshSniCount();
-                }
-
-                @Override
-                public void onFailure(Throwable t) {
-                    XLog.tag(TAG).e("Failed to insert default SNI entries to DB: %s", t.getMessage());
-                }
-            }, executorService);
-
-        } else {
-            XLog.tag(TAG).w("No valid SNI entries in default files — aborting insert");
-            throw new PVNClientException("File is empty or contains no valid SNI entries.");
+    private static void closeQuietly(InputStream stream) {
+        if (stream != null) {
+            try {
+                stream.close();
+            } catch (Exception ignored) {
+            }
         }
     }
 }

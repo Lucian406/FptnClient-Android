@@ -32,6 +32,7 @@ import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Pair;
 
 import androidx.lifecycle.MutableLiveData;
@@ -42,7 +43,6 @@ import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
 import org.fptn.vpn.database.AppDatabase;
 import org.fptn.vpn.database.entity.ServerEntity;
-import org.fptn.vpn.database.entity.SniEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionState;
 import org.fptn.vpn.enums.SniSpoofingMode;
@@ -52,11 +52,7 @@ import org.fptn.vpn.ui.navigation.AppRoute;
 import org.fptn.vpn.utils.NotificationUtils;
 import org.fptn.vpn.utils.SharedPrefUtils;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.ExecutionException;
+import java.io.BufferedReader;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -77,8 +73,10 @@ public class SniCheckerService extends Service {
     public static final String ACTION_BIND = "SniCheckerService:BIND";
     public static final String SNI_CHECKER_POWER_LOCK = "SniCheckerService::POWER_LOCK";
 
-    public static final int SNI_BATCH_SIZE = 25;
     private static final long PAUSE_POLL_MILLIS = 100;
+    private static final long UI_UPDATE_INTERVAL_MS = 250;
+    private static final long PERSIST_INTERVAL_MS = 1000;
+    private static final int PERSIST_EVERY_CHECKS = 10;
 
     @Getter
     private static final MutableLiveData<SniCheckerServiceState> staticServiceState = new MutableLiveData<>(SniCheckerServiceState.INACTIVE);
@@ -135,6 +133,8 @@ public class SniCheckerService extends Service {
     private final AppDatabase appDatabase = AppDatabase.getInstance(getApplication());
 
     private PowerManager.WakeLock wakeLock;
+
+    private volatile boolean destroyed = false;
 
     /* Just in case we need to bind! */
     public static void bindService(Context context, ServiceConnection connection) {
@@ -298,90 +298,102 @@ public class SniCheckerService extends Service {
                 serviceState.setValue(SniCheckerServiceState.ACTIVE);
 
                 executorService.submit(() -> {
-                    ServerEntity serverEntity = appDatabase.serverDAO().getById(serverId);
-                    if (serverEntity != null) {
+                    try {
+                        SniStore.ensureMigrated(getApplicationContext());
+                        ServerEntity serverEntity = appDatabase.serverDAO().getById(serverId);
+                        if (serverEntity == null) {
+                            XLog.tag(TAG).e("Server not found [id=%d] — aborting SNI check", serverId);
+                            return;
+                        }
                         SniSpoofingMode sniSpoofingMode = SharedPrefUtils.getSniSpoofingMode(getApplicationContext());
                         SniChecker sniChecker = new SniChecker(serverEntity, bypassCensorshipMethod, sniSpoofingMode);
-                        selectedServer.postValue(serverEntity);
+                        try {
+                            selectedServer.postValue(serverEntity);
+                            acquirePowerLock();
+                            foundedSni = null;
 
-                        acquirePowerLock();
+                            int total = SniStore.getCount(getApplicationContext());
+                            int checked = SniStore.getCheckedCount(getApplicationContext());
+                            if (total == 0 || resetChecked || checked >= total) {
+                                XLog.tag(TAG).i("Resetting SNI check state [reset=%b, checked=%d, total=%d]",
+                                        resetChecked, checked, total);
+                                SniStore.resetChecked(getApplicationContext());
+                                checked = 0;
+                            }
+                            int runTotal = total - checked;
+                            int currentNum = 0;
+                            long lastUiUpdate = 0L;
+                            long lastPersist = SystemClock.elapsedRealtime();
+                            boolean pausedPersisted = false;
 
-                        foundedSni = null;
+                            try (BufferedReader reader = SniStore.openReader(getApplicationContext(), checked)) {
+                                while (!destroyed
+                                        && serviceState.getValue() != SniCheckerServiceState.INACTIVE
+                                        && foundedSni == null) {
+                                    if (serviceState.getValue() == SniCheckerServiceState.PAUSED) {
+                                        if (!pausedPersisted) {
+                                            pausedPersisted = true;
+                                            SniStore.setCheckedCount(getApplicationContext(), checked);
+                                        }
+                                        try {
+                                            Thread.sleep(PAUSE_POLL_MILLIS);
+                                        } catch (InterruptedException e) {
+                                            Thread.currentThread().interrupt();
+                                            break;
+                                        }
+                                        continue;
+                                    }
+                                    pausedPersisted = false;
 
-                        int currentNum = 0;
-                        int allUncheckedCount = appDatabase.sniDAO().countUnchecked();
-                        if (allUncheckedCount == 0 || resetChecked) {
-                            XLog.tag(TAG).i("Resetting SNI check state [reset=%b, unchecked=%d]", resetChecked, allUncheckedCount);
-                            appDatabase.sniDAO().resetAll();
-                            allUncheckedCount = appDatabase.sniDAO().countUnchecked();
+                                    String currentSni = reader.readLine();
+                                    if (currentSni == null) {
+                                        break;
+                                    }
+                                    if (currentSni.isEmpty()) {
+                                        checked++;
+                                        continue;
+                                    }
+                                    currentNum++;
+                                    checked++;
+
+                                    long now = SystemClock.elapsedRealtime();
+                                    lastCheckedSni = currentSni;
+                                    lastProgressNum = currentNum;
+                                    lastProgressMax = runTotal;
+                                    if (lastUiUpdate == 0L || now - lastUiUpdate >= UI_UPDATE_INTERVAL_MS) {
+                                        lastUiUpdate = now;
+                                        currentSniInfo.postValue(currentSni);
+                                        currentProgress.postValue(new Pair<>(currentNum, runTotal));
+                                        updateNotificationWithProgress(currentSni, currentNum, runTotal);
+                                    }
+
+                                    boolean valid = sniChecker.checkSni(currentSni);
+                                    if (valid) {
+                                        XLog.tag(TAG).i("Found valid SNI [sni=%s, checked=%d/%d]",
+                                                currentSni, currentNum, runTotal);
+                                        foundedSni = currentSni;
+                                    }
+                                    if (foundedSni != null
+                                            || currentNum % PERSIST_EVERY_CHECKS == 0
+                                            || now - lastPersist >= PERSIST_INTERVAL_MS) {
+                                        lastPersist = now;
+                                        SniStore.setCheckedCount(getApplicationContext(), checked);
+                                    }
+                                }
+                            }
+                            SniStore.setCheckedCount(getApplicationContext(), checked);
+                            if (currentNum > 0) {
+                                currentProgress.postValue(new Pair<>(currentNum, runTotal));
+                            }
+                        } finally {
+                            sniChecker.close();
                         }
-
-                        List<SniEntity> sniEntitiesToCheck = appDatabase.sniDAO().getUnchecked(SNI_BATCH_SIZE);
-                        while (serviceState.getValue() != SniCheckerServiceState.INACTIVE
-                                && !sniEntitiesToCheck.isEmpty()
-                                && foundedSni == null) {
-                            if (serviceState.getValue() == SniCheckerServiceState.PAUSED) {
-                                // Paused: keep the worker (and the foreground notification) alive
-                                // and wait for either a resume (state back to ACTIVE) or a stop
-                                // (INACTIVE). The batch checked so far was already saved below, so
-                                // a resume continues with the next unchecked SNIs.
-                                try {
-                                    Thread.sleep(PAUSE_POLL_MILLIS);
-                                } catch (InterruptedException e) {
-                                    Thread.currentThread().interrupt();
-                                    break;
-                                }
-                                continue;
-                            }
-
-                            List<SniEntity> checkedSniEntities = new ArrayList<>();
-
-                            Iterator<SniEntity> iterator = sniEntitiesToCheck.iterator();
-                            while (serviceState.getValue() == SniCheckerServiceState.ACTIVE
-                                    && iterator.hasNext()
-                                    && foundedSni == null) {
-                                SniEntity currentSniEntity = iterator.next();
-                                currentNum++;
-
-                                // mark current as checked
-                                currentSniEntity.setChecked(true);
-                                checkedSniEntities.add(currentSniEntity);
-
-                                String currentSni = currentSniEntity.getSni();
-                                currentSniInfo.postValue(currentSni);
-
-                                currentProgress.postValue(new Pair<>(currentNum, allUncheckedCount));
-
-                                lastCheckedSni = currentSni;
-                                lastProgressNum = currentNum;
-                                lastProgressMax = allUncheckedCount;
-                                updateNotificationWithProgress(currentSni, currentNum, allUncheckedCount);
-
-                                // checking current
-                                boolean valid = sniChecker.checkSni(currentSni);
-                                if (valid) {
-                                    XLog.tag(TAG).i("Found valid SNI [sni=%s, checked=%d/%d]", currentSni, currentNum, allUncheckedCount);
-                                    foundedSni = currentSni;
-                                }
-                            }
-
-                            if (!checkedSniEntities.isEmpty()) {
-                                // save progress sni
-                                try {
-                                    XLog.tag(TAG).d("Saving batch to DB [count=%d]", checkedSniEntities.size());
-                                    appDatabase.sniDAO().insertAll(checkedSniEntities).get();
-                                } catch (ExecutionException | InterruptedException e) {
-                                    XLog.tag(TAG).e("Failed to save SNI batch to DB: %s", e.getMessage());
-                                }
-                            }
-
-                            // get next batch
-                            sniEntitiesToCheck = appDatabase.sniDAO().getUnchecked(SNI_BATCH_SIZE);
-                        }
-                    } else {
-                        XLog.tag(TAG).e("Server not found [id=%d] — aborting SNI check", serverId);
+                    } catch (Exception e) {
+                        XLog.tag(TAG).e("SNI check worker failed: %s", e.getMessage());
+                    } finally {
+                        releasePowerLock();
+                        stopCheckingProcess();
                     }
-                    stopCheckingProcess();
                 });
 
             } else if (ACTION_PAUSE.equalsIgnoreCase(intentAction)) {
@@ -395,6 +407,15 @@ public class SniCheckerService extends Service {
 
         // if it stops - it stops
         return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        destroyed = true;
+        serviceState.setValue(SniCheckerServiceState.INACTIVE);
+        releasePowerLock();
+        executorService.shutdownNow();
+        super.onDestroy();
     }
 
     private void pauseCheckingProcess() {
@@ -420,6 +441,9 @@ public class SniCheckerService extends Service {
     private void stopCheckingProcess() {
         // Release wakelock
         releasePowerLock();
+        if (destroyed) {
+            return;
+        }
 
         // Only post result notifications if a search was actually running. ACTION_STOP can reach
         // the service even when the checker was never started (e.g. logout calls stopChecking()
@@ -453,7 +477,8 @@ public class SniCheckerService extends Service {
         PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
         try {
             wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, SNI_CHECKER_POWER_LOCK);
-            wakeLock.acquire(5000);
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire();
         } catch (Exception e) {
             XLog.tag(TAG).e("Failed to acquire WakeLock: %s", e.getMessage());
         }
