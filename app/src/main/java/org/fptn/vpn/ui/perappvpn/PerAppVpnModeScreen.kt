@@ -100,13 +100,19 @@ fun PerAppVpnModeScreen(
     var splitTunnelEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsEnabled(context)) }
     var directIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingDirectEnabled(context)) }
     var vpnIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingVpnEnabled(context)) }
+    var domainBlacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getDomainBlacklistEnabled(context)) }
+    var blockedIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingBlockedEnabled(context)) }
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
     var showDirectIpDialog by remember { mutableStateOf(false) }
     var showVpnIpDialog by remember { mutableStateOf(false) }
+    var showDomainBlacklistDialog by remember { mutableStateOf(false) }
+    var showBlockedIpDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     val splitTunnelLinkRequester = remember { FocusRequester() }
     val directIpLinkRequester = remember { FocusRequester() }
     val vpnIpLinkRequester = remember { FocusRequester() }
+    val domainBlacklistLinkRequester = remember { FocusRequester() }
+    val blockedIpLinkRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
@@ -318,6 +324,96 @@ fun PerAppVpnModeScreen(
                 )
             }
 
+            // Domain blacklist + Blocked IP card
+            SettingsCard {
+                Text(
+                    text = stringResource(R.string.domain_blacklist_title),
+                    color = White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 22.sp,
+                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
+                )
+
+                Text(
+                    text = stringResource(R.string.domain_blacklist_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
+                )
+
+                Text(
+                    text = stringResource(R.string.domain_blacklist_list_link),
+                    color = White.copy(alpha = 0.8f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp)
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = domainBlacklistLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = domainBlacklistLinkRequester
+                            showDomainBlacklistDialog = true
+                        }
+                )
+
+                IpSwitchRow(
+                    label = stringResource(R.string.domain_blacklist_enable),
+                    checked = domainBlacklistEnabled,
+                    onCheckedChange = {
+                        domainBlacklistEnabled = it
+                        SharedPrefUtils.saveDomainBlacklistEnabled(context, it)
+                    },
+                )
+
+                IpSwitchRow(
+                    label = stringResource(R.string.ip_routing_blocked_enable),
+                    checked = blockedIpEnabled,
+                    onCheckedChange = {
+                        blockedIpEnabled = it
+                        SharedPrefUtils.saveIpRoutingBlockedEnabled(context, it)
+                    },
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_blocked_list_link),
+                    color = White.copy(alpha = 0.8f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp)
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = blockedIpLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = blockedIpLinkRequester
+                            showBlockedIpDialog = true
+                        }
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_blocked_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_formats_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 4.dp),
+                )
+            }
+
             // Per-app VPN method card
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,7 +535,8 @@ fun PerAppVpnModeScreen(
     // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
     // as a yellow highlight nobody navigated to. TV skips the cleanup.
     ClearFocusAfterDialog(
-        dialogOpen = showSplitTunnelDialog || showDirectIpDialog || showVpnIpDialog || showShareDialog,
+        dialogOpen = showSplitTunnelDialog || showDirectIpDialog || showVpnIpDialog ||
+            showDomainBlacklistDialog || showBlockedIpDialog || showShareDialog,
     )
 
     if (showSplitTunnelDialog) {
@@ -463,6 +560,22 @@ fun PerAppVpnModeScreen(
             title = stringResource(R.string.ip_routing_vpn_title),
             listId = IpRoutingStore.ListId.VPN,
             onDismiss = { showVpnIpDialog = false },
+        )
+    }
+
+    if (showDomainBlacklistDialog) {
+        DomainListDialog(
+            title = stringResource(R.string.domain_blacklist_title),
+            listId = DomainListStore.ListId.BLACKLIST,
+            onDismiss = { showDomainBlacklistDialog = false },
+        )
+    }
+
+    if (showBlockedIpDialog) {
+        IpListDialog(
+            title = stringResource(R.string.ip_routing_blocked_title),
+            listId = IpRoutingStore.ListId.BLOCKED,
+            onDismiss = { showBlockedIpDialog = false },
         )
     }
 
