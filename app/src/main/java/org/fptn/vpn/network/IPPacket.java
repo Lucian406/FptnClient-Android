@@ -105,6 +105,10 @@ public final class IPPacket {
         return version == IpVersion.V4 ? readInt(version.getDestinationOffset()) : 0;
     }
 
+    public int getSourceIpv4() {
+        return version == IpVersion.V4 ? readInt(version.getSourceOffset()) : 0;
+    }
+
     private int readInt(int index) {
         return ((data[index] & 0xFF) << 24)
                 | ((data[index + 1] & 0xFF) << 16)

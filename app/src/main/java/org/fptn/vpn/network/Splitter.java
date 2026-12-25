@@ -22,6 +22,8 @@ package org.fptn.vpn.network;
 
 import com.elvishew.xlog.XLog;
 
+import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
+
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
@@ -56,6 +58,7 @@ public class Splitter {
 
     private final DomainListIndex domainIndex;
     private final Bridge bridge;
+    private final IpRoutingPolicy ipRoutingPolicy;
 
     private final Map<Integer, Long> addresses;
     private final Map<Long, TcpRelay> tcpFlows = new ConcurrentHashMap<>();
@@ -69,15 +72,25 @@ public class Splitter {
     public Splitter(DomainListIndex domainIndex,
                     Map<Integer, Long> addresses, Bridge bridge)
             throws IOException {
+        this(domainIndex, addresses, bridge, IpRoutingPolicy.empty());
+    }
+
+    public Splitter(DomainListIndex domainIndex,
+                    Map<Integer, Long> addresses, Bridge bridge,
+                    IpRoutingPolicy ipRoutingPolicy)
+            throws IOException {
         this.domainIndex = domainIndex != null ? domainIndex : DomainListIndex.empty();
         this.addresses = addresses;
         this.bridge = bridge;
+        this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
         this.selector = Selector.open();
         this.ioThread = new Thread(this::runIoLoop, "splitter-io");
         this.ioThread.setDaemon(true);
         this.ioThread.start();
-        XLog.tag(TAG).i("Split tunneling enabled [rules=%d, knownAddresses=%d]",
-                this.domainIndex.ruleCount(), addresses.size());
+        XLog.tag(TAG).i("Split tunneling enabled [rules=%d, knownAddresses=%d, directIps=%d, vpnIps=%d]",
+                this.domainIndex.ruleCount(), addresses.size(),
+                this.ipRoutingPolicy.directIndex().ruleCount(),
+                this.ipRoutingPolicy.vpnIndex().ruleCount());
     }
 
     public boolean handleOutbound(IPPacket packet) {
@@ -107,6 +120,9 @@ public class Splitter {
     }
 
     private boolean resetIfBypass(IPPacket packet) {
+        if (ipRoutingPolicy.isVpn(packet.getDestinationIpv4())) {
+            return false;
+        }
         String sni = packet.getSni();
         if (!domainIndex.matches(sni)) {
             return false;
@@ -165,6 +181,9 @@ public class Splitter {
     }
 
     private boolean handleTcp(IPPacket packet) {
+        if (ipRoutingPolicy.isVpn(packet.getDestinationIpv4())) {
+            return false;
+        }
         long flowKey = flowKey(packet);
         TcpRelay relay = tcpFlows.get(flowKey);
         if (relay != null) {
@@ -186,6 +205,9 @@ public class Splitter {
     }
 
     private boolean handleUdp(IPPacket packet) {
+        if (ipRoutingPolicy.isVpn(packet.getDestinationIpv4())) {
+            return false;
+        }
         long flowKey = flowKey(packet);
         UdpRelay relay = udpFlows.get(flowKey);
         if (relay == null) {
@@ -195,7 +217,9 @@ public class Splitter {
                 // whose CDN rotated to a fresh IP — tunneling it would leak VPN-exit traffic
                 // into that site's session. Reject instead: the client falls back to TCP,
                 // where SYN/SNI routing makes the correct direct-vs-tunnel decision.
-                if (packet.getDestinationPort() == QUIC_UDP_PORT && rejectUnknownQuic(packet)) {
+                if (packet.getDestinationPort() == QUIC_UDP_PORT
+                        && !domainIndex.isEmpty()
+                        && rejectUnknownQuic(packet)) {
                     return true;
                 }
                 return false;
@@ -232,6 +256,12 @@ public class Splitter {
     }
 
     private boolean isBypass(int address) {
+        if (ipRoutingPolicy.isVpn(address)) {
+            return false;
+        }
+        if (ipRoutingPolicy.isDirect(address)) {
+            return true;
+        }
         Long expiry = addresses.get(address);
         if (expiry == null) {
             return false;
@@ -248,6 +278,9 @@ public class Splitter {
             return;
         }
         int key = toInt(address);
+        if (ipRoutingPolicy.isVpn(key) || ipRoutingPolicy.isDirect(key)) {
+            return;
+        }
         long expiry = System.currentTimeMillis() + ADDRESS_TTL_MILLIS;
         if (addresses.replace(key, expiry) != null) {
             return;

@@ -47,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +69,8 @@ import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.DomainListDialog
+import org.fptn.vpn.ui.common.IpListDialog
+import org.fptn.vpn.ui.common.LastFocusedElement
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -74,6 +78,7 @@ import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DomainListStore
+import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -109,6 +114,9 @@ fun ExperimentalSettingsScreen(
     val isTv = remember { context.isTv() }
     var showShareDialog by remember { mutableStateOf(false) }
     var showDomainBlacklistDialog by remember { mutableStateOf(false) }
+    var showBlockedIpDialog by remember { mutableStateOf(false) }
+    val domainBlacklistLinkRequester = remember { FocusRequester() }
+    val blockedIpLinkRequester = remember { FocusRequester() }
 
     var killSwitchEnabled by remember { mutableStateOf(SharedPrefUtils.getKillSwitchEnabled(context)) }
     var killSwitchOnNetworkChange by remember { mutableStateOf(SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(context)) }
@@ -121,6 +129,7 @@ fun ExperimentalSettingsScreen(
     var allowLandscape by remember { mutableStateOf(SharedPrefUtils.getAllowLandscape(context)) }
     var adBlockEnabled by remember { mutableStateOf(SharedPrefUtils.getAdBlockEnabled(context)) }
     var domainBlacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getDomainBlacklistEnabled(context)) }
+    var blockedIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingBlockedEnabled(context)) }
     var reconnectOnChangeNetworkType by remember { mutableStateOf(SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(context)) }
     var reconnectOnChangeIp by remember { mutableStateOf(SharedPrefUtils.getReconnectOnChangeIPEnabled(context)) }
     var attemptsCountProgress by remember { mutableFloatStateOf(initialAttemptsCountProgress(context)) }
@@ -150,6 +159,7 @@ fun ExperimentalSettingsScreen(
         showTrafficChart = true
         adBlockEnabled = true
         domainBlacklistEnabled = true
+        blockedIpEnabled = true
         reconnectOnChangeNetworkType = true
         reconnectOnChangeIp = true
         attemptsCountProgress = 2f
@@ -176,6 +186,10 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveAdBlockEnabled(context, true)
         SharedPrefUtils.saveDomainBlacklistEnabled(context, true)
         DomainListStore.resetToDefault(context, DomainListStore.ListId.BLACKLIST)
+        SharedPrefUtils.saveIpRoutingDirectEnabled(context, true)
+        SharedPrefUtils.saveIpRoutingVpnEnabled(context, true)
+        SharedPrefUtils.saveIpRoutingBlockedEnabled(context, true)
+        IpRoutingStore.clear(context, IpRoutingStore.ListId.BLOCKED)
         SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeIPEnabled(context, true)
@@ -324,8 +338,12 @@ fun ExperimentalSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-                        .tvFocusHighlight(cornerRadius = 8.dp)
-                        .clickable { showDomainBlacklistDialog = true }
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = domainBlacklistLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = domainBlacklistLinkRequester
+                            showDomainBlacklistDialog = true
+                        }
                 )
 
                 SwitchRow(
@@ -335,6 +353,48 @@ fun ExperimentalSettingsScreen(
                         domainBlacklistEnabled = it
                         SharedPrefUtils.saveDomainBlacklistEnabled(context, it)
                     },
+                )
+
+                SwitchRow(
+                    text = stringResource(R.string.ip_routing_blocked_enable),
+                    checked = blockedIpEnabled,
+                    onCheckedChange = {
+                        blockedIpEnabled = it
+                        SharedPrefUtils.saveIpRoutingBlockedEnabled(context, it)
+                    },
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_blocked_list_link),
+                    color = White.copy(alpha = 0.8f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                        .focusProperties { canFocus = true }
+                        .tvFocusHighlight(cornerRadius = 8.dp, requester = blockedIpLinkRequester)
+                        .clickable {
+                            LastFocusedElement.requester = blockedIpLinkRequester
+                            showBlockedIpDialog = true
+                        }
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_blocked_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
+                )
+
+                Text(
+                    text = stringResource(R.string.ip_routing_formats_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 4.dp),
                 )
             }
 
@@ -770,7 +830,7 @@ fun ExperimentalSettingsScreen(
     // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
     // as a yellow highlight nobody navigated to. TV skips the cleanup.
     ClearFocusAfterDialog(
-        dialogOpen = showDomainBlacklistDialog || showShareDialog,
+        dialogOpen = showDomainBlacklistDialog || showBlockedIpDialog || showShareDialog,
     )
 
     if (showDomainBlacklistDialog) {
@@ -778,6 +838,14 @@ fun ExperimentalSettingsScreen(
             title = stringResource(R.string.domain_blacklist_title),
             listId = DomainListStore.ListId.BLACKLIST,
             onDismiss = { showDomainBlacklistDialog = false },
+        )
+    }
+
+    if (showBlockedIpDialog) {
+        IpListDialog(
+            title = stringResource(R.string.ip_routing_blocked_title),
+            listId = IpRoutingStore.ListId.BLOCKED,
+            onDismiss = { showBlockedIpDialog = false },
         )
     }
 
@@ -838,6 +906,7 @@ private fun SwitchRow(text: String, checked: Boolean, enabled: Boolean = true, o
             text = text,
             color = if (enabled) White else White.copy(alpha = 0.5f),
             fontSize = 14.sp,
+            lineHeight = 17.sp,
             modifier = Modifier.weight(1f)
         )
         Switch(

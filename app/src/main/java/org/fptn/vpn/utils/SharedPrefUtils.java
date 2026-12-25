@@ -555,6 +555,40 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_DOMAINS_PREF_KEY + " = " + enabled);
     }
 
+    /* IP routing lists */
+    public static boolean getIpRoutingDirectEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.IP_ROUTING_DIRECT_ENABLED_PREF_KEY, true);
+    }
+
+    public static void saveIpRoutingDirectEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.IP_ROUTING_DIRECT_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_DIRECT_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static boolean getIpRoutingVpnEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.IP_ROUTING_VPN_ENABLED_PREF_KEY, true);
+    }
+
+    public static void saveIpRoutingVpnEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.IP_ROUTING_VPN_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_VPN_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static boolean getIpRoutingBlockedEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY, true);
+    }
+
+    public static void saveIpRoutingBlockedEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
     public static String getSplitTunnelDomainsDefault(Context context) {
         return DomainListStore.defaultText(context, DomainListStore.ListId.SPLIT_TUNNEL);
     }

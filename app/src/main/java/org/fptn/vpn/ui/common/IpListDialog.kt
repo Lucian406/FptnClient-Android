@@ -1,0 +1,449 @@
+package org.fptn.vpn.ui.common
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.fptn.vpn.R
+import org.fptn.vpn.network.iprouting.IpRoutingIndex
+import org.fptn.vpn.network.iprouting.IpRoutingStore
+import org.fptn.vpn.ui.theme.Primary
+import org.fptn.vpn.ui.theme.White
+import java.io.IOException
+import java.text.NumberFormat
+
+/** Lists above this many rules are managed through file import instead of the text field. */
+private const val IP_EDIT_TEXT_MAX_RULES = 5_000
+private const val IP_EDIT_TEXT_MAX_BYTES = 512L * 1024L
+
+private sealed interface IpImportResult {
+    data class Success(val imported: Long, val skipped: Long) : IpImportResult
+    data class Error(val error: DomainImportError) : IpImportResult
+}
+
+private data class IpListStats(
+    val ruleCount: Int,
+    val intervalCount: Int,
+    val fileBytes: Long,
+)
+
+/**
+ * Management dialog for the IPv4 routing lists (Direct IP, VPN IP, Blocked IP).
+ *
+ * The list lives in a file (see [IpRoutingStore]) and is compiled into a
+ * memory-mapped index (see [IpRoutingIndex]), so multi-million-rule lists are
+ * imported from a .txt file instead of being loaded into a text field. Small
+ * lists keep the familiar text editor; large ones show the rule count and offer
+ * file import and clear.
+ *
+ * Follows the app's dialog conventions: custom font scale via dialogDensity,
+ * single line spacing (17.sp at 12-14.sp), yellow focus highlight on rows and
+ * focus return to the opener row after nested dialogs close (touch and keys).
+ */
+@Composable
+fun IpListDialog(
+    title: String,
+    listId: IpRoutingStore.ListId,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val dialogDensity = LocalDensity.current
+    var stats by remember { mutableStateOf<IpListStats?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var showTextEditor by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    var importError by remember { mutableStateOf<DomainImportError?>(null) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var textEditorWasOpen by remember { mutableStateOf(false) }
+    var importErrorWasShown by remember { mutableStateOf(false) }
+    var clearConfirmWasOpen by remember { mutableStateOf(false) }
+    val editRowRequester = remember { FocusRequester() }
+    val importRowRequester = remember { FocusRequester() }
+    val clearRowRequester = remember { FocusRequester() }
+    var initialFocusRequested by remember { mutableStateOf(false) }
+
+    LaunchedEffect(listId, refreshKey) {
+        stats = null
+        stats = withContext(Dispatchers.IO) {
+            runCatching {
+                val index = IpRoutingIndex.loadOrBuild(context, listId)
+                IpListStats(
+                    ruleCount = index.ruleCount(),
+                    intervalCount = index.intervalCount(),
+                    fileBytes = IpRoutingStore.listFile(context, listId).length(),
+                )
+            }.getOrElse {
+                IpListStats(ruleCount = 0, intervalCount = 0, fileBytes = 0)
+            }
+        }
+    }
+
+    val launchFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            pendingImportUri = uri
+        }
+    }
+
+    LaunchedEffect(pendingImportUri) {
+        val uri = pendingImportUri ?: return@LaunchedEffect
+        importing = true
+        val result = withContext(Dispatchers.IO) {
+            try {
+                val stream = context.contentResolver.openInputStream(uri)
+                if (stream == null) {
+                    IpImportResult.Error(DomainImportError.FILE_NOT_READABLE)
+                } else {
+                    stream.use { input ->
+                        val imported = IpRoutingStore.importFromStream(context, listId, input)
+                        if (imported.imported == 0L) {
+                            IpImportResult.Error(DomainImportError.NO_VALID_RULES)
+                        } else {
+                            IpRoutingIndex.loadOrBuild(context, listId)
+                            IpImportResult.Success(imported.imported, imported.skipped)
+                        }
+                    }
+                }
+            } catch (e: SecurityException) {
+                IpImportResult.Error(DomainImportError.FILE_NOT_READABLE)
+            } catch (e: IOException) {
+                IpImportResult.Error(DomainImportError.IO_ERROR)
+            } catch (e: Exception) {
+                IpImportResult.Error(DomainImportError.IO_ERROR)
+            }
+        }
+        importing = false
+        pendingImportUri = null
+        when (result) {
+            is IpImportResult.Success -> {
+                refreshKey++
+                val message = if (result.skipped > 0) {
+                    context.getString(
+                        R.string.domain_list_imported_skipped,
+                        formatIpCount(result.imported),
+                        formatIpCount(result.skipped),
+                    )
+                } else {
+                    context.getString(R.string.domain_list_imported, formatIpCount(result.imported))
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+            is IpImportResult.Error -> importError = result.error
+        }
+    }
+
+    // Nested dialogs are separate windows: when one closes, put focus back on
+    // the row that opened it instead of letting the framework pick the first
+    // focusable element of the list dialog.
+    LaunchedEffect(showTextEditor) {
+        if (showTextEditor) {
+            textEditorWasOpen = true
+        } else if (textEditorWasOpen) {
+            textEditorWasOpen = false
+            delay(80)
+            runCatching { editRowRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(importError) {
+        if (importError != null) {
+            importErrorWasShown = true
+        } else if (importErrorWasShown) {
+            importErrorWasShown = false
+            delay(80)
+            runCatching { importRowRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(showClearConfirm) {
+        if (showClearConfirm) {
+            clearConfirmWasOpen = true
+        } else if (clearConfirmWasOpen) {
+            clearConfirmWasOpen = false
+            delay(80)
+            runCatching { clearRowRequester.requestFocus() }
+        }
+    }
+
+    AlertDialog(
+        // Dialog windows are separate from the activity root, so the app-level
+        // nav-key tracker never sees keys pressed here: track them on the dialog
+        // surface so the yellow focus highlight turns on for keyboard/D-pad
+        // navigation even when the dialog was opened by touch.
+        modifier = Modifier.trackFocusHighlightNavKeys(),
+        onDismissRequest = { if (!importing) onDismiss() },
+        title = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                Text(
+                    text = title,
+                    color = White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                )
+            }
+        },
+        text = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    val current = stats
+                    // Give the dialog an initial focus target once its actions become
+                    // enabled, so the very first D-pad key is dispatched through the
+                    // dialog's key tracker (the yellow highlight gate) instead of moving
+                    // focus from nowhere and staying invisible.
+                    LaunchedEffect(current != null) {
+                        if (current != null && !initialFocusRequested) {
+                            initialFocusRequested = true
+                            delay(80)
+                            runCatching { importRowRequester.requestFocus() }
+                        }
+                    }
+                    if (importing) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.size(10.dp))
+                            Text(
+                                text = stringResource(R.string.domain_list_importing),
+                                color = White,
+                                fontSize = 14.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                    } else if (current == null) {
+                        Text(
+                            text = stringResource(R.string.domain_list_rules_loading),
+                            color = White.copy(alpha = 0.7f),
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    } else {
+                        val countText = if (current.intervalCount != current.ruleCount) {
+                            stringResource(
+                                R.string.ip_list_rules_count_ranges,
+                                formatIpCount(current.ruleCount),
+                                formatIpCount(current.intervalCount),
+                            )
+                        } else {
+                            stringResource(
+                                R.string.ip_list_rules_count,
+                                formatIpCount(current.ruleCount),
+                            )
+                        }
+                        Text(
+                            text = countText,
+                            color = White,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val actionsEnabled = !importing && current != null
+                    IpActionButton(
+                        text = stringResource(R.string.token_import_from_file),
+                        enabled = actionsEnabled,
+                        onClick = { launchFilePicker.launch(arrayOf("text/plain", "*/*")) },
+                        modifier = Modifier.focusRequester(importRowRequester),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val tooLarge = current != null && (current.ruleCount > IP_EDIT_TEXT_MAX_RULES
+                            || current.fileBytes > IP_EDIT_TEXT_MAX_BYTES)
+                    val canEdit = current != null && !tooLarge && !importing
+                    IpActionButton(
+                        text = stringResource(R.string.domain_list_edit_text),
+                        enabled = canEdit,
+                        onClick = { showTextEditor = true },
+                        modifier = Modifier.focusRequester(editRowRequester),
+                    )
+                    if (tooLarge) {
+                        Text(
+                            text = stringResource(R.string.domain_list_edit_too_large),
+                            color = White.copy(alpha = 0.7f),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    IpActionButton(
+                        text = stringResource(R.string.domain_list_clear),
+                        enabled = actionsEnabled,
+                        onClick = { showClearConfirm = true },
+                        modifier = Modifier.focusRequester(clearRowRequester),
+                        primary = false,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.ip_list_import_hint),
+                        color = White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                TextButton(onClick = onDismiss, enabled = !importing) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        },
+    )
+
+    if (showTextEditor) {
+        MultilineTextInputDialog(
+            title = title,
+            hint = stringResource(R.string.ip_list_hint),
+            initialText = remember { IpRoutingStore.readText(context, listId) },
+            onSave = { text ->
+                IpRoutingStore.writeText(context, listId, text)
+                refreshKey++
+            },
+            onDismiss = { showTextEditor = false },
+        )
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    Text(
+                        text = stringResource(R.string.domain_list_clear_confirm_title),
+                        color = White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                    )
+                }
+            },
+            text = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    Text(
+                        text = stringResource(R.string.domain_list_clear_confirm_text),
+                        color = White,
+                        fontSize = 14.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            },
+            confirmButton = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    TextButton(onClick = {
+                        showClearConfirm = false
+                        IpRoutingStore.clear(context, listId)
+                        refreshKey++
+                    }) {
+                        Text(stringResource(R.string.domain_list_clear_confirm_button))
+                    }
+                }
+            },
+            dismissButton = {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    TextButton(onClick = { showClearConfirm = false }) {
+                        Text(stringResource(R.string.cancel_button))
+                    }
+                }
+            },
+        )
+    }
+
+    DomainImportErrorDialog(
+        error = importError,
+        onDismiss = { importError = null },
+    )
+}
+
+@Composable
+private fun IpActionButton(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val background = if (primary) {
+        R.drawable.round_back_secondary_100
+    } else {
+        R.drawable.round_back_secondary_cancel_100
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
+            .legacyDrawableBackground(background)
+            .focusProperties { canFocus = enabled }
+            .tvFocusHighlight(interactionSource = interactions, cornerRadius = 100.dp)
+            .clickable(
+                interactionSource = interactions,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Primary,
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+private fun formatIpCount(value: Long): String = NumberFormat.getIntegerInstance().format(value)
+
+private fun formatIpCount(value: Int): String = formatIpCount(value.toLong())

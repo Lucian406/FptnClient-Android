@@ -29,6 +29,7 @@ import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.network.iprouting.IpRoutingStore;
 import org.fptn.vpn.utils.AppRuleStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
 
@@ -75,6 +76,15 @@ public final class SettingsBackupManager {
         Boolean domainBlacklistEnabled;
         String domainBlacklist;
         String domainBlacklistGzipBase64;
+        Boolean ipRoutingDirectEnabled;
+        String ipRoutingDirect;
+        String ipRoutingDirectGzipBase64;
+        Boolean ipRoutingVpnEnabled;
+        String ipRoutingVpn;
+        String ipRoutingVpnGzipBase64;
+        Boolean ipRoutingBlockedEnabled;
+        String ipRoutingBlocked;
+        String ipRoutingBlockedGzipBase64;
         Boolean customDnsEnabled;
         String customDnsIpv4;
         Boolean reconnectOnChangeNetworkType;
@@ -139,6 +149,30 @@ public final class SettingsBackupManager {
                     DomainListStore.exportForBackup(context, DomainListStore.ListId.BLACKLIST);
         } else {
             settings.domainBlacklist = SharedPrefUtils.getDomainBlacklistDomains(context);
+        }
+        settings.ipRoutingDirectEnabled = SharedPrefUtils.getIpRoutingDirectEnabled(context);
+        settings.ipRoutingVpnEnabled = SharedPrefUtils.getIpRoutingVpnEnabled(context);
+        settings.ipRoutingBlockedEnabled = SharedPrefUtils.getIpRoutingBlockedEnabled(context);
+        if (IpRoutingStore.isBackupCompressed(context, IpRoutingStore.ListId.DIRECT)) {
+            settings.ipRoutingDirectGzipBase64 =
+                    IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.DIRECT);
+        } else {
+            String direct = IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.DIRECT);
+            settings.ipRoutingDirect = direct != null ? direct : "";
+        }
+        if (IpRoutingStore.isBackupCompressed(context, IpRoutingStore.ListId.VPN)) {
+            settings.ipRoutingVpnGzipBase64 =
+                    IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.VPN);
+        } else {
+            String vpn = IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.VPN);
+            settings.ipRoutingVpn = vpn != null ? vpn : "";
+        }
+        if (IpRoutingStore.isBackupCompressed(context, IpRoutingStore.ListId.BLOCKED)) {
+            settings.ipRoutingBlockedGzipBase64 =
+                    IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.BLOCKED);
+        } else {
+            String blocked = IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.BLOCKED);
+            settings.ipRoutingBlocked = blocked != null ? blocked : "";
         }
         settings.customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(context);
         settings.customDnsIpv4 = SharedPrefUtils.getCustomDnsIpv4(context);
@@ -238,6 +272,30 @@ public final class SettingsBackupManager {
         } else if (settings.domainBlacklistGzipBase64 != null) {
             restoreCompressedList(context, DomainListStore.ListId.BLACKLIST,
                     settings.domainBlacklistGzipBase64);
+        }
+        if (settings.ipRoutingDirectEnabled != null) {
+            SharedPrefUtils.saveIpRoutingDirectEnabled(context, settings.ipRoutingDirectEnabled);
+        }
+        if (settings.ipRoutingDirect != null) {
+            IpRoutingStore.writeText(context, IpRoutingStore.ListId.DIRECT, settings.ipRoutingDirect);
+        } else if (settings.ipRoutingDirectGzipBase64 != null) {
+            restoreIpList(context, IpRoutingStore.ListId.DIRECT, settings.ipRoutingDirectGzipBase64);
+        }
+        if (settings.ipRoutingVpnEnabled != null) {
+            SharedPrefUtils.saveIpRoutingVpnEnabled(context, settings.ipRoutingVpnEnabled);
+        }
+        if (settings.ipRoutingVpn != null) {
+            IpRoutingStore.writeText(context, IpRoutingStore.ListId.VPN, settings.ipRoutingVpn);
+        } else if (settings.ipRoutingVpnGzipBase64 != null) {
+            restoreIpList(context, IpRoutingStore.ListId.VPN, settings.ipRoutingVpnGzipBase64);
+        }
+        if (settings.ipRoutingBlockedEnabled != null) {
+            SharedPrefUtils.saveIpRoutingBlockedEnabled(context, settings.ipRoutingBlockedEnabled);
+        }
+        if (settings.ipRoutingBlocked != null) {
+            IpRoutingStore.writeText(context, IpRoutingStore.ListId.BLOCKED, settings.ipRoutingBlocked);
+        } else if (settings.ipRoutingBlockedGzipBase64 != null) {
+            restoreIpList(context, IpRoutingStore.ListId.BLOCKED, settings.ipRoutingBlockedGzipBase64);
         }
         if (settings.customDnsEnabled != null) {
             SharedPrefUtils.saveCustomDnsEnabled(context, settings.customDnsEnabled);
@@ -360,6 +418,14 @@ public final class SettingsBackupManager {
             DomainListStore.importFromBackup(context, id, null, gzipBase64);
         } catch (Exception e) {
             throw new IllegalArgumentException("Failed to restore " + id.name() + " list: " + e.getMessage());
+        }
+    }
+
+    private static void restoreIpList(Context context, IpRoutingStore.ListId id, String gzipBase64) {
+        try {
+            IpRoutingStore.importFromBackup(context, id, null, gzipBase64);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Failed to restore " + id.name() + " IP list: " + e.getMessage());
         }
     }
 
