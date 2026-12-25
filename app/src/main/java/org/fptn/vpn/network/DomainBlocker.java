@@ -46,20 +46,17 @@ public class DomainBlocker {
     private static final byte[] LOOPBACK_IPV4 = {127, 0, 0, 1};
     private static final byte[] LOOPBACK_IPV6 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 
-    private static final int[] SPLIT_TUNNEL_DOMAIN_ARRAYS = {R.array.split_tunnel_domains};
-
     // The built-in ad-block feed is constant for the app version; parse it once
     // per process instead of re-reading the gzip on every connection attempt.
     private static volatile Set<String> cachedBlocklist;
 
-    // Built-in lists: ad-block feed + detector arrays. Never overridden by user rules.
+    // Built-in lists: ad-block feed + detector index. Never overridden by user rules.
     private final Set<String> blockedDomains;
-    private final Set<String> detectorDomains;
+    private final DomainListIndex detectorIndex;
     private final Set<String> allowedDomains;
     // User blacklist — checked before the built-in lists at every level, so an
     // explicit user rule can never be vetoed by the ad-block protection allowlist.
     private final DomainListIndex userBlockedIndex;
-    private final DomainWildcardSet blockedWildcards;
     private final DomainWildcardSet allowedWildcards;
     private final boolean advancedModeEnabled;
 
@@ -67,9 +64,7 @@ public class DomainBlocker {
                          boolean blockDetectorDomains, boolean advancedModeEnabled) {
         this.advancedModeEnabled = advancedModeEnabled;
         blockedDomains = adBlockEnabled ? loadBlocklist(context) : Collections.emptySet();
-        detectorDomains = new HashSet<>();
         allowedDomains = new HashSet<>();
-        List<DomainWildcard> detectorWildcardList = new ArrayList<>();
         List<DomainWildcard> allowedWildcardList = new ArrayList<>();
         for (String domain : context.getResources().getStringArray(R.array.allowed_domains)) {
             String d = normalizeDomain(domain);
@@ -84,27 +79,14 @@ public class DomainBlocker {
             }
         }
         userBlockedIndex = userBlacklist;
-        if (blockDetectorDomains) {
-            for (int arrayId : SPLIT_TUNNEL_DOMAIN_ARRAYS) {
-                for (String domain : context.getResources().getStringArray(arrayId)) {
-                    String d = normalizeDomain(domain);
-                    if (d == null) {
-                        continue;
-                    }
-                    if (advancedModeEnabled && d.contains("*")) {
-                        DomainWildcard w = DomainWildcard.compile(DomainWildcard.idnWithWildcards(d));
-                        if (w != null) detectorWildcardList.add(w);
-                    } else if (d.contains(".")) {
-                        detectorDomains.add(d);
-                    }
-                }
-            }
-        }
-        blockedWildcards = DomainWildcardSet.of(detectorWildcardList);
+        detectorIndex = blockDetectorDomains
+                ? DomainListIndex.loadDefaultSplitTunnel(context) : null;
         allowedWildcards = DomainWildcardSet.of(allowedWildcardList);
-        XLog.tag(TAG).i("Blocklist DNS loaded [domains=%d, allowed=%d, wildcards=%d, allowedWildcards=%d, user=%d, userWildcards=%d, advanced=%b]",
+        XLog.tag(TAG).i("Blocklist DNS loaded [domains=%d, allowed=%d, detector=%d, detectorWildcards=%d, allowedWildcards=%d, user=%d, userWildcards=%d, advanced=%b]",
                 blockedDomains.size(), allowedDomains.size(),
-                detectorWildcardList.size(), allowedWildcardList.size(),
+                detectorIndex != null ? detectorIndex.exactCount() : 0,
+                detectorIndex != null ? detectorIndex.wildcardCount() : 0,
+                allowedWildcardList.size(),
                 userBlockedIndex != null ? userBlockedIndex.exactCount() : 0,
                 userBlockedIndex != null ? userBlockedIndex.wildcardCount() : 0,
                 advancedModeEnabled);
@@ -219,20 +201,21 @@ public class DomainBlocker {
         while (suffix.indexOf('.') >= 0) {
             if (userBlockedIndex != null && userBlockedIndex.containsExact(suffix)) return true;
             if (allowedDomains.contains(suffix)) return false;
-            if (blockedDomains.contains(suffix) || detectorDomains.contains(suffix)) return true;
+            if (blockedDomains.contains(suffix)
+                    || (detectorIndex != null && detectorIndex.containsExact(suffix))) return true;
             suffix = suffix.substring(suffix.indexOf('.') + 1);
         }
         // Bare TLD check — only active in advanced mode to avoid false positives
         if (advancedModeEnabled) {
             if (userBlockedIndex != null && userBlockedIndex.containsExact(suffix)) return true;
             if (allowedDomains.contains(suffix)) return false;
-            if (blockedDomains.contains(suffix) || detectorDomains.contains(suffix)) return true;
+            if (blockedDomains.contains(suffix)) return true;
         }
         // Phase 2: wildcard fallback (only if no exact rule matched)
         if (advancedModeEnabled) {
             if (userBlockedIndex != null && userBlockedIndex.matchesWildcard(d)) return true;
             if (allowedWildcards.matchesAny(d)) return false;
-            if (blockedWildcards.matchesAny(d)) return true;
+            if (detectorIndex != null && detectorIndex.matchesWildcard(d)) return true;
         }
         return false;
     }

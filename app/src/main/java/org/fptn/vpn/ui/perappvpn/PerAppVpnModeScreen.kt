@@ -36,10 +36,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -69,6 +71,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val TAG = "PerAppVpnModeScreen"
 
@@ -117,7 +121,7 @@ fun PerAppVpnModeScreen(
             PerAppVpnMode.EXCEPT_DISALLOWED -> app.isDisallowed = !app.isDisallowed
             else -> Unit
         }
-        viewModel.saveSelectedApps()
+        viewModel.saveAppRule(app)
     }
 
     Column(
@@ -409,6 +413,17 @@ private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
         else -> false
     }
     val switchInteractions = remember { MutableInteractionSource() }
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(initialValue = null, key1 = app.packageName) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.packageManager.getApplicationIcon(app.packageName)
+                    .toBitmapCompat().asImageBitmap()
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -416,10 +431,9 @@ private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
             .tvFocusHighlight(interactionSource = switchInteractions, cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val icon = remember(app.packageName) { app.icon?.toBitmapCompat() }
         if (icon != null) {
             Image(
-                bitmap = icon.asImageBitmap(),
+                bitmap = icon!!,
                 contentDescription = null,
                 modifier = Modifier.size(32.dp),
             )

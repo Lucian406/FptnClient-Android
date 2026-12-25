@@ -77,8 +77,8 @@ import org.fptn.vpn.services.websocket.DnsServers;
 import org.fptn.vpn.utils.NetworkUtils;
 import org.fptn.vpn.utils.NotificationUtils;
 import org.fptn.vpn.utils.RemoteExclusionListSync;
+import org.fptn.vpn.utils.AppRuleStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
-import org.fptn.vpn.ui.perappvpn.AppInfo;
 import org.fptn.vpn.services.speedtest.SpeedTestResult;
 import org.fptn.vpn.services.speedtest.SpeedTestUtils;
 import org.fptn.vpn.ui.MainActivity;
@@ -87,7 +87,6 @@ import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
 import java.io.IOException;
 import java.net.UnknownHostException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -102,7 +101,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 import java.net.IDN;
 
 import kotlin.Pair;
@@ -1104,20 +1102,9 @@ public class FptnService extends VpnService {
                 reconnectOnChangeIPEnabled, reconnectOnChangeNetworkTypeEnabled);
 
         PerAppVpnMode perAppVpnMode = SharedPrefUtils.getPerAppVPNMode(this);
-        List<AppInfo> appInfos = new ArrayList<>();
-        if (perAppVpnMode == PerAppVpnMode.ONLY_ALLOWED || perAppVpnMode == PerAppVpnMode.EXCEPT_DISALLOWED) {
-            List<AppInfo> packages = appDatabase.appInfoDAO().getAll().stream()
-                    .filter(appInfoEntity -> {
-                        if (perAppVpnMode == PerAppVpnMode.ONLY_ALLOWED) {
-                            return appInfoEntity.isAllowed();
-                        } else {
-                            return appInfoEntity.isDisallowed();
-                        }
-                    }).map(
-                            appInfo -> new AppInfo(appInfo.getPackageName())
-                    ).collect(Collectors.toList());
-            appInfos.addAll(packages);
-        }
+        AppRuleStore appRules = (perAppVpnMode == PerAppVpnMode.ONLY_ALLOWED
+                || perAppVpnMode == PerAppVpnMode.EXCEPT_DISALLOWED)
+                ? AppRuleStore.loadOrBuild(this) : null;
 
         boolean useDetectorDomains = !serverEntity.isCensured();
         boolean splitTunnelEnabled = SharedPrefUtils.getSplitTunnelDomainsEnabled(this);
@@ -1160,7 +1147,7 @@ public class FptnService extends VpnService {
                 sniSpoofingMode,
                 connectionStrategy,
                 perAppVpnMode,
-                appInfos,
+                appRules,
                 preFetchedToken,
                 connectivityManager,
                 domainBlocker,

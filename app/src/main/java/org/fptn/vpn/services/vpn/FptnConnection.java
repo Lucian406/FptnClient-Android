@@ -39,6 +39,7 @@ import android.os.ParcelFileDescriptor;
 import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.utils.AppExclusion;
+import org.fptn.vpn.utils.AppRuleStore;
 import org.fptn.vpn.network.DomainBlocker;
 import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
@@ -56,7 +57,6 @@ import org.fptn.vpn.services.websocket.WebSocketClientWrapper;
 import org.fptn.vpn.utils.DataRateCalculator;
 import org.fptn.vpn.utils.NetworkUtils;
 import org.fptn.vpn.utils.IPUtils;
-import org.fptn.vpn.ui.perappvpn.AppInfo;
 import org.fptn.vpn.vpnclient.exception.ErrorCode;
 import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
@@ -149,7 +149,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final int fallbackThreshold; // 0 = disabled
     private final int delayBetweenAttempts;
     private final PerAppVpnMode perAppVpnMode;
-    private final List<AppInfo> appInfos;
+    private final AppRuleStore appRules;
     private final ConnectivityManager connectivityManager;
     private final DomainBlocker domainBlocker; // null when ad blocking and domain blacklist are disabled
     private final DomainListIndex bypassIndex; // null when split tunneling is off
@@ -173,7 +173,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                           final SniSpoofingMode sniSpoofingMode,
                           final ConnectionStrategy connectionStrategy,
                           final PerAppVpnMode perAppVpnMode,
-                          final List<AppInfo> appInfos,
+                          final AppRuleStore appRules,
                           final String preFetchedToken,
                           final ConnectivityManager connectivityManager,
                           final DomainBlocker domainBlocker,
@@ -187,7 +187,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         this.currentIPAddress = currentIPAddress;
         this.currentNetworkType = currentNetworkType;
         this.perAppVpnMode = perAppVpnMode;
-        this.appInfos = appInfos;
+        this.appRules = appRules;
         this.connectivityManager = connectivityManager;
         this.domainBlocker = domainBlocker;
         this.bypassIndex = bypassIndex;
@@ -369,7 +369,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             disallowedPackages.add(service.getPackageName());
             addAlwaysExcludedApps();
         } else if (perAppVpnMode == PerAppVpnMode.ONLY_ALLOWED) {
-            if (appInfos.isEmpty()) {
+            if (appRules == null || !appRules.hasAllowed()) {
                 // No apps selected: disallow every installed app so no user traffic is tunneled
                 for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
                     disallowedPackages.add(appInfo.packageName);
@@ -378,13 +378,17 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 // Implicitly tunnel Google's companion services so Google apps
                 // (YouTube, Gmail, ...) don't break in allowed-only mode.
                 allowedPackages.addAll(Arrays.asList(GOOGLE_SERVICE_PACKAGES));
-                AppExclusion exclusion = new AppExclusion(service);
-                for (AppInfo appInfo : appInfos) {
-                    String packageName = appInfo.getPackageName();
-                    if (packageName.equalsIgnoreCase(service.getPackageName())) {
+                AppExclusion exclusion = serverEntity.isCensured() ? null : new AppExclusion(service);
+                String ownPackage = service.getPackageName();
+                for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
+                    String packageName = appInfo.packageName;
+                    if (packageName.equalsIgnoreCase(ownPackage)) {
                         continue;
                     }
-                    if (!serverEntity.isCensured() && exclusion.isExcluded(packageName)) {
+                    if ((appRules.getFlags(packageName) & AppRuleStore.FLAG_ALLOWED) == 0) {
+                        continue;
+                    }
+                    if (exclusion != null && exclusion.isExcluded(packageName)) {
                         continue;
                     }
                     allowedPackages.add(packageName);
@@ -392,8 +396,12 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             }
         } else if (perAppVpnMode == PerAppVpnMode.EXCEPT_DISALLOWED) {
             disallowedPackages.add(service.getPackageName());
-            for (AppInfo appInfo : appInfos) {
-                disallowedPackages.add(appInfo.getPackageName());
+            if (appRules != null) {
+                for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
+                    if ((appRules.getFlags(appInfo.packageName) & AppRuleStore.FLAG_DISALLOWED) != 0) {
+                        disallowedPackages.add(appInfo.packageName);
+                    }
+                }
             }
             addAlwaysExcludedApps();
         }

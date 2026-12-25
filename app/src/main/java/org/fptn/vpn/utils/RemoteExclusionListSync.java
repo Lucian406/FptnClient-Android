@@ -25,14 +25,15 @@ import android.content.Context;
 import com.elvishew.xlog.XLog;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -44,16 +45,21 @@ import java.util.regex.Pattern;
 // between app releases. Runs off the VPN's own executor so a slow/unreachable fetch can never
 // delay connect/reconnect/disconnect; a fetched list only takes effect on the next connection,
 // never the one in progress.
+//
+// The response is streamed line by line into a file (constant memory), so a
+// multi-million-entry remote list never materializes as a Set<String> in the heap.
 public final class RemoteExclusionListSync {
 
     private static final String TAG = "RemoteExclusionListSync";
 
     private static final String APPS_URL =
-            "https://raw.githubusercontent.com/fptn-project/FptnClient-Android/refs/heads/develop/app/src/main/res/values/always_excluded_apps.xml";
+            "https://raw.githubusercontent.com/fptn-project/FptnClient-Android/refs/heads/develop/app/src/main/res/raw/always_excluded_apps.txt";
 
     private static final long MIN_SYNC_INTERVAL_MILLIS = TimeUnit.HOURS.toMillis(6);
     private static final int TIMEOUT_MILLIS = 15_000;
+    private static final int IO_BUFFER = 64 * 1024;
 
+    // Legacy XML format fallback: the remote file used to be a <string-array> resource.
     private static final Pattern ITEM_PATTERN = Pattern.compile("<item>([^<]+)</item>");
 
     private static final ExecutorService executorService = Executors.newSingleThreadExecutor();
@@ -84,26 +90,40 @@ public final class RemoteExclusionListSync {
 
     private static void syncNow(Context context) {
         XLog.tag(TAG).i("Remote exclusion list sync started");
-        Set<String> apps = fetchOrEmpty(APPS_URL);
-        if (apps.isEmpty()) {
-            XLog.tag(TAG).w("Remote exclusion list sync failed, keeping previous cache");
+        File remote = AppExclusionIndex.getRemoteFile(context);
+        File tmp = new File(remote.getParentFile(), remote.getName() + ".tmp");
+        int count;
+        try {
+            count = fetchToFile(APPS_URL, tmp);
+        } catch (IOException e) {
+            XLog.tag(TAG).w("Remote exclusion list sync failed: %s", e.getMessage());
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
             return;
         }
-        SharedPrefUtils.saveRemoteExcludedApps(context, apps);
-        SharedPrefUtils.saveRemoteListsLastSyncDate(context, System.currentTimeMillis());
-        XLog.tag(TAG).i("Remote exclusion list sync finished [apps=%d]", apps.size());
-    }
-
-    private static Set<String> fetchOrEmpty(String urlString) {
-        try {
-            return fetchItems(urlString);
-        } catch (IOException e) {
-            XLog.tag(TAG).w("Remote list unavailable [%s]: %s", urlString, e.getMessage());
-            return Collections.emptySet();
+        if (count == 0) {
+            XLog.tag(TAG).w("Remote exclusion list sync returned no packages, keeping previous cache");
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return;
         }
+        if (!tmp.renameTo(remote)) {
+            //noinspection ResultOfMethodCallIgnored
+            remote.delete();
+            if (!tmp.renameTo(remote)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                XLog.tag(TAG).w("Failed to replace remote exclusion list file");
+                return;
+            }
+        }
+        AppExclusionIndex.invalidate();
+        AppExclusionIndex.loadOrBuild(context);
+        SharedPrefUtils.saveRemoteListsLastSyncDate(context, System.currentTimeMillis());
+        XLog.tag(TAG).i("Remote exclusion list sync finished [apps=%d]", count);
     }
 
-    private static Set<String> fetchItems(String urlString) throws IOException {
+    private static int fetchToFile(String urlString, File tmp) throws IOException {
         long startMillis = System.currentTimeMillis();
         HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
         connection.setConnectTimeout(TIMEOUT_MILLIS);
@@ -111,30 +131,57 @@ public final class RemoteExclusionListSync {
         connection.setRequestMethod("GET");
         try {
             int code = connection.getResponseCode();
-            long tookMillis = System.currentTimeMillis() - startMillis;
             if (code != HttpURLConnection.HTTP_OK) {
+                long tookMillis = System.currentTimeMillis() - startMillis;
                 XLog.tag(TAG).w("GET %s -> HTTP %d [%dms]", urlString, code, tookMillis);
                 throw new IOException("HTTP " + code + " for " + urlString);
             }
-            StringBuilder body = new StringBuilder();
+            int count = 0;
+            boolean xml = false;
+            boolean first = true;
             try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8), IO_BUFFER);
+                 BufferedWriter writer = new BufferedWriter(
+                         new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8), IO_BUFFER)) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    body.append(line).append('\n');
+                    if (first) {
+                        first = false;
+                        if (line.startsWith("\uFEFF")) {
+                            line = line.substring(1);
+                        }
+                        String head = line.trim();
+                        if (head.startsWith("<?xml") || head.startsWith("<resources") || head.contains("<item>")) {
+                            xml = true;
+                        }
+                    }
+                    if (xml) {
+                        Matcher matcher = ITEM_PATTERN.matcher(line);
+                        while (matcher.find()) {
+                            String pkg = matcher.group(1).trim();
+                            if (isValidPackage(pkg)) {
+                                writer.write(pkg);
+                                writer.write('\n');
+                                count++;
+                            }
+                        }
+                    } else {
+                        String pkg = line.trim();
+                        if (pkg.isEmpty() || pkg.startsWith("#")) {
+                            continue;
+                        }
+                        if (isValidPackage(pkg)) {
+                            writer.write(pkg);
+                            writer.write('\n');
+                            count++;
+                        }
+                    }
                 }
+                writer.flush();
             }
-            Set<String> items = new LinkedHashSet<>();
-            Matcher matcher = ITEM_PATTERN.matcher(body);
-            while (matcher.find()) {
-                String item = matcher.group(1).trim();
-                if (!item.isEmpty()) {
-                    items.add(item);
-                }
-            }
-            XLog.tag(TAG).i("GET %s -> HTTP %d, %d bytes, %d items [%dms]",
-                    urlString, code, body.length(), items.size(), tookMillis);
-            return items;
+            long tookMillis = System.currentTimeMillis() - startMillis;
+            XLog.tag(TAG).i("GET %s -> HTTP %d, %d packages [%dms]", urlString, code, count, tookMillis);
+            return count;
         } catch (IOException e) {
             long tookMillis = System.currentTimeMillis() - startMillis;
             XLog.tag(TAG).w("GET %s -> failed after %dms: %s", urlString, tookMillis, e.getMessage());
@@ -142,5 +189,18 @@ public final class RemoteExclusionListSync {
         } finally {
             connection.disconnect();
         }
+    }
+
+    private static boolean isValidPackage(String pkg) {
+        if (pkg == null || pkg.isEmpty() || pkg.length() > 255) {
+            return false;
+        }
+        for (int i = 0; i < pkg.length(); i++) {
+            char c = pkg.charAt(i);
+            if (Character.isWhitespace(c) || Character.isSpaceChar(c) || c < 0x20) {
+                return false;
+            }
+        }
+        return true;
     }
 }

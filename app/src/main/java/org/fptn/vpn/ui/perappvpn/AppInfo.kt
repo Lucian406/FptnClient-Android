@@ -20,14 +20,12 @@
 
 package org.fptn.vpn.ui.perappvpn
 
-import android.graphics.drawable.Drawable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 class AppInfo(val packageName: String) {
     var label: String = ""
-    var icon: Drawable? = null
 
     // Backed by Compose state (not a plain var) so toggling one app re-renders just its
     // own row's Switch, without relying on the list being rebuilt with a new AppInfo identity.

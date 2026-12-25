@@ -90,14 +90,17 @@ public final class DomainListIndex {
     private static final int FLAG_GLOBAL = 4;
     private static final int FLAG_UNICODE = 8;
 
-    private static final Object[] LOCKS = {new Object(), new Object()};
-    private static final AtomicReferenceArray<DomainListIndex> CACHE = new AtomicReferenceArray<>(2);
-    private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(2);
+    // Slot 0: blacklist, slot 1: custom split-tunnel list, slot 2: built-in split-tunnel default.
+    private static final int DEFAULT_SPLIT_TUNNEL_SLOT = 2;
+    private static final Object[] LOCKS = {new Object(), new Object(), new Object()};
+    private static final AtomicReferenceArray<DomainListIndex> CACHE = new AtomicReferenceArray<>(3);
+    private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(3);
 
-    private static final DomainListIndex EMPTY = new DomainListIndex(null, 0, 0, 0, 0, 0, 0,
+    private static final DomainListIndex EMPTY = new DomainListIndex(null, null, 0L, 0L, 0, 0, 0, 0,
             false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     private final ByteBuffer buf;
+    private final String sourceName;
     private final long sourceSize;
     private final long sourceMtime;
     private final int exactCount;
@@ -116,7 +119,7 @@ public final class DomainListIndex {
     private final int unicodeOffsetsOffset;
     private final int unicodeBlobOffset;
 
-    private DomainListIndex(ByteBuffer buf, long sourceSize, long sourceMtime,
+    private DomainListIndex(ByteBuffer buf, String sourceName, long sourceSize, long sourceMtime,
                             int exactCount, int wildcardCount, int unicodeCount,
                             int unboundedCount, boolean hasUnicode,
                             int exactOffset, int recordsOffset, int offsetsOffset,
@@ -124,6 +127,7 @@ public final class DomainListIndex {
                             int unicodePatternIndexOffset, int unicodeOffsetsOffset,
                             int unicodeBlobOffset, int keyedCount) {
         this.buf = buf;
+        this.sourceName = sourceName;
         this.sourceSize = sourceSize;
         this.sourceMtime = sourceMtime;
         this.exactCount = exactCount;
@@ -151,6 +155,14 @@ public final class DomainListIndex {
         int slot = id.ordinal();
         GENERATIONS.incrementAndGet(slot);
         CACHE.set(slot, null);
+        if (id == DomainListStore.ListId.SPLIT_TUNNEL) {
+            invalidateDefaultSplitTunnel();
+        }
+    }
+
+    public static void invalidateDefaultSplitTunnel() {
+        GENERATIONS.incrementAndGet(DEFAULT_SPLIT_TUNNEL_SLOT);
+        CACHE.set(DEFAULT_SPLIT_TUNNEL_SLOT, null);
     }
 
     /**
@@ -163,27 +175,13 @@ public final class DomainListIndex {
         DomainListStore.ensureMigrated(context);
         File raw = DomainListStore.listFile(context, id);
         if (raw.exists()) {
-            long size = raw.length();
-            long mtime = raw.lastModified();
-            DomainListIndex cached = CACHE.get(slot);
-            if (cached != null && cached.sourceSize == size && cached.sourceMtime == mtime) {
-                return cached;
-            }
-            synchronized (LOCKS[slot]) {
-                int generation = GENERATIONS.get(slot);
-                cached = CACHE.get(slot);
-                if (cached != null && cached.sourceSize == size && cached.sourceMtime == mtime) {
-                    return cached;
-                }
-                File indexFile = DomainListStore.indexFile(context, id);
-                DomainListIndex loaded = tryMap(indexFile, size, mtime);
-                if (loaded == null) {
-                    loaded = buildFromFile(raw, size, mtime, indexFile);
-                }
-                if (GENERATIONS.get(slot) == generation) {
-                    CACHE.set(slot, loaded);
-                }
-                return loaded;
+            return loadOrBuildFromFile(context, slot, raw, DomainListStore.indexFile(context, id));
+        }
+        if (id == DomainListStore.ListId.SPLIT_TUNNEL) {
+            File def = DomainListStore.ensureDefaultFile(context, id);
+            if (def != null && def.exists()) {
+                return loadOrBuildFromFile(context, DEFAULT_SPLIT_TUNNEL_SLOT, def,
+                        DomainListStore.defaultIndexFile(context, id));
             }
         }
         String def = DomainListStore.defaultText(context, id);
@@ -204,6 +202,46 @@ public final class DomainListIndex {
             }
             return built;
         }
+    }
+
+    /** Compiled index for the built-in split-tunnel default list (materialized raw file). */
+    public static DomainListIndex loadDefaultSplitTunnel(Context context) {
+        File def = DomainListStore.ensureDefaultFile(context, DomainListStore.ListId.SPLIT_TUNNEL);
+        if (def == null || !def.exists()) {
+            return EMPTY;
+        }
+        return loadOrBuildFromFile(context, DEFAULT_SPLIT_TUNNEL_SLOT, def,
+                DomainListStore.defaultIndexFile(context, DomainListStore.ListId.SPLIT_TUNNEL));
+    }
+
+    private static DomainListIndex loadOrBuildFromFile(Context context, int slot, File raw, File indexFile) {
+        long size = raw.length();
+        long mtime = raw.lastModified();
+        String sourceName = raw.getName();
+        DomainListIndex cached = CACHE.get(slot);
+        if (cached != null && cached.matchesSource(size, mtime, sourceName)) {
+            return cached;
+        }
+        synchronized (LOCKS[slot]) {
+            int generation = GENERATIONS.get(slot);
+            cached = CACHE.get(slot);
+            if (cached != null && cached.matchesSource(size, mtime, sourceName)) {
+                return cached;
+            }
+            DomainListIndex loaded = tryMap(indexFile, size, mtime, sourceName);
+            if (loaded == null) {
+                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName);
+            }
+            if (GENERATIONS.get(slot) == generation) {
+                CACHE.set(slot, loaded);
+            }
+            return loaded;
+        }
+    }
+
+    private boolean matchesSource(long size, long mtime, String name) {
+        return sourceSize == size && sourceMtime == mtime
+                && (sourceName == null ? name == null : sourceName.equals(name));
     }
 
     public int exactCount() {
@@ -1020,7 +1058,8 @@ public final class DomainListIndex {
         dos.flush();
     }
 
-    private static DomainListIndex buildFromFile(File raw, long size, long mtime, File indexFile) {
+    private static DomainListIndex buildFromFile(File raw, long size, long mtime, File indexFile,
+                                                 String sourceName) {
         long startedAt = System.currentTimeMillis();
         try {
             Built built;
@@ -1035,17 +1074,17 @@ public final class DomainListIndex {
                 indexFile.delete();
                 if (!tmp.renameTo(indexFile)) {
                     tmp.delete();
-                    return fromBuiltInMemory(built);
+                    return fromBuiltInMemory(built, sourceName);
                 }
             }
-            DomainListIndex mapped = tryMap(indexFile, size, mtime);
+            DomainListIndex mapped = tryMap(indexFile, size, mtime, sourceName);
             if (mapped != null) {
                 XLog.tag(TAG).i("Built %s index [exact=%d, wildcards=%d, ms=%d]",
                         raw.getName(), built.exactCount, built.wildcardCount,
                         System.currentTimeMillis() - startedAt);
                 return mapped;
             }
-            return fromBuiltInMemory(built);
+            return fromBuiltInMemory(built, sourceName);
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             XLog.tag(TAG).w("Failed to build index for %s: %s", raw.getName(), e.getMessage());
             return EMPTY;
@@ -1056,39 +1095,40 @@ public final class DomainListIndex {
         try {
             Built built = readRules(
                     new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), -1, fingerprint);
-            return fromBuiltInMemory(built);
+            return fromBuiltInMemory(built, null);
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             XLog.tag(TAG).w("Failed to build default index: %s", e.getMessage());
             return EMPTY;
         }
     }
 
-    private static DomainListIndex fromBuiltInMemory(Built built) {
+    private static DomainListIndex fromBuiltInMemory(Built built, String sourceName) {
         try {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             writeIndex(bos, built);
             DomainListIndex index = fromBuffer(ByteBuffer.wrap(bos.toByteArray()),
-                    built.sourceSize, built.sourceMtime);
+                    built.sourceSize, built.sourceMtime, sourceName);
             return index != null ? index : EMPTY;
         } catch (IOException e) {
             return EMPTY;
         }
     }
 
-    private static DomainListIndex tryMap(File indexFile, long size, long mtime) {
+    private static DomainListIndex tryMap(File indexFile, long size, long mtime, String sourceName) {
         if (!indexFile.exists() || indexFile.length() < HEADER_SIZE) {
             return null;
         }
         try (RandomAccessFile raf = new RandomAccessFile(indexFile, "r")) {
             long length = raf.length();
             MappedByteBuffer mapped = raf.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, length);
-            return fromBuffer(mapped, size, mtime);
+            return fromBuffer(mapped, size, mtime, sourceName);
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
-    private static DomainListIndex fromBuffer(ByteBuffer buf, long expectedSize, long expectedMtime) {
+    private static DomainListIndex fromBuffer(ByteBuffer buf, long expectedSize, long expectedMtime,
+                                              String sourceName) {
         if (buf.capacity() < HEADER_SIZE) {
             return null;
         }
@@ -1154,7 +1194,7 @@ public final class DomainListIndex {
         if (unicodeBlobLength < 0 || unicodeBlobOffsetL + unicodeBlobLength > buf.capacity()) {
             return null;
         }
-        return new DomainListIndex(buf, sourceSize, sourceMtime,
+        return new DomainListIndex(buf, sourceName, sourceSize, sourceMtime,
                 exactCount, wildcardCount, unicodeCount, unboundedCount,
                 (flags & 1) != 0,
                 exactOffset, recordsOffset,
