@@ -52,6 +52,7 @@ import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.IPPacket;
 import org.fptn.vpn.network.DirectDnsResolver;
 import org.fptn.vpn.network.Splitter;
+import org.fptn.vpn.network.TcpDnsProxy;
 import org.fptn.vpn.network.TrafficPolicy;
 import org.fptn.vpn.services.websocket.DnsServers;
 import org.fptn.vpn.services.websocket.WebSocketAlreadyShutdownException;
@@ -156,6 +157,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final Map<Integer, Long> bypassAddresses; // outlives reconnects
     private final DirectDnsResolver directDnsResolver;
     private volatile Splitter splitter;
+    private volatile TcpDnsProxy tcpDnsProxy;
     private final String customDnsIpv4; // null when custom DNS is disabled
 
     private List<String> allowedPackages;
@@ -226,6 +228,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 splitter = new Splitter(trafficPolicy.splitTunnelDomains(), bypassAddresses, this,
                         trafficPolicy.ipRoutingPolicy(), trafficPolicy.hasQuicRejectRules(),
                         trafficPolicy);
+            }
+            if (directDnsResolver != null) {
+                tcpDnsProxy = new TcpDnsProxy(this, trafficPolicy, directDnsResolver,
+                        this::sendPacketToVpn);
             }
 
             setupTun();
@@ -303,7 +309,11 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 if (packet.isOk() && splitter != null && splitter.isVpnProxyFlow(packet)) {
                     uploadRate.update(length);
                     totalUploadBytes.addAndGet(length);
-                    webSocketClient.send(byteBuffer, length);
+                    sendPacketToVpn(byteBuffer, length);
+                    continue;
+                }
+                if (packet.isOk() && tcpDnsProxy != null && packet.isTcp()
+                        && tcpDnsProxy.handleOutbound(packet)) {
                     continue;
                 }
                 if (packet.isOk() && trafficPolicy != null) {
@@ -427,7 +437,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 // If WebSocket isn't started (reconnecting), send() silently drops the packet.
                 // No blocking/waiting on the native layer's reconnect state; the read loop
                 // keeps draining the TUN interface regardless.
-                webSocketClient.send(byteBuffer, length);
+                sendPacketToVpn(byteBuffer, length);
 
             }
         } catch (IOException ex) {
@@ -582,6 +592,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 vpnInterface = null;
             }
         }
+        if (tcpDnsProxy != null) {
+            tcpDnsProxy.close();
+            tcpDnsProxy = null;
+        }
         if (splitter != null) {
             splitter.close();
             splitter = null;
@@ -714,6 +728,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 IPPacket packet = new IPPacket(data, data.length);
                 if (packet.isOk() && packet.isIpv4() && trafficPolicy != null
                         && trafficPolicy.isBlockedInbound(packet.getSourceIpv4())) {
+                    continue;
+                }
+                if (packet.isOk() && tcpDnsProxy != null && tcpDnsProxy.handleInbound(packet)) {
                     continue;
                 }
                 if (packet.isOk() && splitter != null) {
@@ -860,6 +877,12 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             stream.write(packet);
         } catch (IOException e) {
             XLog.tag(TAG).w("[id=%d] Failed to write relay packet to TUN: %s", connectionId, e.getMessage());
+        }
+    }
+
+    private void sendPacketToVpn(byte[] packet, int length) {
+        synchronized (webSocketClient) {
+            webSocketClient.send(packet, length);
         }
     }
 

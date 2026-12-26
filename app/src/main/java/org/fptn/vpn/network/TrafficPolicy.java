@@ -124,6 +124,26 @@ public final class TrafficPolicy {
         return evaluate(blacklistDomain, blockedIp, hasDomain, RoutingDecision.BLOCK);
     }
 
+    /**
+     * Domain-only decision for DNS queries (UDP and TCP). IP rules are not
+     * applied because the destination is the DNS server, not the queried host.
+     */
+    public RoutingDecision decideDnsDomain(String domain) {
+        if (domain == null || domain.isEmpty()) {
+            return RoutingDecision.DEFAULT;
+        }
+        // DomainBlocker.shouldBlockDomain already applies mode priority (split-tunnel
+        // bypass wins only when split tunnel has priority) and encrypted-DNS rules,
+        // so this matches the UDP DNS path exactly.
+        if (domainBlocker != null && domainBlocker.shouldBlockDomain(domain)) {
+            return RoutingDecision.BLOCK;
+        }
+        if (splitTunnelDomains != null && splitTunnelDomains.matches(domain)) {
+            return RoutingDecision.DIRECT;
+        }
+        return RoutingDecision.DEFAULT;
+    }
+
     private RoutingDecision evaluate(boolean domainMatch, boolean ipMatch, boolean domainKnown,
                                      RoutingDecision decision) {
         if (!domainKnown) {

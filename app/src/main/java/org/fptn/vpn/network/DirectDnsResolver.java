@@ -120,7 +120,7 @@ public final class DirectDnsResolver {
         }
     }
 
-    private InetAddress pickServer() {
+    InetAddress pickServer() {
         long now = System.currentTimeMillis();
         if (now < dnsServersExpiry && !dnsServers.isEmpty()) {
             return dnsServers.get(0);

@@ -236,6 +236,90 @@ public final class IPPacket {
         return name.isEmpty() ? null : name.toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Parses the question name of a DNS-over-TCP query message (the 2-byte TCP
+     * length prefix is not included in {@code offset}/{@code length}).
+     */
+    public static String parseDnsQueryDomain(byte[] data, int offset, int length) {
+        if (!isDnsQueryMessage(data, offset, length)) {
+            return null;
+        }
+        int[] cursor = {offset + DNS_HEADER};
+        String name = parseName(data, offset, offset + length, cursor);
+        return name.isEmpty() ? null : name.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Returns the end offset (exclusive) of the question section of a DNS query
+     * message, or -1 when the message is malformed.
+     */
+    public static int parseDnsQuestionEnd(byte[] data, int offset, int length) {
+        if (!isDnsQueryMessage(data, offset, length)) {
+            return -1;
+        }
+        int[] cursor = {offset + DNS_HEADER};
+        parseName(data, offset, offset + length, cursor);
+        int end = cursor[0] + 4;
+        return end <= offset + length ? end : -1;
+    }
+
+    /** Returns the QTYPE of a DNS query message, or 0 when unavailable. */
+    public static int parseDnsQueryType(byte[] data, int offset, int length) {
+        int end = parseDnsQuestionEnd(data, offset, length);
+        return end < 0 ? 0 : u16At(data, end - 4);
+    }
+
+    private static boolean isDnsQueryMessage(byte[] data, int offset, int length) {
+        if (data == null || offset < 0 || length < DNS_HEADER + 5
+                || offset + length > data.length) {
+            return false;
+        }
+        if ((data[offset + 2] & DNS_FLAG_RESPONSE) != 0) {
+            return false;
+        }
+        return u16At(data, offset + 4) > 0;
+    }
+
+    private static String parseName(byte[] data, int base, int end, int[] cursor) {
+        StringBuilder name = new StringBuilder();
+        boolean jumped = false;
+        int position = cursor[0];
+        for (int i = 0; i < MAX_LABELS && position < end; i++) {
+            int labelLength = u8At(data, position);
+            if (labelLength == 0) {
+                if (!jumped) {
+                    cursor[0] = position + 1;
+                }
+                break;
+            }
+            if ((labelLength & 0xC0) == 0xC0) {
+                if (position + 2 > end) {
+                    break;
+                }
+                if (!jumped) {
+                    cursor[0] = position + 2;
+                }
+                jumped = true;
+                position = base + (((labelLength & 0x3F) << 8) | u8At(data, position + 1));
+                if (position < base || position >= end) {
+                    break;
+                }
+                continue;
+            }
+            position++;
+            if (position + labelLength > end) {
+                break;
+            }
+            if (name.length() > 0) {
+                name.append('.');
+            }
+            for (int j = 0; j < labelLength; j++) {
+                name.append((char) u8At(data, position++));
+            }
+        }
+        return name.toString();
+    }
+
     public List<InetAddress> getDnsAddresses() {
         if (!isDnsResponse()) {
             return Collections.emptyList();
@@ -409,6 +493,64 @@ public final class IPPacket {
 
         writeU16(out, tcp + 16, checksum(
                 pseudoHeaderSum(out, request.version, IpProtocol.TCP.getNumber(), tcpLength + payloadLength)
+                        + sum(out, tcp, tcpLength + payloadLength)));
+        return out;
+    }
+
+    /**
+     * Builds a TCP packet from scratch (not a reply to an existing packet).
+     * Used by the TCP DNS proxy to talk to the VPN DNS server through the
+     * tunnel without relying on a local socket routed through the VPN.
+     */
+    public static byte[] buildTcpRequest(InetAddress source, InetAddress destination,
+            int sourcePort, int destinationPort, long seq, long ack, int flags, int window,
+            byte[] payload, int payloadOffset, int payloadLength) {
+        byte[] sourceBytes = source.getAddress();
+        byte[] destinationBytes = destination.getAddress();
+        boolean ipv6 = sourceBytes.length == 16;
+        int ipLength = ipv6 ? 40 : 20;
+        boolean withMss = (flags & FLAG_SYN) != 0;
+        int tcpLength = TCP_MIN_HEADER + (withMss ? 4 : 0);
+        byte[] out = new byte[ipLength + tcpLength + payloadLength];
+
+        if (ipv6) {
+            out[0] = 0x60;
+            writeU16(out, 4, tcpLength + payloadLength);
+            out[6] = (byte) IpProtocol.TCP.getNumber();
+            out[7] = DEFAULT_HOP_LIMIT;
+            System.arraycopy(sourceBytes, 0, out, 8, 16);
+            System.arraycopy(destinationBytes, 0, out, 24, 16);
+        } else {
+            out[0] = 0x45;
+            writeU16(out, 2, out.length);
+            out[6] = 0x40;
+            out[8] = DEFAULT_HOP_LIMIT;
+            out[9] = (byte) IpProtocol.TCP.getNumber();
+            System.arraycopy(sourceBytes, 0, out, 12, 4);
+            System.arraycopy(destinationBytes, 0, out, 16, 4);
+            writeU16(out, 10, checksum(sum(out, 0, ipLength)));
+        }
+
+        int tcp = ipLength;
+        writeU16(out, tcp, sourcePort);
+        writeU16(out, tcp + 2, destinationPort);
+        writeU32(out, tcp + 4, seq);
+        writeU32(out, tcp + 8, ack);
+        out[tcp + 12] = (byte) ((tcpLength / 4) << 4);
+        out[tcp + 13] = (byte) flags;
+        writeU16(out, tcp + 14, window);
+        if (withMss) {
+            out[tcp + TCP_MIN_HEADER] = 0x02;
+            out[tcp + TCP_MIN_HEADER + 1] = 0x04;
+            writeU16(out, tcp + TCP_MIN_HEADER + 2, DEFAULT_MSS);
+        }
+        if (payloadLength > 0) {
+            System.arraycopy(payload, payloadOffset, out, tcp + tcpLength, payloadLength);
+        }
+
+        IpVersion version = ipv6 ? IpVersion.V6 : IpVersion.V4;
+        writeU16(out, tcp + 16, checksum(
+                pseudoHeaderSum(out, version, IpProtocol.TCP.getNumber(), tcpLength + payloadLength)
                         + sum(out, tcp, tcpLength + payloadLength)));
         return out;
     }
