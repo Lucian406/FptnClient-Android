@@ -233,11 +233,16 @@ public class DomainBlocker {
         return !(splitTunnelPriority && bypassIndex != null && bypassIndex.matchesNormalized(d));
     }
 
-    /** True when any blocking rule set is non-empty (used for QUIC fallback). */
+    /** True when any blocking rule set is non-empty. */
     public boolean hasBlockingRules() {
         return !blockedDomains.isEmpty()
                 || (detectorIndex != null && !detectorIndex.isEmpty())
-                || (userBlockedIndex != null && !userBlockedIndex.isEmpty());
+                || hasUserBlockingRules();
+    }
+
+    /** True when the user blacklist itself has at least one rule. */
+    public boolean hasUserBlockingRules() {
+        return userBlockedIndex != null && !userBlockedIndex.isEmpty();
     }
 
     private static Set<String> loadBlocklist(Context context) {

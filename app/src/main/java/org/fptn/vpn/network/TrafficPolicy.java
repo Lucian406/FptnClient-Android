@@ -117,9 +117,20 @@ public final class TrafficPolicy {
         return ipRoutingPolicy.decide(ipv4) == RoutingDecision.BLOCK;
     }
 
-    public boolean hasDomainRules() {
-        return (splitTunnelDomains != null && !splitTunnelDomains.isEmpty())
-                || (domainBlocker != null && domainBlocker.hasBlockingRules());
+    public boolean hasSplitTunnelDomainRules() {
+        return splitTunnelDomains != null && !splitTunnelDomains.isEmpty();
+    }
+
+    public boolean hasUserBlacklistRules() {
+        return domainBlocker != null && domainBlocker.hasUserBlockingRules();
+    }
+
+    /**
+     * True when unknown QUIC flows must be rejected so the client falls back
+     * to TCP and its SNI can be checked against split-tunnel or blacklist rules.
+     */
+    public boolean hasQuicRejectRules() {
+        return hasSplitTunnelDomainRules() || hasUserBlacklistRules();
     }
 
     public boolean hasDirectIpRules() {

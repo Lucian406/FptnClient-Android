@@ -218,11 +218,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             sendConnectionStateToService(ConnectionState.CONNECTING);
 
             if (trafficPolicy != null
-                    && ((trafficPolicy.splitTunnelDomains() != null
-                            && !trafficPolicy.splitTunnelDomains().isEmpty())
-                        || trafficPolicy.hasDirectIpRules())) {
+                    && (trafficPolicy.hasQuicRejectRules() || trafficPolicy.hasDirectIpRules())) {
                 splitter = new Splitter(trafficPolicy.splitTunnelDomains(), bypassAddresses, this,
-                        trafficPolicy.ipRoutingPolicy(), trafficPolicy.hasDomainRules());
+                        trafficPolicy.ipRoutingPolicy(), trafficPolicy.hasQuicRejectRules());
             }
 
             setupTun();
