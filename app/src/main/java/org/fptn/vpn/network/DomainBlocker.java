@@ -25,7 +25,7 @@ import android.content.res.Resources;
 
 import com.elvishew.xlog.XLog;
 import org.fptn.vpn.R;
-import org.fptn.vpn.enums.DomainRulePriority;
+import org.fptn.vpn.enums.ModePriority;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -66,10 +66,10 @@ public class DomainBlocker {
 
     public DomainBlocker(Context context, boolean adBlockEnabled, DomainListIndex userBlacklist,
                          boolean blockDetectorDomains, boolean advancedModeEnabled,
-                         DomainListIndex bypassIndex, DomainRulePriority priority) {
+                         DomainListIndex bypassIndex, ModePriority modePriority) {
         this.advancedModeEnabled = advancedModeEnabled;
         this.bypassIndex = bypassIndex;
-        this.splitTunnelPriority = priority == DomainRulePriority.SPLIT_TUNNEL;
+        this.splitTunnelPriority = modePriority == ModePriority.SPLIT_TUNNEL;
         blockedDomains = adBlockEnabled ? loadBlocklist(context) : Collections.emptySet();
         allowedDomains = new HashSet<>();
         List<DomainWildcard> allowedWildcardList = new ArrayList<>();
@@ -173,7 +173,7 @@ public class DomainBlocker {
             return null;
         }
         final String domain = packet.getDnsDomain();
-        if (domain == null || !isDomainBlocked(domain)) {
+        if (domain == null || !shouldBlockDomain(domain)) {
             return null;
         }
 
@@ -186,32 +186,14 @@ public class DomainBlocker {
         };
     }
 
-    public byte[] blockBySni(IPPacket packet) {
-        String sni = packet.getSni();
-        if (sni == null || !isDomainBlocked(sni)) {
-            return null;
-        }
-        XLog.tag(TAG).i("Blocked TLS connection [sni=%s]", sni);
-        return IPPacket.buildTcp(packet, packet.getAcknowledgment(),
-                packet.getSequence() + packet.getPayloadLength(),
-                IPPacket.FLAG_RST | IPPacket.FLAG_ACK, 0, null, 0, 0);
-    }
-
-    // Checks domain, all parent domains, AND the bare TLD against the rules.
-    // e.g. "sub.ads.example.com" matches if "ads.example.com", "example.com",
-    // or (advanced mode) "com" is blocked.
-    // Per level the order is: user rule → built-in allowlist → built-in
-    // blocklist. The most specific rule wins, but the user always wins the
-    // tie: the blacklist exists to block, so no built-in list may veto it.
-    private boolean isDomainBlocked(String domain) {
+    /**
+     * True when the domain matches any blocking rule (user blacklist, ad-block
+     * feed, detector list or allowlist override). Split-tunnel priority is not
+     * applied here; callers combine this with the split-tunnel domain index.
+     */
+    public boolean isBlacklisted(String domain) {
         String d = normalizeDomain(domain);
         if (d == null) return false;
-        // Split-tunnel priority: a domain explicitly routed outside the VPN must
-        // not be blocked by the blacklist/ad-block lists, otherwise the bypass
-        // rule could never win.
-        if (splitTunnelPriority && bypassIndex != null && bypassIndex.matchesNormalized(d)) {
-            return false;
-        }
         // Phase 1: exact walk, most-specific level first
         String suffix = d;
         while (suffix.indexOf('.') >= 0) {
@@ -234,6 +216,28 @@ public class DomainBlocker {
             if (detectorIndex != null && detectorIndex.matchesWildcard(d)) return true;
         }
         return false;
+    }
+
+    /**
+     * DNS-query blocking decision: a split-tunnel domain wins over the blacklist
+     * only when the split-tunnel mode has priority.
+     */
+    public boolean shouldBlockDomain(String domain) {
+        if (!isBlacklisted(domain)) {
+            return false;
+        }
+        String d = normalizeDomain(domain);
+        if (d == null) {
+            return false;
+        }
+        return !(splitTunnelPriority && bypassIndex != null && bypassIndex.matchesNormalized(d));
+    }
+
+    /** True when any blocking rule set is non-empty (used for QUIC fallback). */
+    public boolean hasBlockingRules() {
+        return !blockedDomains.isEmpty()
+                || (detectorIndex != null && !detectorIndex.isEmpty())
+                || (userBlockedIndex != null && !userBlockedIndex.isEmpty());
     }
 
     private static Set<String> loadBlocklist(Context context) {

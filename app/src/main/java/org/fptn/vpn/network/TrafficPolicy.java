@@ -1,0 +1,144 @@
+/*
+ * FPTN Android Client
+ * Copyright (C) 2026  Skokov Stanislav, Enin Sergey
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Website: https://fptn.org
+ */
+
+package org.fptn.vpn.network;
+
+import org.fptn.vpn.enums.DomainCheckStrategy;
+import org.fptn.vpn.enums.ModePriority;
+import org.fptn.vpn.enums.RoutingDecision;
+import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
+
+/**
+ * Combines the two user modes and the domain-check strategy into one decision.
+ *
+ * <p>Mode priority orders the modes: the higher-priority mode's rules are
+ * checked first (both its domain rule and its IP rule). The domain-check
+ * strategy only orders the rules inside each mode:
+ * <ul>
+ *   <li>{@link DomainCheckStrategy#DOMAIN_ONLY}: for connections with a known
+ *       domain only domain rules are checked; IP rules apply to IP literals;</li>
+ *   <li>{@link DomainCheckStrategy#DOMAIN_THEN_IP}: within each mode the
+ *       domain rule is checked before the IP rule;</li>
+ *   <li>{@link DomainCheckStrategy#ALWAYS_IP}: within each mode the IP rule is
+ *       checked before the domain rule.</li>
+ * </ul>
+ */
+public final class TrafficPolicy {
+    private final DomainBlocker domainBlocker;
+    private final DomainListIndex splitTunnelDomains;
+    private final IpRoutingPolicy ipRoutingPolicy;
+    private final ModePriority modePriority;
+    private final DomainCheckStrategy domainCheckStrategy;
+
+    public TrafficPolicy(DomainBlocker domainBlocker,
+                         DomainListIndex splitTunnelDomains,
+                         IpRoutingPolicy ipRoutingPolicy,
+                         ModePriority modePriority,
+                         DomainCheckStrategy domainCheckStrategy) {
+        this.domainBlocker = domainBlocker;
+        this.splitTunnelDomains = splitTunnelDomains;
+        this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
+        this.modePriority = modePriority != null ? modePriority : ModePriority.BLACKLIST;
+        this.domainCheckStrategy = domainCheckStrategy != null
+                ? domainCheckStrategy : DomainCheckStrategy.DOMAIN_THEN_IP;
+    }
+
+    public RoutingDecision decide(String domain, int ipv4, boolean hasDomain,
+                                  boolean splitTunnelDomainHint) {
+        boolean domainKnown = hasDomain || splitTunnelDomainHint;
+        boolean blacklistDomain = hasDomain && domainBlocker != null
+                && domainBlocker.isBlacklisted(domain);
+        boolean splitTunnelDomain = splitTunnelDomainHint
+                || (hasDomain && splitTunnelDomains != null && splitTunnelDomains.matches(domain));
+        boolean blockedIp = ipRoutingPolicy.containsBlocked(ipv4);
+        boolean directIp = ipRoutingPolicy.containsDirect(ipv4);
+
+        if (modePriority == ModePriority.BLACKLIST) {
+            RoutingDecision decision = evaluate(blacklistDomain, blockedIp, domainKnown,
+                    RoutingDecision.BLOCK);
+            if (decision != RoutingDecision.DEFAULT) {
+                return decision;
+            }
+            return evaluate(splitTunnelDomain, directIp, domainKnown, RoutingDecision.DIRECT);
+        }
+
+        RoutingDecision decision = evaluate(splitTunnelDomain, directIp, domainKnown,
+                RoutingDecision.DIRECT);
+        if (decision != RoutingDecision.DEFAULT) {
+            return decision;
+        }
+        return evaluate(blacklistDomain, blockedIp, domainKnown, RoutingDecision.BLOCK);
+    }
+
+    private RoutingDecision evaluate(boolean domainMatch, boolean ipMatch, boolean domainKnown,
+                                     RoutingDecision decision) {
+        if (!domainKnown) {
+            return ipMatch ? decision : RoutingDecision.DEFAULT;
+        }
+        switch (domainCheckStrategy) {
+            case DOMAIN_ONLY:
+                return domainMatch ? decision : RoutingDecision.DEFAULT;
+            case DOMAIN_THEN_IP:
+                if (domainMatch) {
+                    return decision;
+                }
+                return ipMatch ? decision : RoutingDecision.DEFAULT;
+            case ALWAYS_IP:
+            default:
+                if (ipMatch) {
+                    return decision;
+                }
+                return domainMatch ? decision : RoutingDecision.DEFAULT;
+        }
+    }
+
+    public byte[] processDnsQuery(IPPacket packet) {
+        return domainBlocker != null ? domainBlocker.processPacket(packet) : null;
+    }
+
+    public boolean isBlockedInbound(int ipv4) {
+        return ipRoutingPolicy.decide(ipv4) == RoutingDecision.BLOCK;
+    }
+
+    public boolean hasDomainRules() {
+        return (splitTunnelDomains != null && !splitTunnelDomains.isEmpty())
+                || (domainBlocker != null && domainBlocker.hasBlockingRules());
+    }
+
+    public boolean hasDirectIpRules() {
+        return ipRoutingPolicy.hasDirect();
+    }
+
+    public DomainListIndex splitTunnelDomains() {
+        return splitTunnelDomains;
+    }
+
+    public IpRoutingPolicy ipRoutingPolicy() {
+        return ipRoutingPolicy;
+    }
+
+    public ModePriority modePriority() {
+        return modePriority;
+    }
+
+    public DomainCheckStrategy domainCheckStrategy() {
+        return domainCheckStrategy;
+    }
+}

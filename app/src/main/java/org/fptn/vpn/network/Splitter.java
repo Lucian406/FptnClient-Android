@@ -22,6 +22,7 @@ package org.fptn.vpn.network;
 
 import com.elvishew.xlog.XLog;
 
+import org.fptn.vpn.enums.RoutingDecision;
 import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
 
 import java.io.IOException;
@@ -59,6 +60,7 @@ public class Splitter {
     private final DomainListIndex domainIndex;
     private final Bridge bridge;
     private final IpRoutingPolicy ipRoutingPolicy;
+    private final boolean rejectUnknownQuicEnabled;
 
     private final Map<Integer, Long> addresses;
     private final Map<Long, TcpRelay> tcpFlows = new ConcurrentHashMap<>();
@@ -72,25 +74,34 @@ public class Splitter {
     public Splitter(DomainListIndex domainIndex,
                     Map<Integer, Long> addresses, Bridge bridge)
             throws IOException {
-        this(domainIndex, addresses, bridge, IpRoutingPolicy.empty());
+        this(domainIndex, addresses, bridge, IpRoutingPolicy.empty(), false);
     }
 
     public Splitter(DomainListIndex domainIndex,
                     Map<Integer, Long> addresses, Bridge bridge,
                     IpRoutingPolicy ipRoutingPolicy)
             throws IOException {
+        this(domainIndex, addresses, bridge, ipRoutingPolicy, false);
+    }
+
+    public Splitter(DomainListIndex domainIndex,
+                    Map<Integer, Long> addresses, Bridge bridge,
+                    IpRoutingPolicy ipRoutingPolicy,
+                    boolean rejectUnknownQuicEnabled)
+            throws IOException {
         this.domainIndex = domainIndex != null ? domainIndex : DomainListIndex.empty();
         this.addresses = addresses;
         this.bridge = bridge;
         this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
+        this.rejectUnknownQuicEnabled = rejectUnknownQuicEnabled;
         this.selector = Selector.open();
         this.ioThread = new Thread(this::runIoLoop, "splitter-io");
         this.ioThread.setDaemon(true);
         this.ioThread.start();
-        XLog.tag(TAG).i("Split tunneling enabled [rules=%d, knownAddresses=%d, directIps=%d, vpnIps=%d]",
+        XLog.tag(TAG).i("Split tunneling enabled [rules=%d, knownAddresses=%d, directIps=%d, blockedIps=%d]",
                 this.domainIndex.ruleCount(), addresses.size(),
                 this.ipRoutingPolicy.directIndex().ruleCount(),
-                this.ipRoutingPolicy.vpnIndex().ruleCount());
+                this.ipRoutingPolicy.blockedIndex().ruleCount());
     }
 
     public boolean handleOutbound(IPPacket packet) {
@@ -105,11 +116,11 @@ public class Splitter {
      * already computed by the caller for this packet, avoiding repeated binary
      * searches over the IP routing indexes.
      */
-    public boolean handleOutbound(IPPacket packet, IpRoutingPolicy.Decision decision) {
+    public boolean handleOutbound(IPPacket packet, RoutingDecision decision) {
         if (!packet.isIpv4()) {
             return false;
         }
-        IpRoutingPolicy.Decision effective = decision != null
+        RoutingDecision effective = decision != null
                 ? decision : ipRoutingPolicy.decide(packet.getDestinationIpv4());
         if (packet.isTcp()) {
             return handleTcp(packet, effective);
@@ -133,15 +144,14 @@ public class Splitter {
         }
     }
 
-    private boolean resetIfBypass(IPPacket packet, IpRoutingPolicy.Decision decision) {
-        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
+    private boolean resetIfBypass(IPPacket packet, RoutingDecision decision) {
+        if (decision != RoutingDecision.DIRECT) {
             return false;
         }
         String sni = packet.getSni();
-        if (!domainIndex.matches(sni)) {
-            return false;
+        if (sni != null && domainIndex.matches(sni)) {
+            remember(packet.getDestination(), sni, "sni");
         }
-        remember(packet.getDestination(), sni, "sni");
         bridge.toTun(IPPacket.buildTcp(packet, packet.getAcknowledgment(),
                 packet.getSequence() + packet.getPayloadLength(),
                 IPPacket.FLAG_RST | IPPacket.FLAG_ACK, 0, null, 0, 0));
@@ -194,8 +204,8 @@ public class Splitter {
         udpFlows.remove(flowKey);
     }
 
-    private boolean handleTcp(IPPacket packet, IpRoutingPolicy.Decision decision) {
-        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
+    private boolean handleTcp(IPPacket packet, RoutingDecision decision) {
+        if (decision == RoutingDecision.BLOCK) {
             return false;
         }
         long flowKey = flowKey(packet);
@@ -218,8 +228,8 @@ public class Splitter {
         return true;
     }
 
-    private boolean handleUdp(IPPacket packet, IpRoutingPolicy.Decision decision) {
-        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
+    private boolean handleUdp(IPPacket packet, RoutingDecision decision) {
+        if (decision == RoutingDecision.BLOCK) {
             return false;
         }
         long flowKey = flowKey(packet);
@@ -232,7 +242,7 @@ public class Splitter {
                 // into that site's session. Reject instead: the client falls back to TCP,
                 // where SYN/SNI routing makes the correct direct-vs-tunnel decision.
                 if (packet.getDestinationPort() == QUIC_UDP_PORT
-                        && !domainIndex.isEmpty()
+                        && rejectUnknownQuicEnabled
                         && rejectUnknownQuic(packet)) {
                     return true;
                 }
@@ -269,13 +279,17 @@ public class Splitter {
                 | packet.getDestinationPort();
     }
 
-    private boolean isBypass(int address, IpRoutingPolicy.Decision decision) {
-        if (decision == IpRoutingPolicy.Decision.VPN || decision == IpRoutingPolicy.Decision.BLOCK) {
+    private boolean isBypass(int address, RoutingDecision decision) {
+        if (decision == RoutingDecision.BLOCK) {
             return false;
         }
-        if (decision == IpRoutingPolicy.Decision.DIRECT) {
+        if (decision == RoutingDecision.DIRECT) {
             return true;
         }
+        return isKnownBypassAddress(address);
+    }
+
+    public boolean isKnownBypassAddress(int address) {
         Long expiry = addresses.get(address);
         if (expiry == null) {
             return false;
@@ -287,14 +301,18 @@ public class Splitter {
         return true;
     }
 
+    public void closeTcpFlow(IPPacket packet) {
+        TcpRelay relay = tcpFlows.remove(flowKey(packet));
+        if (relay != null) {
+            relay.close();
+        }
+    }
+
     private void remember(InetAddress address, String domain, String source) {
         if (!(address instanceof Inet4Address)) {
             return;
         }
         int key = toInt(address);
-        if (ipRoutingPolicy.decide(key) != IpRoutingPolicy.Decision.DEFAULT) {
-            return;
-        }
         long expiry = System.currentTimeMillis() + ADDRESS_TTL_MILLIS;
         if (addresses.replace(key, expiry) != null) {
             return;

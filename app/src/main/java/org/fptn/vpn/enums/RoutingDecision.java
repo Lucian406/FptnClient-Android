@@ -20,12 +20,9 @@
 
 package org.fptn.vpn.enums;
 
-/**
- * Which domain rule set wins when a domain matches both the user blacklist and
- * the split-tunnel bypass list. The default preserves the historical behavior:
- * the blacklist blocks first.
- */
-public enum DomainRulePriority {
-    BLACKLIST,
-    SPLIT_TUNNEL
+/** Final routing decision for one packet or connection. */
+public enum RoutingDecision {
+    DEFAULT,
+    DIRECT,
+    BLOCK
 }

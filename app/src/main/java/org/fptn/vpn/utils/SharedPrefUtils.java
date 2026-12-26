@@ -31,11 +31,11 @@ import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
-import org.fptn.vpn.enums.DomainRulePriority;
+import org.fptn.vpn.enums.DomainCheckStrategy;
+import org.fptn.vpn.enums.ModePriority;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
-import org.fptn.vpn.network.iprouting.IpRoutingPriority;
 
 import java.util.Objects;
 
@@ -333,20 +333,27 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.AD_BLOCK_ENABLED_PREF_KEY + " = " + enabled);
     }
 
-    /* Blacklist */
-    public static boolean getBlacklistEnabled(Context context) {
+    /* Blacklist mode */
+    public static boolean getBlacklistModeEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return getBooleanWithLegacyMigration(
-                sharedPreferences,
-                Constants.BLACKLIST_ENABLED_PREF_KEY,
-                Constants.LEGACY_DOMAIN_BLACKLIST_ENABLED_PREF_KEY,
-                false);
+        return sharedPreferences.getBoolean(Constants.BLACKLIST_MODE_ENABLED_PREF_KEY, false);
     }
 
-    public static void saveBlacklistEnabled(Context context, boolean enabled) {
+    public static void saveBlacklistModeEnabled(Context context, boolean enabled) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putBoolean(Constants.BLACKLIST_ENABLED_PREF_KEY, enabled).apply();
-        XLog.tag(TAG).d("Saved " + Constants.BLACKLIST_ENABLED_PREF_KEY + " = " + enabled);
+        sharedPreferences.edit().putBoolean(Constants.BLACKLIST_MODE_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.BLACKLIST_MODE_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static boolean getBlacklistDomainsRulesEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.BLACKLIST_DOMAINS_RULES_ENABLED_PREF_KEY, false);
+    }
+
+    public static void saveBlacklistDomainsRulesEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.BLACKLIST_DOMAINS_RULES_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.BLACKLIST_DOMAINS_RULES_ENABLED_PREF_KEY + " = " + enabled);
     }
 
     public static String getBlacklistDomains(Context context) {
@@ -558,10 +565,27 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.SHOW_TRAFFIC_IN_NOTIFICATION_PREF_KEY + " = " + show);
     }
 
-    /* Split tunneling for domains */
-    public static boolean getSplitTunnelDomainsEnabled(Context context) {
+    /* Split tunneling mode */
+    public static boolean getSplitTunnelModeEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getBoolean(Constants.SPLIT_TUNNEL_DOMAINS_PREF_KEY, true);
+        return sharedPreferences.getBoolean(Constants.SPLIT_TUNNEL_MODE_ENABLED_PREF_KEY, true);
+    }
+
+    public static void saveSplitTunnelModeEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.SPLIT_TUNNEL_MODE_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_MODE_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static boolean getSplitTunnelDomainsRulesEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.SPLIT_TUNNEL_DOMAINS_RULES_ENABLED_PREF_KEY, true);
+    }
+
+    public static void saveSplitTunnelDomainsRulesEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.SPLIT_TUNNEL_DOMAINS_RULES_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_DOMAINS_RULES_ENABLED_PREF_KEY + " = " + enabled);
     }
 
     public static boolean getSplitTunnelDomainsAdvancedModeEnabled(Context context) {
@@ -573,12 +597,6 @@ public class SharedPrefUtils {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putBoolean(Constants.SPLIT_TUNNEL_DOMAINS_ADVANCED_MODE_PREF_KEY, enabled).apply();
         XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_DOMAINS_ADVANCED_MODE_PREF_KEY + " = " + enabled);
-    }
-
-    public static void saveSplitTunnelDomainsEnabled(Context context, boolean enabled) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putBoolean(Constants.SPLIT_TUNNEL_DOMAINS_PREF_KEY, enabled).apply();
-        XLog.tag(TAG).d("Saved " + Constants.SPLIT_TUNNEL_DOMAINS_PREF_KEY + " = " + enabled);
     }
 
     /* IP routing lists */
@@ -593,20 +611,9 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_DIRECT_ENABLED_PREF_KEY + " = " + enabled);
     }
 
-    public static boolean getIpRoutingVpnEnabled(Context context) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getBoolean(Constants.IP_ROUTING_VPN_ENABLED_PREF_KEY, true);
-    }
-
-    public static void saveIpRoutingVpnEnabled(Context context, boolean enabled) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putBoolean(Constants.IP_ROUTING_VPN_ENABLED_PREF_KEY, enabled).apply();
-        XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_VPN_ENABLED_PREF_KEY + " = " + enabled);
-    }
-
     public static boolean getIpRoutingBlockedEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getBoolean(Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY, true);
+        return sharedPreferences.getBoolean(Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY, false);
     }
 
     public static void saveIpRoutingBlockedEnabled(Context context, boolean enabled) {
@@ -615,36 +622,40 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY + " = " + enabled);
     }
 
-    public static IpRoutingPriority getIpRoutingPriority(Context context) {
+    public static ModePriority getModePriority(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        String value = sharedPreferences.getString(Constants.IP_ROUTING_PRIORITY_PREF_KEY, null);
-        IpRoutingPriority priority = IpRoutingPriority.fromString(value);
-        return priority != null ? priority : IpRoutingPriority.DEFAULT;
-    }
-
-    public static void saveIpRoutingPriority(Context context, IpRoutingPriority priority) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        IpRoutingPriority value = priority != null ? priority : IpRoutingPriority.DEFAULT;
-        sharedPreferences.edit().putString(Constants.IP_ROUTING_PRIORITY_PREF_KEY, value.toPreferenceString()).apply();
-        XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_PRIORITY_PREF_KEY + " = " + value);
-    }
-
-    public static DomainRulePriority getDomainRulePriority(Context context) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        String name = sharedPreferences.getString(Constants.DOMAIN_RULE_PRIORITY_PREF_KEY, null);
-        for (DomainRulePriority value : DomainRulePriority.values()) {
+        String name = sharedPreferences.getString(Constants.MODE_PRIORITY_PREF_KEY, null);
+        for (ModePriority value : ModePriority.values()) {
             if (Objects.equals(name, value.name())) {
                 return value;
             }
         }
-        return DomainRulePriority.BLACKLIST;
+        return ModePriority.BLACKLIST;
     }
 
-    public static void saveDomainRulePriority(Context context, DomainRulePriority priority) {
+    public static void saveModePriority(Context context, ModePriority priority) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        DomainRulePriority value = priority != null ? priority : DomainRulePriority.BLACKLIST;
-        sharedPreferences.edit().putString(Constants.DOMAIN_RULE_PRIORITY_PREF_KEY, value.name()).apply();
-        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_RULE_PRIORITY_PREF_KEY + " = " + value);
+        ModePriority value = priority != null ? priority : ModePriority.BLACKLIST;
+        sharedPreferences.edit().putString(Constants.MODE_PRIORITY_PREF_KEY, value.name()).apply();
+        XLog.tag(TAG).d("Saved " + Constants.MODE_PRIORITY_PREF_KEY + " = " + value);
+    }
+
+    public static DomainCheckStrategy getDomainCheckStrategy(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        String name = sharedPreferences.getString(Constants.DOMAIN_CHECK_STRATEGY_PREF_KEY, null);
+        for (DomainCheckStrategy value : DomainCheckStrategy.values()) {
+            if (Objects.equals(name, value.name())) {
+                return value;
+            }
+        }
+        return DomainCheckStrategy.DOMAIN_THEN_IP;
+    }
+
+    public static void saveDomainCheckStrategy(Context context, DomainCheckStrategy strategy) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        DomainCheckStrategy value = strategy != null ? strategy : DomainCheckStrategy.DOMAIN_THEN_IP;
+        sharedPreferences.edit().putString(Constants.DOMAIN_CHECK_STRATEGY_PREF_KEY, value.name()).apply();
+        XLog.tag(TAG).d("Saved " + Constants.DOMAIN_CHECK_STRATEGY_PREF_KEY + " = " + value);
     }
 
     public static String getSplitTunnelDomainsDefault(Context context) {

@@ -20,99 +20,86 @@
 
 package org.fptn.vpn.network.iprouting;
 
+import org.fptn.vpn.enums.ModePriority;
+import org.fptn.vpn.enums.RoutingDecision;
+
 /**
- * Routing decision for an IPv4 destination address based on the three user
- * lists. The default precedence is Blocked > VPN > Direct, but the user can
- * choose any permutation of the enabled lists (see {@link IpRoutingPriority}).
+ * IP-only routing decision for an IPv4 destination address. There are two IP
+ * lists: Direct IP (split-tunnel mode) and Blocked IP (blacklist mode). When an
+ * address is in both lists, {@link ModePriority} decides which mode wins.
  */
 public final class IpRoutingPolicy {
-    public enum Decision {
-        DEFAULT,
-        DIRECT,
-        VPN,
-        BLOCK,
-    }
-
-    private static final IpRoutingPolicy EMPTY = new IpRoutingPolicy(null, null, null);
+    private static final IpRoutingPolicy EMPTY =
+            new IpRoutingPolicy(null, null, ModePriority.BLACKLIST);
 
     private final IpRoutingIndex directIndex;
-    private final IpRoutingIndex vpnIndex;
     private final IpRoutingIndex blockedIndex;
-    private final IpRoutingPriority priority;
+    private final ModePriority modePriority;
 
-    public IpRoutingPolicy(IpRoutingIndex directIndex, IpRoutingIndex vpnIndex, IpRoutingIndex blockedIndex) {
-        this(directIndex, vpnIndex, blockedIndex, IpRoutingPriority.DEFAULT);
+    public IpRoutingPolicy(IpRoutingIndex directIndex, IpRoutingIndex blockedIndex) {
+        this(directIndex, blockedIndex, ModePriority.BLACKLIST);
     }
 
-    public IpRoutingPolicy(IpRoutingIndex directIndex, IpRoutingIndex vpnIndex, IpRoutingIndex blockedIndex,
-                           IpRoutingPriority priority) {
+    public IpRoutingPolicy(IpRoutingIndex directIndex, IpRoutingIndex blockedIndex,
+                           ModePriority modePriority) {
         this.directIndex = directIndex != null ? directIndex : IpRoutingIndex.empty();
-        this.vpnIndex = vpnIndex != null ? vpnIndex : IpRoutingIndex.empty();
         this.blockedIndex = blockedIndex != null ? blockedIndex : IpRoutingIndex.empty();
-        this.priority = priority != null ? priority : IpRoutingPriority.DEFAULT;
+        this.modePriority = modePriority != null ? modePriority : ModePriority.BLACKLIST;
     }
 
     public static IpRoutingPolicy empty() {
         return EMPTY;
     }
 
-    public Decision decide(int ipv4) {
-        for (IpRoutingStore.ListId id : priority.order()) {
-            switch (id) {
-                case BLOCKED:
-                    if (blockedIndex.contains(ipv4)) {
-                        return Decision.BLOCK;
-                    }
-                    break;
-                case VPN:
-                    if (vpnIndex.contains(ipv4)) {
-                        return Decision.VPN;
-                    }
-                    break;
-                case DIRECT:
-                    if (directIndex.contains(ipv4)) {
-                        return Decision.DIRECT;
-                    }
-                    break;
+    public RoutingDecision decide(int ipv4) {
+        if (modePriority == ModePriority.BLACKLIST) {
+            if (blockedIndex.contains(ipv4)) {
+                return RoutingDecision.BLOCK;
+            }
+            if (directIndex.contains(ipv4)) {
+                return RoutingDecision.DIRECT;
+            }
+        } else {
+            if (directIndex.contains(ipv4)) {
+                return RoutingDecision.DIRECT;
+            }
+            if (blockedIndex.contains(ipv4)) {
+                return RoutingDecision.BLOCK;
             }
         }
-        return Decision.DEFAULT;
+        return RoutingDecision.DEFAULT;
     }
 
-    public IpRoutingPriority priority() {
-        return priority;
-    }
-
-    public boolean isBlocked(int ipv4) {
+    public boolean containsBlocked(int ipv4) {
         return blockedIndex.contains(ipv4);
     }
 
-    public boolean isVpn(int ipv4) {
-        return vpnIndex.contains(ipv4);
+    public boolean containsDirect(int ipv4) {
+        return directIndex.contains(ipv4);
+    }
+
+    public boolean isBlocked(int ipv4) {
+        return decide(ipv4) == RoutingDecision.BLOCK;
     }
 
     public boolean isDirect(int ipv4) {
-        return directIndex.contains(ipv4);
+        return decide(ipv4) == RoutingDecision.DIRECT;
     }
 
     public boolean hasDirect() {
         return !directIndex.isEmpty();
     }
 
-    public boolean hasVpn() {
-        return !vpnIndex.isEmpty();
-    }
-
     public boolean hasBlocked() {
         return !blockedIndex.isEmpty();
     }
 
-    public IpRoutingIndex directIndex() {
-        return directIndex;
+    public ModePriority modePriority() {
+        return modePriority;
     }
 
-    public IpRoutingIndex vpnIndex() {
-        return vpnIndex;
+    public IpRoutingIndex directIndex() {
+        return directIndex;
     }
 
     public IpRoutingIndex blockedIndex() {

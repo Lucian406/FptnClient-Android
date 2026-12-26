@@ -47,8 +47,8 @@ import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
- * Compiled, immutable lookup index for one IPv4 routing list (Direct IP, VPN IP
- * or Blocked IP). Built once from the raw list file and cached on disk as a
+ * Compiled, immutable lookup index for one IPv4 routing list (Direct IP or
+ * Blocked IP). Built once from the raw list file and cached on disk as a
  * binary file that is memory-mapped, so a list of millions of rules costs almost
  * no heap and loads in milliseconds on every connection.
  *
@@ -69,10 +69,10 @@ public final class IpRoutingIndex {
     private static final int HEADER_SIZE = 48;
     private static final int ENTRY_SIZE = 8;
 
-    // Slot 0: Direct IP, slot 1: VPN IP, slot 2: Blocked IP.
-    private static final Object[] LOCKS = {new Object(), new Object(), new Object()};
-    private static final AtomicReferenceArray<IpRoutingIndex> CACHE = new AtomicReferenceArray<>(3);
-    private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(3);
+    // Slot 0: Direct IP, slot 1: Blocked IP.
+    private static final Object[] LOCKS = {new Object(), new Object()};
+    private static final AtomicReferenceArray<IpRoutingIndex> CACHE = new AtomicReferenceArray<>(2);
+    private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(2);
 
     private static final IpRoutingIndex EMPTY =
             new IpRoutingIndex(null, null, 0L, 0L, 0, 0, 0);

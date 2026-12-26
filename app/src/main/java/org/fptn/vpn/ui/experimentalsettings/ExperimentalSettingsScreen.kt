@@ -60,7 +60,8 @@ import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.enums.ConnectionState
-import org.fptn.vpn.enums.DomainRulePriority
+import org.fptn.vpn.enums.DomainCheckStrategy
+import org.fptn.vpn.enums.ModePriority
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.services.vpn.FptnService
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
@@ -73,7 +74,6 @@ import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DomainListStore
-import org.fptn.vpn.network.iprouting.IpRoutingPriority
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.foundation.Canvas
@@ -172,15 +172,16 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveShowTrafficInNotification(context, false)
         SharedPrefUtils.saveShowTrafficChart(context, true)
         SharedPrefUtils.saveAdBlockEnabled(context, true)
-        SharedPrefUtils.saveBlacklistEnabled(context, false)
+        SharedPrefUtils.saveBlacklistModeEnabled(context, false)
+        SharedPrefUtils.saveBlacklistDomainsRulesEnabled(context, false)
         DomainListStore.resetToDefault(context, DomainListStore.ListId.BLACKLIST)
-        SharedPrefUtils.saveIpRoutingDirectEnabled(context, true)
-        SharedPrefUtils.saveIpRoutingVpnEnabled(context, true)
-        SharedPrefUtils.saveIpRoutingBlockedEnabled(context, true)
-        SharedPrefUtils.saveIpRoutingPriority(context, IpRoutingPriority.DEFAULT)
-        SharedPrefUtils.saveDomainRulePriority(context, DomainRulePriority.BLACKLIST)
+        SharedPrefUtils.saveIpRoutingBlockedEnabled(context, false)
+        SharedPrefUtils.saveModePriority(context, ModePriority.BLACKLIST)
+        SharedPrefUtils.saveDomainCheckStrategy(context, DomainCheckStrategy.DOMAIN_THEN_IP)
         IpRoutingStore.clear(context, IpRoutingStore.ListId.BLOCKED)
-        SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, true)
+        SharedPrefUtils.saveSplitTunnelModeEnabled(context, true)
+        SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, true)
+        SharedPrefUtils.saveIpRoutingDirectEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeIPEnabled(context, true)
         SharedPrefUtils.saveReconnectAttemptsCount(context, ATTEMPTS_COUNT_VALUES[2])

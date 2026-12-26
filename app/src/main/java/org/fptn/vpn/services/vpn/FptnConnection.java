@@ -40,7 +40,6 @@ import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.utils.AppExclusion;
 import org.fptn.vpn.utils.AppRuleStore;
-import org.fptn.vpn.network.DomainBlocker;
 import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionSubnets;
@@ -48,10 +47,11 @@ import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.ConnectionState;
 import org.fptn.vpn.enums.NetworkType;
 import org.fptn.vpn.enums.PerAppVpnMode;
+import org.fptn.vpn.enums.RoutingDecision;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.IPPacket;
 import org.fptn.vpn.network.Splitter;
-import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
+import org.fptn.vpn.network.TrafficPolicy;
 import org.fptn.vpn.services.websocket.DnsServers;
 import org.fptn.vpn.services.websocket.WebSocketAlreadyShutdownException;
 import org.fptn.vpn.services.websocket.WebSocketClientWrapper;
@@ -84,7 +84,6 @@ import inet.ipaddr.IPAddressString;
 import lombok.Getter;
 import lombok.Setter;
 
-import org.fptn.vpn.network.DomainListIndex;
 
 public class FptnConnection extends Thread implements Splitter.Bridge {
     private static final String TAG = FptnConnection.class.getSimpleName();
@@ -152,10 +151,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final PerAppVpnMode perAppVpnMode;
     private final AppRuleStore appRules;
     private final ConnectivityManager connectivityManager;
-    private final DomainBlocker domainBlocker; // null when ad blocking and domain blacklist are disabled
-    private final DomainListIndex bypassIndex; // null when split tunneling is off
+    private final TrafficPolicy trafficPolicy;
     private final Map<Integer, Long> bypassAddresses; // outlives reconnects
-    private final IpRoutingPolicy ipRoutingPolicy;
     private volatile Splitter splitter;
     private final String customDnsIpv4; // null when custom DNS is disabled
 
@@ -178,10 +175,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                           final AppRuleStore appRules,
                           final String preFetchedToken,
                           final ConnectivityManager connectivityManager,
-                          final DomainBlocker domainBlocker,
-                          final DomainListIndex bypassIndex,
+                          final TrafficPolicy trafficPolicy,
                           final Map<Integer, Long> bypassAddresses,
-                          final IpRoutingPolicy ipRoutingPolicy,
                           final String customDnsIpv4,
                           final DnsServers preFetchedDnsServers) {
         this.service = service;
@@ -192,10 +187,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         this.perAppVpnMode = perAppVpnMode;
         this.appRules = appRules;
         this.connectivityManager = connectivityManager;
-        this.domainBlocker = domainBlocker;
-        this.bypassIndex = bypassIndex;
+        this.trafficPolicy = trafficPolicy;
         this.bypassAddresses = bypassAddresses;
-        this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
         this.customDnsIpv4 = customDnsIpv4;
         this.maxReconnectCount = maxReconnectCount;
         this.fallbackThreshold = fallbackThreshold;
@@ -224,8 +217,12 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         try {
             sendConnectionStateToService(ConnectionState.CONNECTING);
 
-            if ((bypassIndex != null && !bypassIndex.isEmpty()) || ipRoutingPolicy.hasDirect()) {
-                splitter = new Splitter(bypassIndex, bypassAddresses, this, ipRoutingPolicy);
+            if (trafficPolicy != null
+                    && ((trafficPolicy.splitTunnelDomains() != null
+                            && !trafficPolicy.splitTunnelDomains().isEmpty())
+                        || trafficPolicy.hasDirectIpRules())) {
+                splitter = new Splitter(trafficPolicy.splitTunnelDomains(), bypassAddresses, this,
+                        trafficPolicy.ipRoutingPolicy(), trafficPolicy.hasDomainRules());
             }
 
             setupTun();
@@ -300,14 +297,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 int length = inputStream.read(byteBuffer);
 
                 IPPacket packet = new IPPacket(byteBuffer, length);
-                // Domain blocking runs before split-tunnel bypass. DomainBlocker
-                // itself honors the user's blacklist/split-tunnel priority, so a
-                // bypass-listed domain can win when split-tunnel priority is set.
-                if (packet.isOk() && domainBlocker != null) {
-                    byte[] blockedResponse = domainBlocker.processPacket(packet);
-                    if (blockedResponse == null) {
-                        blockedResponse = domainBlocker.blockBySni(packet);
-                    }
+                if (packet.isOk() && trafficPolicy != null) {
+                    byte[] blockedResponse = trafficPolicy.processDnsQuery(packet);
                     if (blockedResponse != null) {
                         if (outputStream != null) {
                             outputStream.write(blockedResponse);
@@ -316,30 +307,35 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     }
                 }
 
-                boolean forceTunnel = false;
-                IpRoutingPolicy.Decision routingDecision = IpRoutingPolicy.Decision.DEFAULT;
-                if (packet.isOk() && packet.isIpv4()) {
-                    routingDecision = ipRoutingPolicy.decide(packet.getDestinationIpv4());
-                    if (routingDecision == IpRoutingPolicy.Decision.BLOCK) {
-                        byte[] blockedResponse = buildBlockedIpResponse(packet);
+                if (packet.isOk() && packet.isIpv4() && trafficPolicy != null) {
+                    String sni = packet.getSni();
+                    boolean hasDomain = sni != null;
+                    boolean splitTunnelHint = !hasDomain && splitter != null
+                            && splitter.isKnownBypassAddress(packet.getDestinationIpv4());
+                    RoutingDecision routingDecision = trafficPolicy.decide(
+                            sni, packet.getDestinationIpv4(), hasDomain, splitTunnelHint);
+                    if (routingDecision == RoutingDecision.BLOCK) {
+                        if (hasDomain && splitter != null) {
+                            splitter.closeTcpFlow(packet);
+                        }
+                        byte[] blockedResponse = hasDomain
+                                ? buildTcpReset(packet) : buildBlockedIpResponse(packet);
                         if (blockedResponse != null && outputStream != null) {
                             outputStream.write(blockedResponse);
                         }
                         continue;
                     }
-                    if (routingDecision == IpRoutingPolicy.Decision.DIRECT) {
+                    if (routingDecision == RoutingDecision.DIRECT) {
                         if (splitter != null) {
                             splitter.handleOutbound(packet, routingDecision);
                         }
                         continue;
                     }
-                    if (routingDecision == IpRoutingPolicy.Decision.VPN) {
-                        forceTunnel = true;
+                    if (splitter != null && splitter.handleOutbound(packet, routingDecision)) {
+                        continue;
                     }
-                }
-
-                if (!forceTunnel && packet.isOk() && splitter != null
-                        && splitter.handleOutbound(packet, routingDecision)) {
+                } else if (packet.isOk() && splitter != null
+                        && splitter.handleOutbound(packet)) {
                     continue;
                 }
 
@@ -367,6 +363,12 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             }
         }
         return false;
+    }
+
+    private static byte[] buildTcpReset(IPPacket packet) {
+        return IPPacket.buildTcp(packet, packet.getAcknowledgment(),
+                packet.getSequence() + packet.getPayloadLength(),
+                IPPacket.FLAG_RST | IPPacket.FLAG_ACK, 0, null, 0, 0);
     }
 
     private static byte[] buildBlockedIpResponse(IPPacket packet) {
@@ -612,8 +614,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     continue;
                 }
                 IPPacket packet = new IPPacket(data, data.length);
-                if (packet.isOk() && packet.isIpv4()
-                        && ipRoutingPolicy.decide(packet.getSourceIpv4()) == IpRoutingPolicy.Decision.BLOCK) {
+                if (packet.isOk() && packet.isIpv4() && trafficPolicy != null
+                        && trafficPolicy.isBlockedInbound(packet.getSourceIpv4())) {
                     continue;
                 }
                 if (packet.isOk() && splitter != null) {

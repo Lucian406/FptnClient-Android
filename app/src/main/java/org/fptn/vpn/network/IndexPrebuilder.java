@@ -52,19 +52,18 @@ public final class IndexPrebuilder {
         Context appContext = context.getApplicationContext();
         EXECUTOR.execute(() -> {
             long startedAt = System.currentTimeMillis();
-            if (SharedPrefUtils.getBlacklistEnabled(appContext)) {
+            boolean blacklistMode = SharedPrefUtils.getBlacklistModeEnabled(appContext);
+            if (blacklistMode && SharedPrefUtils.getBlacklistDomainsRulesEnabled(appContext)) {
                 prebuildDomain(appContext, DomainListStore.ListId.BLACKLIST);
             }
-            if (SharedPrefUtils.getSplitTunnelDomainsEnabled(appContext)) {
+            boolean splitTunnelMode = SharedPrefUtils.getSplitTunnelModeEnabled(appContext);
+            if (splitTunnelMode && SharedPrefUtils.getSplitTunnelDomainsRulesEnabled(appContext)) {
                 prebuildDomain(appContext, DomainListStore.ListId.SPLIT_TUNNEL);
             }
-            if (SharedPrefUtils.getIpRoutingDirectEnabled(appContext)) {
+            if (splitTunnelMode && SharedPrefUtils.getIpRoutingDirectEnabled(appContext)) {
                 prebuildIp(appContext, IpRoutingStore.ListId.DIRECT);
             }
-            if (SharedPrefUtils.getIpRoutingVpnEnabled(appContext)) {
-                prebuildIp(appContext, IpRoutingStore.ListId.VPN);
-            }
-            if (SharedPrefUtils.getIpRoutingBlockedEnabled(appContext)) {
+            if (blacklistMode && SharedPrefUtils.getIpRoutingBlockedEnabled(appContext)) {
                 prebuildIp(appContext, IpRoutingStore.ListId.BLOCKED);
             }
             XLog.tag(TAG).i("Index prebuild finished [ms=%d]",

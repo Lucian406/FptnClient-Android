@@ -67,7 +67,8 @@ import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.ConnectionState;
-import org.fptn.vpn.enums.DomainRulePriority;
+import org.fptn.vpn.enums.DomainCheckStrategy;
+import org.fptn.vpn.enums.ModePriority;
 import org.fptn.vpn.enums.NetworkType;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
@@ -110,9 +111,9 @@ import lombok.Getter;
 
 import org.fptn.vpn.network.DomainListIndex;
 import org.fptn.vpn.network.DomainListStore;
+import org.fptn.vpn.network.TrafficPolicy;
 import org.fptn.vpn.network.iprouting.IpRoutingIndex;
 import org.fptn.vpn.network.iprouting.IpRoutingPolicy;
-import org.fptn.vpn.network.iprouting.IpRoutingPriority;
 import org.fptn.vpn.network.iprouting.IpRoutingStore;
 
 @SuppressLint("VpnServicePolicy")
@@ -1112,7 +1113,16 @@ public class FptnService extends VpnService {
                 ? AppRuleStore.loadOrBuild(this) : null;
 
         boolean useDetectorDomains = !serverEntity.isCensured();
-        boolean splitTunnelEnabled = SharedPrefUtils.getSplitTunnelDomainsEnabled(this);
+        boolean blacklistModeEnabled = SharedPrefUtils.getBlacklistModeEnabled(this);
+        boolean blacklistDomainsEnabled = blacklistModeEnabled
+                && SharedPrefUtils.getBlacklistDomainsRulesEnabled(this);
+        boolean blockedIpEnabled = blacklistModeEnabled
+                && SharedPrefUtils.getIpRoutingBlockedEnabled(this);
+        boolean splitTunnelModeEnabled = SharedPrefUtils.getSplitTunnelModeEnabled(this);
+        boolean splitTunnelDomainsEnabled = splitTunnelModeEnabled
+                && SharedPrefUtils.getSplitTunnelDomainsRulesEnabled(this);
+        boolean directIpEnabled = splitTunnelModeEnabled
+                && SharedPrefUtils.getIpRoutingDirectEnabled(this);
         // The advanced rule engine (TLD zones, IDN, wildcards) is merged into the
         // main split-tunnel toggle — always on. The stored preference is only
         // kept for settings-backup compatibility with older releases.
@@ -1120,34 +1130,41 @@ public class FptnService extends VpnService {
         // Compiled, memory-mapped rule indexes: built once when the list changes
         // and reused across connections, so multi-million-rule lists neither
         // re-parse on every reconnect nor sit in the heap as strings.
-        DomainListIndex connectionIndex = (useDetectorDomains && splitTunnelEnabled)
+        DomainListIndex connectionIndex = (useDetectorDomains && splitTunnelDomainsEnabled)
                 ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.SPLIT_TUNNEL) : null;
 
         boolean adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(this);
-        boolean blacklistEnabled = SharedPrefUtils.getBlacklistEnabled(this);
         // Advanced rule engine merged into the main blacklist toggle (see above).
         boolean blacklistAdvancedEnabled = true;
-        DomainListIndex userBlacklist = blacklistEnabled
+        DomainListIndex userBlacklist = blacklistDomainsEnabled
                 ? DomainListIndex.loadOrBuild(this, DomainListStore.ListId.BLACKLIST) : null;
-        DomainRulePriority domainRulePriority = SharedPrefUtils.getDomainRulePriority(this);
+        ModePriority storedModePriority = SharedPrefUtils.getModePriority(this);
+        ModePriority modePriority;
+        if (blacklistModeEnabled && splitTunnelModeEnabled) {
+            modePriority = storedModePriority;
+        } else if (blacklistModeEnabled) {
+            modePriority = ModePriority.BLACKLIST;
+        } else if (splitTunnelModeEnabled) {
+            modePriority = ModePriority.SPLIT_TUNNEL;
+        } else {
+            modePriority = ModePriority.BLACKLIST;
+        }
         DomainBlocker domainBlocker = new DomainBlocker(this, adBlockEnabled, userBlacklist,
                 useDetectorDomains && connectionIndex == null, blacklistAdvancedEnabled,
-                connectionIndex, domainRulePriority);
+                connectionIndex, modePriority);
 
-        IpRoutingIndex directIpIndex = loadIpRoutingIndex(
-                SharedPrefUtils.getIpRoutingDirectEnabled(this), IpRoutingStore.ListId.DIRECT);
-        IpRoutingIndex vpnIpIndex = loadIpRoutingIndex(
-                SharedPrefUtils.getIpRoutingVpnEnabled(this), IpRoutingStore.ListId.VPN);
-        IpRoutingIndex blockedIpIndex = loadIpRoutingIndex(
-                SharedPrefUtils.getIpRoutingBlockedEnabled(this), IpRoutingStore.ListId.BLOCKED);
-        IpRoutingPriority ipRoutingPriority = SharedPrefUtils.getIpRoutingPriority(this);
-        IpRoutingPolicy ipRoutingPolicy = new IpRoutingPolicy(
-                directIpIndex, vpnIpIndex, blockedIpIndex, ipRoutingPriority);
-        XLog.tag(TAG).i("IP routing [direct=%d, vpn=%d, blocked=%d, priority=%s]",
+        IpRoutingIndex directIpIndex = loadIpRoutingIndex(directIpEnabled, IpRoutingStore.ListId.DIRECT);
+        IpRoutingIndex blockedIpIndex = loadIpRoutingIndex(blockedIpEnabled, IpRoutingStore.ListId.BLOCKED);
+        IpRoutingPolicy ipRoutingPolicy = new IpRoutingPolicy(directIpIndex, blockedIpIndex, modePriority);
+        DomainCheckStrategy storedDomainCheckStrategy = SharedPrefUtils.getDomainCheckStrategy(this);
+        DomainCheckStrategy domainCheckStrategy = (blockedIpEnabled || directIpEnabled)
+                ? storedDomainCheckStrategy : DomainCheckStrategy.DOMAIN_ONLY;
+        TrafficPolicy trafficPolicy = new TrafficPolicy(domainBlocker, connectionIndex, ipRoutingPolicy,
+                modePriority, domainCheckStrategy);
+        XLog.tag(TAG).i("Routing policy [direct=%d, blocked=%d, modePriority=%s, domainCheck=%s]",
                 ipRoutingPolicy.directIndex().ruleCount(),
-                ipRoutingPolicy.vpnIndex().ruleCount(),
                 ipRoutingPolicy.blockedIndex().ruleCount(),
-                ipRoutingPriority);
+                modePriority, domainCheckStrategy);
 
         boolean customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(this);
         String customDnsIpv4 = customDnsEnabled ? SharedPrefUtils.getCustomDnsIpv4(this) : null;
@@ -1172,10 +1189,8 @@ public class FptnService extends VpnService {
                 appRules,
                 preFetchedToken,
                 connectivityManager,
-                domainBlocker,
-                connectionIndex,
+                trafficPolicy,
                 bypassAddresses,
-                ipRoutingPolicy,
                 customDnsIpv4,
                 preFetchedDnsServers
         );

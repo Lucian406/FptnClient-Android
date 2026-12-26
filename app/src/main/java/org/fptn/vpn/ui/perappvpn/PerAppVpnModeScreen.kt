@@ -56,12 +56,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
-import org.fptn.vpn.enums.DomainRulePriority
+import org.fptn.vpn.enums.DomainCheckStrategy
+import org.fptn.vpn.enums.ModePriority
 import org.fptn.vpn.enums.PerAppVpnMode
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
-import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.DomainListDialog
 import org.fptn.vpn.ui.common.IpListDialog
@@ -75,7 +75,6 @@ import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DomainListStore
 import org.fptn.vpn.network.IndexPrebuilder
-import org.fptn.vpn.network.iprouting.IpRoutingPriority
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.ui.text.style.TextAlign
@@ -103,28 +102,75 @@ fun PerAppVpnModeScreen(
     val apps by viewModel.appListMutableLiveData.observeAsState(emptyList())
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by remember { mutableStateOf(viewModel.showSystemApps) }
-    var splitTunnelEnabled by remember { mutableStateOf(SharedPrefUtils.getSplitTunnelDomainsEnabled(context)) }
-    var directIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingDirectEnabled(context)) }
-    var vpnIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingVpnEnabled(context)) }
-    var blacklistEnabled by remember { mutableStateOf(SharedPrefUtils.getBlacklistEnabled(context)) }
-    var blockedIpEnabled by remember { mutableStateOf(SharedPrefUtils.getIpRoutingBlockedEnabled(context)) }
-    var domainRulePriority by remember { mutableStateOf(SharedPrefUtils.getDomainRulePriority(context)) }
-    var ipRoutingPriority by remember { mutableStateOf(SharedPrefUtils.getIpRoutingPriority(context)) }
-    val domainPriorityEnabled = splitTunnelEnabled && blacklistEnabled
-    val activeIpOrder = ipRoutingPriority.activeOrder(directIpEnabled, vpnIpEnabled, blockedIpEnabled)
-    val ipPriorityEnabled = activeIpOrder.size >= 2
-    val ipPriorityOptions = remember(activeIpOrder) { IpRoutingPriority.permutations(activeIpOrder) }
+    val initialSplitTunnelMode = SharedPrefUtils.getSplitTunnelModeEnabled(context)
+    val initialBlacklistMode = SharedPrefUtils.getBlacklistModeEnabled(context)
+    var splitTunnelModeEnabled by remember { mutableStateOf(initialSplitTunnelMode) }
+    var splitTunnelDomainsEnabled by remember {
+        mutableStateOf(initialSplitTunnelMode && SharedPrefUtils.getSplitTunnelDomainsRulesEnabled(context))
+    }
+    var directIpEnabled by remember {
+        mutableStateOf(initialSplitTunnelMode && SharedPrefUtils.getIpRoutingDirectEnabled(context))
+    }
+    var blacklistModeEnabled by remember { mutableStateOf(initialBlacklistMode) }
+    var blacklistDomainsEnabled by remember {
+        mutableStateOf(initialBlacklistMode && SharedPrefUtils.getBlacklistDomainsRulesEnabled(context))
+    }
+    var blockedIpEnabled by remember {
+        mutableStateOf(initialBlacklistMode && SharedPrefUtils.getIpRoutingBlockedEnabled(context))
+    }
+    var modePriority by remember { mutableStateOf(SharedPrefUtils.getModePriority(context)) }
+    var domainCheckStrategy by remember { mutableStateOf(SharedPrefUtils.getDomainCheckStrategy(context)) }
+    val blacklistDomainRulesActive = blacklistModeEnabled && blacklistDomainsEnabled
+    val blockedIpActive = blacklistModeEnabled && blockedIpEnabled
+    val splitTunnelDomainRulesActive = splitTunnelModeEnabled && splitTunnelDomainsEnabled
+    val directIpActive = splitTunnelModeEnabled && directIpEnabled
+    val anyIpRulesActive = blockedIpActive || directIpActive
+    val anyDomainRulesActive = blacklistDomainRulesActive || splitTunnelDomainRulesActive
+    val bothModesEnabled = blacklistModeEnabled && splitTunnelModeEnabled
+    val anyModeEnabled = blacklistModeEnabled || splitTunnelModeEnabled
+    val effectiveModePriority = when {
+        bothModesEnabled -> modePriority
+        blacklistModeEnabled -> ModePriority.BLACKLIST
+        splitTunnelModeEnabled -> ModePriority.SPLIT_TUNNEL
+        else -> null
+    }
+    val effectiveDomainCheckStrategy = if (anyIpRulesActive) {
+        domainCheckStrategy
+    } else {
+        DomainCheckStrategy.DOMAIN_ONLY
+    }
+    val domainCheckEnabled = effectiveDomainCheckStrategy != DomainCheckStrategy.DOMAIN_ONLY
     var showSplitTunnelDialog by remember { mutableStateOf(false) }
     var showDirectIpDialog by remember { mutableStateOf(false) }
-    var showVpnIpDialog by remember { mutableStateOf(false) }
     var showBlacklistDialog by remember { mutableStateOf(false) }
     var showBlockedIpDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     val splitTunnelLinkRequester = remember { FocusRequester() }
     val directIpLinkRequester = remember { FocusRequester() }
-    val vpnIpLinkRequester = remember { FocusRequester() }
     val blacklistLinkRequester = remember { FocusRequester() }
     val blockedIpLinkRequester = remember { FocusRequester() }
+
+    fun setBlacklistMode(enabled: Boolean) {
+        blacklistModeEnabled = enabled
+        SharedPrefUtils.saveBlacklistModeEnabled(context, enabled)
+        if (!enabled) {
+            blacklistDomainsEnabled = false
+            blockedIpEnabled = false
+            SharedPrefUtils.saveBlacklistDomainsRulesEnabled(context, false)
+            SharedPrefUtils.saveIpRoutingBlockedEnabled(context, false)
+        }
+    }
+
+    fun setSplitTunnelMode(enabled: Boolean) {
+        splitTunnelModeEnabled = enabled
+        SharedPrefUtils.saveSplitTunnelModeEnabled(context, enabled)
+        if (!enabled) {
+            splitTunnelDomainsEnabled = false
+            directIpEnabled = false
+            SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, false)
+            SharedPrefUtils.saveIpRoutingDirectEnabled(context, false)
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
@@ -198,318 +244,210 @@ fun PerAppVpnModeScreen(
 
             // Split tunneling card
             SettingsCard {
-                Text(
-                    text = stringResource(R.string.split_tunnel_title),
-                    color = White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 22.sp,
-                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
+                CardTitle(stringResource(R.string.split_tunnel_title))
+                IpSwitchRow(
+                    label = stringResource(R.string.split_tunnel_mode_enable),
+                    checked = splitTunnelModeEnabled,
+                    onCheckedChange = { setSplitTunnelMode(it) },
                 )
-
-                Text(
+                CardDescription(stringResource(R.string.split_tunnel_mode_description))
+                IpSwitchRow(
+                    label = stringResource(R.string.split_tunnel_domains_rules_enable),
+                    checked = splitTunnelDomainsEnabled,
+                    enabled = splitTunnelModeEnabled,
+                    onCheckedChange = {
+                        splitTunnelDomainsEnabled = it
+                        SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, it)
+                        if (it) IndexPrebuilder.prebuildAsync(context)
+                    },
+                )
+                CardDescription(stringResource(R.string.split_tunnel_description))
+                ListLink(
                     text = stringResource(R.string.split_tunnel_list_link),
-                    color = White.copy(alpha = 0.8f),
-                    fontSize = 14.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp)
-                        .focusProperties { canFocus = true }
-                        .tvFocusHighlight(cornerRadius = 8.dp, requester = splitTunnelLinkRequester)
-                        .clickable {
-                            LastFocusedElement.requester = splitTunnelLinkRequester
-                            showSplitTunnelDialog = true
-                        }
+                    requester = splitTunnelLinkRequester,
+                    onClick = { showSplitTunnelDialog = true },
                 )
-
-                val splitTunnelSwitchInteractions = remember { MutableInteractionSource() }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .tvFocusHighlight(interactionSource = splitTunnelSwitchInteractions, cornerRadius = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.split_tunnel_enable),
-                        color = White,
-                        fontSize = 14.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = splitTunnelEnabled,
-                        onCheckedChange = {
-                            splitTunnelEnabled = it
-                            SharedPrefUtils.saveSplitTunnelDomainsEnabled(context, it)
-                            if (it) IndexPrebuilder.prebuildAsync(context)
-                        },
-                        interactionSource = splitTunnelSwitchInteractions,
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.split_tunnel_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)
-                )
-
                 IpSwitchRow(
                     label = stringResource(R.string.ip_routing_direct_enable),
                     checked = directIpEnabled,
+                    enabled = splitTunnelModeEnabled,
                     onCheckedChange = {
                         directIpEnabled = it
                         SharedPrefUtils.saveIpRoutingDirectEnabled(context, it)
                         if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
-
-                Text(
+                CardDescription(stringResource(R.string.ip_routing_direct_description))
+                ListLink(
                     text = stringResource(R.string.ip_routing_direct_list_link),
-                    color = White.copy(alpha = 0.8f),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp)
-                        .focusProperties { canFocus = true }
-                        .tvFocusHighlight(cornerRadius = 8.dp, requester = directIpLinkRequester)
-                        .clickable {
-                            LastFocusedElement.requester = directIpLinkRequester
-                            showDirectIpDialog = true
-                        }
+                    requester = directIpLinkRequester,
+                    onClick = { showDirectIpDialog = true },
                 )
-
-                Text(
-                    text = stringResource(R.string.ip_routing_direct_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)
-                )
-
-                IpSwitchRow(
-                    label = stringResource(R.string.ip_routing_vpn_enable),
-                    checked = vpnIpEnabled,
-                    onCheckedChange = {
-                        vpnIpEnabled = it
-                        SharedPrefUtils.saveIpRoutingVpnEnabled(context, it)
-                        if (it) IndexPrebuilder.prebuildAsync(context)
-                    },
-                )
-
-                Text(
-                    text = stringResource(R.string.ip_routing_vpn_list_link),
-                    color = White.copy(alpha = 0.8f),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp)
-                        .focusProperties { canFocus = true }
-                        .tvFocusHighlight(cornerRadius = 8.dp, requester = vpnIpLinkRequester)
-                        .clickable {
-                            LastFocusedElement.requester = vpnIpLinkRequester
-                            showVpnIpDialog = true
-                        }
-                )
-
-                Text(
-                    text = stringResource(R.string.ip_routing_vpn_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)
-                )
-
-                Text(
-                    text = stringResource(R.string.ip_routing_formats_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 4.dp)
-                )
+                CardDescription(stringResource(R.string.ip_routing_formats_description))
+                if (splitTunnelModeEnabled && !splitTunnelDomainsEnabled && !directIpEnabled) {
+                    CardHint(stringResource(R.string.mode_empty_hint))
+                }
             }
 
             // Blacklist + Blocked IP card
             SettingsCard {
-                Text(
-                    text = stringResource(R.string.blacklist_title),
-                    color = White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 22.sp,
-                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
-                )
-
-                Text(
-                    text = stringResource(R.string.blacklist_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
-                )
-
-                Text(
-                    text = stringResource(R.string.blacklist_list_link),
-                    color = White.copy(alpha = 0.8f),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp)
-                        .focusProperties { canFocus = true }
-                        .tvFocusHighlight(cornerRadius = 8.dp, requester = blacklistLinkRequester)
-                        .clickable {
-                            LastFocusedElement.requester = blacklistLinkRequester
-                            showBlacklistDialog = true
-                        }
-                )
-
+                CardTitle(stringResource(R.string.blacklist_title))
                 IpSwitchRow(
-                    label = stringResource(R.string.blacklist_enable),
-                    checked = blacklistEnabled,
+                    label = stringResource(R.string.blacklist_mode_enable),
+                    checked = blacklistModeEnabled,
+                    onCheckedChange = { setBlacklistMode(it) },
+                )
+                CardDescription(stringResource(R.string.blacklist_mode_description))
+                IpSwitchRow(
+                    label = stringResource(R.string.blacklist_domains_rules_enable),
+                    checked = blacklistDomainsEnabled,
+                    enabled = blacklistModeEnabled,
                     onCheckedChange = {
-                        blacklistEnabled = it
-                        SharedPrefUtils.saveBlacklistEnabled(context, it)
+                        blacklistDomainsEnabled = it
+                        SharedPrefUtils.saveBlacklistDomainsRulesEnabled(context, it)
                         if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
-
+                CardDescription(stringResource(R.string.blacklist_description))
+                ListLink(
+                    text = stringResource(R.string.blacklist_list_link),
+                    requester = blacklistLinkRequester,
+                    onClick = { showBlacklistDialog = true },
+                )
                 IpSwitchRow(
                     label = stringResource(R.string.ip_routing_blocked_enable),
                     checked = blockedIpEnabled,
+                    enabled = blacklistModeEnabled,
                     onCheckedChange = {
                         blockedIpEnabled = it
                         SharedPrefUtils.saveIpRoutingBlockedEnabled(context, it)
                         if (it) IndexPrebuilder.prebuildAsync(context)
                     },
                 )
-
-                Text(
+                CardDescription(stringResource(R.string.ip_routing_blocked_description))
+                ListLink(
                     text = stringResource(R.string.ip_routing_blocked_list_link),
-                    color = White.copy(alpha = 0.8f),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp)
-                        .focusProperties { canFocus = true }
-                        .tvFocusHighlight(cornerRadius = 8.dp, requester = blockedIpLinkRequester)
-                        .clickable {
-                            LastFocusedElement.requester = blockedIpLinkRequester
-                            showBlockedIpDialog = true
-                        }
+                    requester = blockedIpLinkRequester,
+                    onClick = { showBlockedIpDialog = true },
                 )
-
-                Text(
-                    text = stringResource(R.string.ip_routing_blocked_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
-                )
-
-                Text(
-                    text = stringResource(R.string.ip_routing_formats_description),
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 4.dp),
-                )
+                CardDescription(stringResource(R.string.ip_routing_formats_description))
+                if (blacklistModeEnabled && !blacklistDomainsEnabled && !blockedIpEnabled) {
+                    CardHint(stringResource(R.string.mode_empty_hint))
+                }
             }
 
-            // Domain and IP rule priority card
+            // Mode priority card
             SettingsCard {
-                Text(
-                    text = stringResource(R.string.domain_rule_priority_title),
-                    color = White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 22.sp,
-                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
-                )
-
+                CardTitle(stringResource(R.string.mode_priority_title))
+                CardDescription(stringResource(R.string.mode_priority_description))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .selectableGroup(),
                 ) {
-                    PriorityRadioRow(
+                    PriorityRadioRowWithDescription(
                         label = stringResource(R.string.blacklist_title),
-                        selected = domainRulePriority == DomainRulePriority.BLACKLIST,
-                        enabled = domainPriorityEnabled,
+                        description = stringResource(R.string.mode_priority_blacklist_description),
+                        selected = effectiveModePriority == ModePriority.BLACKLIST,
+                        enabled = bothModesEnabled,
                         onSelect = {
-                            domainRulePriority = DomainRulePriority.BLACKLIST
-                            SharedPrefUtils.saveDomainRulePriority(context, DomainRulePriority.BLACKLIST)
+                            modePriority = ModePriority.BLACKLIST
+                            SharedPrefUtils.saveModePriority(context, ModePriority.BLACKLIST)
                         },
                     )
-                    PriorityRadioRow(
-                        label = stringResource(R.string.domain_rule_priority_split_tunnel),
-                        selected = domainRulePriority == DomainRulePriority.SPLIT_TUNNEL,
-                        enabled = domainPriorityEnabled,
+                    PriorityRadioRowWithDescription(
+                        label = stringResource(R.string.mode_priority_split_tunnel),
+                        description = stringResource(R.string.mode_priority_split_tunnel_description),
+                        selected = effectiveModePriority == ModePriority.SPLIT_TUNNEL,
+                        enabled = bothModesEnabled,
                         onSelect = {
-                            domainRulePriority = DomainRulePriority.SPLIT_TUNNEL
-                            SharedPrefUtils.saveDomainRulePriority(context, DomainRulePriority.SPLIT_TUNNEL)
+                            modePriority = ModePriority.SPLIT_TUNNEL
+                            SharedPrefUtils.saveModePriority(context, ModePriority.SPLIT_TUNNEL)
                         },
                     )
                 }
-
-                if (!domainPriorityEnabled) {
-                    Text(
-                        text = stringResource(R.string.domain_rule_priority_hint),
-                        color = Yellow,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
-                    )
+                val selectedModeHasRules = when (effectiveModePriority) {
+                    ModePriority.BLACKLIST -> blacklistDomainsEnabled || blockedIpEnabled
+                    ModePriority.SPLIT_TUNNEL -> splitTunnelDomainsEnabled || directIpEnabled
+                    null -> false
                 }
+                when {
+                    !anyModeEnabled -> CardHint(stringResource(R.string.mode_priority_hint_none))
+                    !bothModesEnabled -> CardHint(stringResource(R.string.mode_priority_hint_one))
+                    !selectedModeHasRules -> CardHint(stringResource(R.string.mode_priority_hint_empty_mode))
+                }
+            }
 
-                Text(
-                    text = stringResource(R.string.ip_routing_priority_label),
-                    color = White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
-                )
-
-                LegacySpinner(
-                    items = ipPriorityOptions,
-                    selected = activeIpOrder,
-                    label = { order -> ipPriorityLabel(order) },
-                    onSelect = { order ->
-                        val updated = ipRoutingPriority.withActiveOrder(order)
-                        ipRoutingPriority = updated
-                        SharedPrefUtils.saveIpRoutingPriority(context, updated)
+            // Domain check card
+            SettingsCard {
+                CardTitle(stringResource(R.string.domain_check_title))
+                CardDescription(stringResource(R.string.domain_check_description))
+                IpSwitchRow(
+                    label = stringResource(R.string.domain_check_enable),
+                    checked = domainCheckEnabled,
+                    enabled = anyIpRulesActive,
+                    onCheckedChange = { checked ->
+                        val newStrategy = if (checked) {
+                            if (domainCheckStrategy == DomainCheckStrategy.DOMAIN_ONLY) {
+                                DomainCheckStrategy.DOMAIN_THEN_IP
+                            } else {
+                                domainCheckStrategy
+                            }
+                        } else {
+                            DomainCheckStrategy.DOMAIN_ONLY
+                        }
+                        domainCheckStrategy = newStrategy
+                        SharedPrefUtils.saveDomainCheckStrategy(context, newStrategy)
                     },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    enabled = ipPriorityEnabled,
-                    minHeight = 68.dp,
-                    maxVisibleItems = 6,
                 )
-
-                if (!ipPriorityEnabled) {
-                    Text(
-                        text = stringResource(R.string.ip_routing_priority_hint),
-                        color = Yellow,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .selectableGroup(),
+                ) {
+                    if (domainCheckEnabled) {
+                        PriorityRadioRowWithDescription(
+                            label = stringResource(R.string.domain_check_domain_then_ip),
+                            description = stringResource(R.string.domain_check_domain_then_ip_description),
+                            selected = domainCheckStrategy == DomainCheckStrategy.DOMAIN_THEN_IP,
+                            enabled = true,
+                            onSelect = {
+                                domainCheckStrategy = DomainCheckStrategy.DOMAIN_THEN_IP
+                                SharedPrefUtils.saveDomainCheckStrategy(context, DomainCheckStrategy.DOMAIN_THEN_IP)
+                            },
+                        )
+                        PriorityRadioRowWithDescription(
+                            label = stringResource(R.string.domain_check_always_ip),
+                            description = stringResource(R.string.domain_check_always_ip_description),
+                            selected = domainCheckStrategy == DomainCheckStrategy.ALWAYS_IP,
+                            enabled = true,
+                            onSelect = {
+                                domainCheckStrategy = DomainCheckStrategy.ALWAYS_IP
+                                SharedPrefUtils.saveDomainCheckStrategy(context, DomainCheckStrategy.ALWAYS_IP)
+                            },
+                        )
+                    } else {
+                        PriorityRadioRowWithDescription(
+                            label = stringResource(R.string.domain_check_domain_only),
+                            description = stringResource(R.string.domain_check_domain_only_description),
+                            selected = true,
+                            enabled = false,
+                            onSelect = {},
+                        )
+                    }
+                }
+                val domainCheckHint = when {
+                    !anyIpRulesActive && !anyDomainRulesActive -> stringResource(R.string.domain_check_hint_no_rules)
+                    !anyIpRulesActive -> stringResource(R.string.domain_check_hint_no_ip_rules)
+                    !domainCheckEnabled -> stringResource(R.string.domain_check_hint_domain_only)
+                    !anyDomainRulesActive -> stringResource(R.string.domain_check_hint_no_domain_rules)
+                    domainCheckStrategy == DomainCheckStrategy.ALWAYS_IP -> stringResource(R.string.domain_check_hint_always_ip)
+                    else -> null
+                }
+                if (domainCheckHint != null) {
+                    CardHint(domainCheckHint)
                 }
             }
 
@@ -634,7 +572,7 @@ fun PerAppVpnModeScreen(
     // this screen's dialogs on a phone with a hardware keyboard must not reveal screen focus
     // as a yellow highlight nobody navigated to. TV skips the cleanup.
     ClearFocusAfterDialog(
-        dialogOpen = showSplitTunnelDialog || showDirectIpDialog || showVpnIpDialog ||
+        dialogOpen = showSplitTunnelDialog || showDirectIpDialog ||
             showBlacklistDialog || showBlockedIpDialog || showShareDialog,
     )
 
@@ -651,14 +589,6 @@ fun PerAppVpnModeScreen(
             title = stringResource(R.string.ip_routing_direct_title),
             listId = IpRoutingStore.ListId.DIRECT,
             onDismiss = { showDirectIpDialog = false },
-        )
-    }
-
-    if (showVpnIpDialog) {
-        IpListDialog(
-            title = stringResource(R.string.ip_routing_vpn_title),
-            listId = IpRoutingStore.ListId.VPN,
-            onDismiss = { showVpnIpDialog = false },
         )
     }
 
@@ -703,12 +633,74 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun IpSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun CardTitle(text: String) {
+    Text(
+        text = text,
+        color = White,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 22.sp,
+        modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
+    )
+}
+
+@Composable
+private fun CardDescription(text: String) {
+    Text(
+        text = text,
+        color = White.copy(alpha = 0.7f),
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+        modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun CardHint(text: String) {
+    Text(
+        text = text,
+        color = Yellow,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+        modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun ListLink(text: String, requester: FocusRequester, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = White.copy(alpha = 0.8f),
+        fontSize = 14.sp,
+        lineHeight = 17.sp,
+        textAlign = TextAlign.Center,
+        textDecoration = TextDecoration.Underline,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 8.dp)
+            .focusProperties { canFocus = true }
+            .tvFocusHighlight(cornerRadius = 8.dp, requester = requester)
+            .clickable {
+                LastFocusedElement.requester = requester
+                onClick()
+            },
+    )
+}
+
+@Composable
+private fun IpSwitchRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     val interactions = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
+            .alpha(if (enabled) 1f else 0.4f)
             .tvFocusHighlight(interactionSource = interactions, cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -722,19 +714,21 @@ private fun IpSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boole
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             interactionSource = interactions,
         )
     }
 }
 
 @Composable
-private fun PriorityRadioRow(
+private fun PriorityRadioRowWithDescription(
     label: String,
+    description: String,
     selected: Boolean,
     enabled: Boolean,
     onSelect: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f)
@@ -742,32 +736,25 @@ private fun PriorityRadioRow(
             .tvFocusHighlight(cornerRadius = 12.dp)
             .selectable(selected = selected, enabled = enabled, onClick = onSelect)
             .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected, onClick = null, enabled = enabled)
+            Text(
+                text = label,
+                color = White,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
         Text(
-            text = label,
-            color = White,
-            fontSize = 14.sp,
+            text = description,
+            color = White.copy(alpha = 0.7f),
+            fontSize = 12.sp,
             lineHeight = 17.sp,
-            modifier = Modifier.padding(start = 4.dp),
+            modifier = Modifier.padding(start = 30.dp),
         )
     }
-}
-
-@Composable
-private fun ipPriorityLabel(order: List<IpRoutingStore.ListId>): String {
-    if (order.isEmpty()) {
-        return stringResource(R.string.ip_routing_priority_none)
-    }
-    val parts = order.map { id ->
-        when (id) {
-            IpRoutingStore.ListId.BLOCKED -> stringResource(R.string.ip_routing_priority_blocked_short)
-            IpRoutingStore.ListId.VPN -> stringResource(R.string.ip_routing_priority_vpn_short)
-            IpRoutingStore.ListId.DIRECT -> stringResource(R.string.ip_routing_priority_direct_short)
-        }
-    }
-    return parts.joinToString(" ➔ ")
 }
 
 @Composable

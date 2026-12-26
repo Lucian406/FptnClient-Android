@@ -46,10 +46,10 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * File-backed storage for the three user-editable IPv4 routing lists (Direct IP,
- * VPN IP, Blocked IP). The raw list lives in a plain UTF-8 text file in the
- * app's files directory and the compiled lookup index (see
- * {@link IpRoutingIndex}) sits next to it as a binary file.
+ * File-backed storage for the two user-editable IPv4 routing lists (Direct IP
+ * and Blocked IP). The raw list lives in a plain UTF-8 text file in the app's
+ * files directory and the compiled lookup index (see {@link IpRoutingIndex})
+ * sits next to it as a binary file.
  */
 public final class IpRoutingStore {
     private static final String TAG = IpRoutingStore.class.getSimpleName();
@@ -59,7 +59,6 @@ public final class IpRoutingStore {
 
     public enum ListId {
         DIRECT("ip_routing_direct.txt", "ip_routing_direct.idx"),
-        VPN("ip_routing_vpn.txt", "ip_routing_vpn.idx"),
         BLOCKED("ip_routing_blocked.txt", "ip_routing_blocked.idx");
 
         final String listFileName;
