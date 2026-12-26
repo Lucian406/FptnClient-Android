@@ -423,6 +423,30 @@ public final class IPPacket {
         return out;
     }
 
+    // ICMPv6 Destination Unreachable (type 1, code 4 port-unreachable) quoting the
+    // original IPv6 header + first 8 bytes of the offending datagram (RFC 4443 2.4).
+    public static byte[] buildIcmpv6DestUnreachable(IPPacket request) {
+        if (request.version != IpVersion.V6) {
+            return null;
+        }
+        int ipHeaderLength = request.ipHeaderLength;
+        int quoted = Math.min(ipHeaderLength + 8, request.length);
+        int icmpLength = 8 + quoted;
+        byte[] out = newReply(request, IpProtocol.ICMPV6.getNumber(), icmpLength);
+
+        int icmp = ipHeaderLength;
+        out[icmp] = 1; // Destination Unreachable
+        out[icmp + 1] = 4; // Port Unreachable
+        writeU16(out, icmp + 2, 0);
+        writeU16(out, icmp + 4, 0);
+        System.arraycopy(request.data, 0, out, icmp + 8, quoted);
+
+        writeU16(out, icmp + 2, checksum(
+                pseudoHeaderSum(out, request.version, IpProtocol.ICMPV6.getNumber(), icmpLength)
+                        + sum(out, icmp, icmpLength)));
+        return out;
+    }
+
     public byte[] buildDnsAnswer(DnsRecordType type, byte[] rdata, int ttlSeconds) {
         if (!isDnsQuery() || type == DnsRecordType.OTHER || rdata == null) {
             return null;

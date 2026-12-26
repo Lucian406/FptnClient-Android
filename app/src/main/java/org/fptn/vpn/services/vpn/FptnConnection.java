@@ -332,6 +332,28 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     if (splitter != null && splitter.handleOutbound(packet, routingDecision)) {
                         continue;
                     }
+                } else if (packet.isOk() && !packet.isIpv4() && trafficPolicy != null) {
+                    if (packet.isTcp()) {
+                        String sni = packet.getSni();
+                        if (sni != null && trafficPolicy.isBlacklistedDomain(sni)) {
+                            byte[] reset = buildTcpReset(packet);
+                            if (reset != null && outputStream != null) {
+                                outputStream.write(reset);
+                            }
+                            continue;
+                        }
+                    } else if (packet.isUdp()
+                            && packet.getDestinationPort() == 443
+                            && trafficPolicy.hasUserBlacklistRules()) {
+                        byte[] unreachable = IPPacket.buildIcmpv6DestUnreachable(packet);
+                        if (unreachable != null && outputStream != null) {
+                            outputStream.write(unreachable);
+                            continue;
+                        }
+                    }
+                    if (splitter != null && splitter.handleOutbound(packet)) {
+                        continue;
+                    }
                 } else if (packet.isOk() && splitter != null
                         && splitter.handleOutbound(packet)) {
                     continue;

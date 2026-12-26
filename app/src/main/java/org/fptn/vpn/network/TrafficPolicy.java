@@ -117,6 +117,15 @@ public final class TrafficPolicy {
         return ipRoutingPolicy.decide(ipv4) == RoutingDecision.BLOCK;
     }
 
+    /**
+     * Domain-only blacklist check used for IPv6, where split-tunnel direct
+     * routing is not available and a blacklisted domain must not fall back to
+     * the VPN path.
+     */
+    public boolean isBlacklistedDomain(String domain) {
+        return domainBlocker != null && domainBlocker.isBlacklisted(domain);
+    }
+
     public boolean hasSplitTunnelDomainRules() {
         return splitTunnelDomains != null && !splitTunnelDomains.isEmpty();
     }
