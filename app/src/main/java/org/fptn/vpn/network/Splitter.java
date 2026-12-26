@@ -36,6 +36,7 @@ import java.nio.channels.Selector;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -48,6 +49,7 @@ public class Splitter {
     private static final long UDP_IDLE_MILLIS = 60 * 1000L;
     private static final long SELECT_TIMEOUT_MILLIS = 1000L;
     private static final int QUIC_UDP_PORT = 443;
+    private static final Set<Integer> DOMAIN_PORTS = Set.of(80, 443, 8000, 8080, 8443, 8888);
 
     public interface Bridge {
         void toTun(byte[] packet);
@@ -61,10 +63,13 @@ public class Splitter {
     private final Bridge bridge;
     private final IpRoutingPolicy ipRoutingPolicy;
     private final boolean rejectUnknownQuicEnabled;
+    private final TrafficPolicy trafficPolicy;
 
     private final Map<Integer, Long> addresses;
     private final Map<Long, TcpRelay> tcpFlows = new ConcurrentHashMap<>();
+    private final Map<Long, DomainRelay> domainFlows = new ConcurrentHashMap<>();
     private final Map<Long, UdpRelay> udpFlows = new ConcurrentHashMap<>();
+    private final Set<Long> vpnProxyFlows = ConcurrentHashMap.newKeySet();
 
     private final Queue<Runnable> tasks = new ConcurrentLinkedQueue<>();
     private final Selector selector;
@@ -89,11 +94,21 @@ public class Splitter {
                     IpRoutingPolicy ipRoutingPolicy,
                     boolean rejectUnknownQuicEnabled)
             throws IOException {
+        this(domainIndex, addresses, bridge, ipRoutingPolicy, rejectUnknownQuicEnabled, null);
+    }
+
+    public Splitter(DomainListIndex domainIndex,
+                    Map<Integer, Long> addresses, Bridge bridge,
+                    IpRoutingPolicy ipRoutingPolicy,
+                    boolean rejectUnknownQuicEnabled,
+                    TrafficPolicy trafficPolicy)
+            throws IOException {
         this.domainIndex = domainIndex != null ? domainIndex : DomainListIndex.empty();
         this.addresses = addresses;
         this.bridge = bridge;
         this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
         this.rejectUnknownQuicEnabled = rejectUnknownQuicEnabled;
+        this.trafficPolicy = trafficPolicy;
         this.selector = Selector.open();
         this.ioThread = new Thread(this::runIoLoop, "splitter-io");
         this.ioThread.setDaemon(true);
@@ -167,6 +182,9 @@ public class Splitter {
         for (TcpRelay relay : tcpFlows.values()) {
             relay.close();
         }
+        for (DomainRelay relay : domainFlows.values()) {
+            relay.close();
+        }
         for (UdpRelay relay : udpFlows.values()) {
             relay.close();
         }
@@ -201,15 +219,65 @@ public class Splitter {
         tcpFlows.remove(flowKey);
     }
 
+    void removeDomain(long flowKey) {
+        domainFlows.remove(flowKey);
+    }
+
     void removeUdp(long flowKey) {
         udpFlows.remove(flowKey);
+    }
+
+    public boolean isVpnProxyFlow(IPPacket packet) {
+        return !vpnProxyFlows.isEmpty() && vpnProxyFlows.contains(flowKey(packet));
+    }
+
+    void registerVpnProxyFlow(long flowKey) {
+        vpnProxyFlows.add(flowKey);
+    }
+
+    void unregisterVpnProxyFlow(long flowKey) {
+        vpnProxyFlows.remove(flowKey);
+    }
+
+    RoutingDecision decideHttpHost(String host, IPPacket template) {
+        if (trafficPolicy != null) {
+            if (template.isIpv4()) {
+                return trafficPolicy.decide(host, template.getDestinationIpv4(), true);
+            }
+            return trafficPolicy.decideIpv6(host, true, template.getDestination().getAddress());
+        }
+        return domainIndex.matches(host) ? RoutingDecision.DIRECT : RoutingDecision.DEFAULT;
+    }
+
+    private boolean shouldInterceptDomain(IPPacket packet) {
+        if (!packet.isSyn() || packet.isAck()) {
+            return false;
+        }
+        if (!DOMAIN_PORTS.contains(packet.getDestinationPort())) {
+            return false;
+        }
+        if (isVpnProxyFlow(packet)) {
+            return false;
+        }
+        if (trafficPolicy != null) {
+            return trafficPolicy.hasSplitTunnelDomainRules() || trafficPolicy.hasUserBlacklistRules();
+        }
+        return !domainIndex.isEmpty();
     }
 
     private boolean handleTcp(IPPacket packet, RoutingDecision decision) {
         if (decision == RoutingDecision.BLOCK) {
             return false;
         }
+        if (isVpnProxyFlow(packet)) {
+            return false;
+        }
         long flowKey = flowKey(packet);
+        DomainRelay domainRelay = domainFlows.get(flowKey);
+        if (domainRelay != null) {
+            domainRelay.onPacketFromApp(packet);
+            return true;
+        }
         TcpRelay relay = tcpFlows.get(flowKey);
         if (relay != null) {
             relay.onPacketFromApp(packet);
@@ -217,6 +285,13 @@ public class Splitter {
         }
         if (!packet.isSyn() || packet.isAck()) {
             return resetIfBypass(packet, decision);
+        }
+        if (shouldInterceptDomain(packet)) {
+            DomainRelay domain = DomainRelay.open(this, bridge, flowKey, packet);
+            if (domain != null) {
+                domainFlows.put(flowKey, domain);
+                return true;
+            }
         }
         if (!isBypass(decision)) {
             return false;
@@ -274,16 +349,22 @@ public class Splitter {
         return true;
     }
 
-    private static long flowKey(IPPacket packet) {
-        if (packet.isIpv4()) {
-            return ((long) packet.getDestinationIpv4() << 32)
-                    | ((long) packet.getSourcePort() << 16)
-                    | packet.getDestinationPort();
+    static long flowKey(IPPacket packet) {
+        return flowKey(packet.getSource(), packet.getDestination(),
+                packet.getSourcePort(), packet.getDestinationPort());
+    }
+
+    static long flowKey(InetAddress source, InetAddress destination,
+                        int sourcePort, int destinationPort) {
+        if (source instanceof Inet4Address && destination instanceof Inet4Address) {
+            return ((long) toInt(destination) << 32)
+                    | ((long) sourcePort << 16)
+                    | destinationPort;
         }
-        long hash = packet.getSource().hashCode();
-        hash = hash * 31 + packet.getDestination().hashCode();
-        hash = hash * 31 + packet.getSourcePort();
-        hash = hash * 31 + packet.getDestinationPort();
+        long hash = source.hashCode();
+        hash = hash * 31 + destination.hashCode();
+        hash = hash * 31 + sourcePort;
+        hash = hash * 31 + destinationPort;
         return hash | Long.MIN_VALUE;
     }
 
@@ -304,9 +385,14 @@ public class Splitter {
     }
 
     public void closeTcpFlow(IPPacket packet) {
-        TcpRelay relay = tcpFlows.remove(flowKey(packet));
+        long key = flowKey(packet);
+        TcpRelay relay = tcpFlows.remove(key);
         if (relay != null) {
             relay.close();
+        }
+        DomainRelay domainRelay = domainFlows.remove(key);
+        if (domainRelay != null) {
+            domainRelay.close();
         }
     }
 

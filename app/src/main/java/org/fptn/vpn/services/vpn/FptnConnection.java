@@ -50,6 +50,7 @@ import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.RoutingDecision;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.IPPacket;
+import org.fptn.vpn.network.DirectDnsResolver;
 import org.fptn.vpn.network.Splitter;
 import org.fptn.vpn.network.TrafficPolicy;
 import org.fptn.vpn.services.websocket.DnsServers;
@@ -153,6 +154,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final ConnectivityManager connectivityManager;
     private final TrafficPolicy trafficPolicy;
     private final Map<Integer, Long> bypassAddresses; // outlives reconnects
+    private final DirectDnsResolver directDnsResolver;
     private volatile Splitter splitter;
     private final String customDnsIpv4; // null when custom DNS is disabled
 
@@ -188,6 +190,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         this.appRules = appRules;
         this.connectivityManager = connectivityManager;
         this.trafficPolicy = trafficPolicy;
+        this.directDnsResolver = (trafficPolicy != null && trafficPolicy.hasSplitTunnelDomainRules())
+                ? new DirectDnsResolver(this, connectivityManager) : null;
         this.bypassAddresses = bypassAddresses;
         this.customDnsIpv4 = customDnsIpv4;
         this.maxReconnectCount = maxReconnectCount;
@@ -220,7 +224,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             if (trafficPolicy != null
                     && (trafficPolicy.hasQuicRejectRules() || trafficPolicy.hasDirectIpRules())) {
                 splitter = new Splitter(trafficPolicy.splitTunnelDomains(), bypassAddresses, this,
-                        trafficPolicy.ipRoutingPolicy(), trafficPolicy.hasQuicRejectRules());
+                        trafficPolicy.ipRoutingPolicy(), trafficPolicy.hasQuicRejectRules(),
+                        trafficPolicy);
             }
 
             setupTun();
@@ -295,12 +300,26 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 int length = inputStream.read(byteBuffer);
 
                 IPPacket packet = new IPPacket(byteBuffer, length);
+                if (packet.isOk() && splitter != null && splitter.isVpnProxyFlow(packet)) {
+                    uploadRate.update(length);
+                    totalUploadBytes.addAndGet(length);
+                    webSocketClient.send(byteBuffer, length);
+                    continue;
+                }
                 if (packet.isOk() && trafficPolicy != null) {
                     byte[] blockedResponse = trafficPolicy.processDnsQuery(packet);
                     if (blockedResponse != null) {
                         if (outputStream != null) {
                             outputStream.write(blockedResponse);
                         }
+                        continue;
+                    }
+                }
+
+                if (packet.isOk() && directDnsResolver != null && packet.isDnsQuery()) {
+                    String domain = packet.getDnsDomain();
+                    if (domain != null && trafficPolicy.splitTunnelDomains().matches(domain)
+                            && directDnsResolver.resolve(packet)) {
                         continue;
                     }
                 }
@@ -529,6 +548,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         if (splitter != null) {
             splitter.close();
             splitter = null;
+        }
+        if (directDnsResolver != null) {
+            directDnsResolver.shutdown();
         }
         webSocketClient.shutdown();
         scheduler.shutdown();

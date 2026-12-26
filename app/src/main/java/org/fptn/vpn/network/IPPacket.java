@@ -21,6 +21,7 @@
 package org.fptn.vpn.network;
 
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -318,47 +319,69 @@ public final class IPPacket {
     public String getSni() {
         int offset = getPayloadOffset();
         int payload = getPayloadLength();
-        if (!isTcp() || offset < 0 || payload < TLS_MIN_CLIENT_HELLO) {
+        if (!isTcp() || offset < 0) {
             return null;
         }
-        if (u8(offset) != TLS_RECORD_HANDSHAKE || u8(offset + 5) != TLS_CLIENT_HELLO) {
+        return parseSni(data, offset, payload);
+    }
+
+    public static String parseSni(byte[] data, int offset, int length) {
+        if (data == null || offset < 0 || length < TLS_MIN_CLIENT_HELLO
+                || offset + length > data.length) {
             return null;
         }
-        int end = offset + payload;
+        if (u8At(data, offset) != TLS_RECORD_HANDSHAKE
+                || u8At(data, offset + 5) != TLS_CLIENT_HELLO) {
+            return null;
+        }
+        int end = offset + length;
         int position = offset + TLS_RANDOM_END;
 
-        position += 1 + safeU8(position, end);
+        position += 1 + safeU8At(data, position, end);
         if (position + 2 > end) {
             return null;
         }
-        position += 2 + u16(position);
+        position += 2 + u16At(data, position);
         if (position + 1 > end) {
             return null;
         }
-        position += 1 + safeU8(position, end);
+        position += 1 + safeU8At(data, position, end);
         if (position + 2 > end) {
             return null;
         }
-        int extensionsEnd = Math.min(end, position + 2 + u16(position));
+        int extensionsEnd = Math.min(end, position + 2 + u16At(data, position));
         position += 2;
 
         while (position + 4 <= extensionsEnd) {
-            int type = u16(position);
-            int size = u16(position + 2);
+            int type = u16At(data, position);
+            int size = u16At(data, position + 2);
             int body = position + 4;
             if (body + size > extensionsEnd) {
                 return null;
             }
             if (type == TLS_EXTENSION_SERVER_NAME && size >= 5) {
-                int nameLength = u16(body + 3);
+                int nameLength = u16At(data, body + 3);
                 if (body + 5 + nameLength > extensionsEnd) {
                     return null;
                 }
-                return new String(data, body + 5, nameLength).toLowerCase(Locale.ROOT);
+                return new String(data, body + 5, nameLength, StandardCharsets.US_ASCII)
+                        .toLowerCase(Locale.ROOT);
             }
             position = body + size;
         }
         return null;
+    }
+
+    private static int safeU8At(byte[] data, int position, int end) {
+        return position < end ? u8At(data, position) : 0;
+    }
+
+    private static int u8At(byte[] data, int index) {
+        return data[index] & 0xFF;
+    }
+
+    private static int u16At(byte[] data, int index) {
+        return ((data[index] & 0xFF) << 8) | (data[index + 1] & 0xFF);
     }
 
     public static byte[] buildTcp(IPPacket request, long seq, long ack, int flags, int window,
