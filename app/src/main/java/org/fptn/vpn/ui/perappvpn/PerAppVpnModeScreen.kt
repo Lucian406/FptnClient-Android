@@ -242,6 +242,13 @@ fun PerAppVpnModeScreen(
                 fontSize = 12.sp,
             )
 
+            // Common domain and IP rules info card
+            SettingsCard {
+                CardTitle(stringResource(R.string.domain_ip_rules_title))
+                CardDescription(stringResource(R.string.domain_rules_info))
+                CardDescription(stringResource(R.string.ip_routing_formats_description))
+            }
+
             // Split tunneling card
             SettingsCard {
                 CardTitle(stringResource(R.string.split_tunnel_title))
@@ -283,7 +290,6 @@ fun PerAppVpnModeScreen(
                     requester = directIpLinkRequester,
                     onClick = { showDirectIpDialog = true },
                 )
-                CardDescription(stringResource(R.string.ip_routing_formats_description))
                 if (splitTunnelModeEnabled && !splitTunnelDomainsEnabled && !directIpEnabled) {
                     CardHint(stringResource(R.string.mode_empty_hint))
                 }
@@ -330,7 +336,6 @@ fun PerAppVpnModeScreen(
                     requester = blockedIpLinkRequester,
                     onClick = { showBlockedIpDialog = true },
                 )
-                CardDescription(stringResource(R.string.ip_routing_formats_description))
                 if (blacklistModeEnabled && !blacklistDomainsEnabled && !blockedIpEnabled) {
                     CardHint(stringResource(R.string.mode_empty_hint))
                 }

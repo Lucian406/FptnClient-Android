@@ -224,13 +224,15 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="ad_block_enable">拦截广告和追踪器</string>
 
     <string name="split_tunnel_title">分流 (Split Tunneling):</string>
-    <string name="split_tunnel_description">列表中域名的流量不经过 VPN 隧道。\n支持整个域名区域 (TLD,例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。\n支持通配符模式 (*)：\n*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)。\nkaspersky*.com —— kaspersky1.com 及类似域名。\n*-ads.test —— my-ads.test 及其子域名。\n请谨慎使用此功能：错误配置可能导致应用无法正常工作。</string>
+    <string name="split_tunnel_description">列表中域名的流量不经过 VPN 隧道。</string>
     <string name="split_tunnel_list_link">打开域名与规则列表</string>
 
     <string name="blacklist_title">黑名单</string>
-    <string name="blacklist_description">拦截所列域名及其子域名。\n也可以拦截整个域名区域 (TLD,例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。\n支持通配符模式 (*)：\n*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)。\nkaspersky*.com —— kaspersky1.com 及类似域名。\n*-ads.test —— my-ads.test 及其子域名。\n请谨慎使用此功能：错误配置可能导致应用无法正常工作。\n请在系统设置中关闭私有 DNS (DoH),否则过滤不会生效。</string>
+    <string name="blacklist_description">拦截所列域名及其子域名。\n请在系统设置中关闭私有 DNS (DoH),否则过滤不会生效。</string>
     <string name="blacklist_list_link">打开域名与规则列表</string>
     <string name="blacklist_hint">.cn\n*google*\nkaspersky*.com\n*-ads.test</string>
+    <string name="domain_ip_rules_title">域名与 IP</string>
+    <string name="domain_rules_info">支持整个域名区域 (TLD，例如 .cn 或 cn —— 带点或不带) 和任何语言的域名 (IDN)。\n支持通配符模式 (*)：\n*google* 匹配任何包含 google 的域名 (google.com、mail.google.com)。\nkaspersky*.com —— kaspersky1.com 及类似域名。\n*-ads.test —— my-ads.test 及其子域名。\n请谨慎使用此功能：错误配置可能导致应用无法正常工作。</string>
     <string name="split_tunnel_mode_enable">启用分流</string>
     <string name="split_tunnel_mode_description">主开关控制域名分流和直连 IP。</string>
     <string name="split_tunnel_domains_rules_enable">启用域名与规则列表</string>
