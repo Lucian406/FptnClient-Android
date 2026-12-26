@@ -1159,12 +1159,16 @@ public class FptnService extends VpnService {
         DomainCheckStrategy storedDomainCheckStrategy = SharedPrefUtils.getDomainCheckStrategy(this);
         DomainCheckStrategy domainCheckStrategy = (blockedIpEnabled || directIpEnabled)
                 ? storedDomainCheckStrategy : DomainCheckStrategy.DOMAIN_ONLY;
+        boolean udpBlockVpnEnabled = SharedPrefUtils.getUdpBlockVpnEnabled(this);
+        boolean udpBlockSplitTunnelEnabled = splitTunnelModeEnabled
+                && SharedPrefUtils.getUdpBlockSplitTunnelEnabled(this);
         TrafficPolicy trafficPolicy = new TrafficPolicy(domainBlocker, connectionIndex, ipRoutingPolicy,
-                modePriority, domainCheckStrategy);
-        XLog.tag(TAG).i("Routing policy [direct=%d, blocked=%d, modePriority=%s, domainCheck=%s]",
+                modePriority, domainCheckStrategy, udpBlockVpnEnabled, udpBlockSplitTunnelEnabled);
+        XLog.tag(TAG).i("Routing policy [direct=%d, blocked=%d, modePriority=%s, domainCheck=%s, udpBlockVpn=%b, udpBlockSplitTunnel=%b]",
                 ipRoutingPolicy.directIndex().ruleCount(),
                 ipRoutingPolicy.blockedIndex().ruleCount(),
-                modePriority, domainCheckStrategy);
+                modePriority, domainCheckStrategy,
+                udpBlockVpnEnabled, udpBlockSplitTunnelEnabled);
 
         boolean customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(this);
         String customDnsIpv4 = customDnsEnabled ? SharedPrefUtils.getCustomDnsIpv4(this) : null;

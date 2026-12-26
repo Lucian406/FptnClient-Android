@@ -111,12 +111,16 @@ final class TcpRelay {
             }
             toServer.put(packet.getData(), offset, payloadLength);
             receiveNext = (receiveNext + payloadLength) & SEQ_MASK;
-            splitter.updateInterest(channel, SelectionKey.OP_READ | SelectionKey.OP_WRITE);
+            splitter.updateInterest(channel, connected
+                    ? (SelectionKey.OP_READ | SelectionKey.OP_WRITE)
+                    : SelectionKey.OP_CONNECT);
         }
 
         if (packet.isFin()) {
             receiveNext = (receiveNext + 1) & SEQ_MASK;
-            splitter.updateInterest(channel, SelectionKey.OP_READ | SelectionKey.OP_WRITE);
+            splitter.updateInterest(channel, connected
+                    ? (SelectionKey.OP_READ | SelectionKey.OP_WRITE)
+                    : SelectionKey.OP_CONNECT);
         }
 
         if (payloadLength > 0 || packet.isFin()) {
@@ -129,7 +133,9 @@ final class TcpRelay {
             return;
         }
         try {
-            if (key.isConnectable() && channel.finishConnect()) {
+            if (channel.isConnected()) {
+                onConnected();
+            } else if (key.isConnectable() && channel.finishConnect()) {
                 onConnected();
             }
             if (key.isValid() && key.isWritable()) {
@@ -149,6 +155,9 @@ final class TcpRelay {
     }
 
     private synchronized void onConnected() {
+        if (connected) {
+            return;
+        }
         connected = true;
         XLog.tag(TAG).i("Relay connected [dst=%s:%d, tookMs=%d]",
                 template.getDestination().getHostAddress(), template.getDestinationPort(),

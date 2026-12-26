@@ -622,6 +622,29 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.IP_ROUTING_BLOCKED_ENABLED_PREF_KEY + " = " + enabled);
     }
 
+    /* Strict UDP blocking (opt-in, DNS/53 always allowed) */
+    public static boolean getUdpBlockVpnEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.UDP_BLOCK_VPN_ENABLED_PREF_KEY, false);
+    }
+
+    public static void saveUdpBlockVpnEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.UDP_BLOCK_VPN_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.UDP_BLOCK_VPN_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static boolean getUdpBlockSplitTunnelEnabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.UDP_BLOCK_SPLIT_TUNNEL_ENABLED_PREF_KEY, false);
+    }
+
+    public static void saveUdpBlockSplitTunnelEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.UDP_BLOCK_SPLIT_TUNNEL_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.UDP_BLOCK_SPLIT_TUNNEL_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
     public static ModePriority getModePriority(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         String name = sharedPreferences.getString(Constants.MODE_PRIORITY_PREF_KEY, null);

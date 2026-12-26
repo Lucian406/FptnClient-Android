@@ -242,6 +242,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_check_hint_domain_only">قواعد IP برای دامنه‌ها اعمال نمی‌شوند — فقط برای آدرس‌های IP</string>
     <string name="domain_check_hint_always_ip">قواعد IP بر قواعد دامنه اولویت دارند — اولویت حالت‌ها را بررسی کنید</string>
     <string name="domain_check_hint_no_domain_rules">قواعد دامنه فعال نیستند — بررسی دامنه استفاده نمی‌شود</string>
+    <string name="udp_block_title">مسدودسازی UDP</string>
+    <string name="udp_block_vpn_enable">مسدودسازی UDP در VPN</string>
+    <string name="udp_block_vpn_description">ترافیک UDP را که از VPN عبور می‌کند، به‌جز DNS (پورت 53)، مسدود می‌کند. QUIC نیز مسدود می‌شود. ممکن است WebRTC، بازی‌ها و تماس‌های صوتی/تصویری را مختل کند.</string>
+    <string name="udp_block_split_tunnel_enable">مسدودسازی UDP در تونل تفکیک‌شده</string>
+    <string name="udp_block_split_tunnel_description">ترافیک UDP را که مستقیماً از تونل تفکیک‌شده عبور می‌کند، به‌جز DNS (پورت 53)، مسدود می‌کند. ممکن است WebRTC، بازی‌ها و تماس‌های صوتی/تصویری را مختل کند.</string>
+    <string name="udp_block_split_tunnel_disabled_hint">هنگام فعال بودن تونل تفکیک‌شده در دسترس است</string>
+    <string name="udp_block_warning">حالت سخت‌گیرانه: WebRTC، بازی‌ها و تماس‌های صوتی/تصویری ممکن است از کار بیفتند. DNS (پورت 53) مجاز می‌ماند.</string>
 
     <string name="custom_dns_title">DNS سفارشی:</string>
     <string name="custom_dns_description">استفاده از DNS سفارشی</string>

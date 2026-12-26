@@ -220,7 +220,9 @@ fun DomainListDialog(
         // nav-key tracker never sees keys pressed here: track them on the dialog
         // surface so the yellow focus highlight turns on for keyboard/D-pad
         // navigation even when the dialog was opened by touch.
-        modifier = Modifier.trackFocusHighlightNavKeys(),
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = { if (!importing) onDismiss() },
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -370,6 +372,9 @@ fun DomainListDialog(
 
     if (showClearConfirm) {
         AlertDialog(
+            modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
             onDismissRequest = { showClearConfirm = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -435,6 +440,9 @@ fun DomainImportErrorDialog(
         DomainImportError.CANCELLED -> return
     }
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {

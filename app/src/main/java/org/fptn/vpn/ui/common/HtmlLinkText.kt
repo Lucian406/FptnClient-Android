@@ -1,27 +1,33 @@
 package org.fptn.vpn.ui.common
 
-import android.graphics.Typeface
-import android.text.Html
-import android.text.method.LinkMovementMethod
-import android.widget.TextView
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 
 /**
  * Renders an HTML string (as produced by `Html.fromHtml(..., FROM_HTML_MODE_LEGACY)`) with
- * clickable `<a>` links, exactly like the legacy screens did with a plain `TextView` +
- * `LinkMovementMethod`. Implemented as a thin `AndroidView` wrapper rather than an
- * `AnnotatedString` reimplementation, so link styling and tap targets stay byte-for-byte
- * identical to the pre-Compose behavior.
+ * clickable links. Compose's own HTML parser keeps the text inside the Compose focus system,
+ * so the yellow focus highlight, font scale and single line spacing work exactly like the rest
+ * of the UI, and D-pad navigation is not trapped inside a native TextView.
  */
 @Composable
 fun HtmlLinkText(
@@ -32,39 +38,38 @@ fun HtmlLinkText(
     padding: PaddingValues = PaddingValues(0.dp),
     bold: Boolean = false,
 ) {
-    val density = LocalDensity.current
-    val paddingLeft = with(density) { padding.calculateLeftPadding(LayoutDirection.Ltr).roundToPx() }
-    val paddingTop = with(density) { padding.calculateTopPadding().roundToPx() }
-    val paddingRight = with(density) { padding.calculateRightPadding(LayoutDirection.Ltr).roundToPx() }
-    val paddingBottom = with(density) { padding.calculateBottomPadding().roundToPx() }
-
-    // If fontSize is not provided, use 14.sp (the Compose/Material default for body text).
-    // This is necessary because the native TextView reads fontScale from the system configuration,
-    // while we override fontScale only in Compose through LocalDensity.
-    // Without this, TextView will ignore our custom fontScale override.
+    val annotated = remember(html) { AnnotatedString.fromHtml(html) }
+    val firstUrl = remember(annotated) {
+        annotated.getLinkAnnotations(0, annotated.length)
+            .firstNotNullOfOrNull { range -> (range.item as? LinkAnnotation.Url)?.url }
+    }
+    val uriHandler = LocalUriHandler.current
     val effectiveFontSize = if (fontSize != TextUnit.Unspecified) fontSize else 14.sp
-
-    // Convert to pixels using LocalDensity — this accounts for both screen density and our fontScale.
-    val fontSizePx = with(density) { effectiveFontSize.toPx() }
-
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            TextView(context).apply {
-                movementMethod = LinkMovementMethod.getInstance()
+    val effectiveLineHeight = if (effectiveFontSize.value >= 16f) 22.sp else 17.sp
+    Text(
+        text = annotated,
+        modifier = modifier
+            .padding(padding)
+            .tvFocusHighlight(cornerRadius = 8.dp)
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown
+                    && (event.key == Key.Enter
+                            || event.key == Key.NumPadEnter
+                            || event.key == Key.DirectionCenter)
+                    && firstUrl != null
+                ) {
+                    uriHandler.openUri(firstUrl)
+                    true
+                } else {
+                    false
+                }
             }
-        },
-        update = { textView ->
-            textView.text = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
-            if (color != Color.Unspecified) textView.setTextColor(color.toArgb())
-            // Always set the text size to ensure that the fontScale
-            // from LocalDensity is applied, even if the caller does not provide fontSize.
-            textView.setTextSize(
-                android.util.TypedValue.COMPLEX_UNIT_PX,
-                fontSizePx,
-            )
-            textView.setTypeface(textView.typeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
-            textView.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom)
-        },
+            .focusable(),
+        style = TextStyle(
+            color = color,
+            fontSize = effectiveFontSize,
+            lineHeight = effectiveLineHeight,
+            fontWeight = if (bold) FontWeight.Bold else null,
+        ),
     )
 }

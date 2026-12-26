@@ -241,6 +241,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_check_hint_domain_only">IP-правила не применяются к доменам — только к IP-адресам</string>
     <string name="domain_check_hint_always_ip">IP-правила важнее доменных — проверьте приоритет режимов</string>
     <string name="domain_check_hint_no_domain_rules">Доменные правила не включены — проверка по домену не используется</string>
+    <string name="udp_block_title">Блокировка UDP</string>
+    <string name="udp_block_vpn_enable">Блокировать UDP в VPN</string>
+    <string name="udp_block_vpn_description">Блокирует UDP-трафик, который идёт через VPN, кроме DNS (порт 53). QUIC также блокируется. Может нарушить работу WebRTC, игр, голосовых и видеозвонков.</string>
+    <string name="udp_block_split_tunnel_enable">Блокировать UDP в раздельном туннеле</string>
+    <string name="udp_block_split_tunnel_description">Блокирует UDP-трафик, который идёт напрямую через раздельный туннель, кроме DNS (порт 53). Может нарушить работу WebRTC, игр, голосовых и видеозвонков.</string>
+    <string name="udp_block_split_tunnel_disabled_hint">Доступно при включённом раздельном туннеле</string>
+    <string name="udp_block_warning">Строгий режим: WebRTC, игры, голосовые и видеозвонки могут перестать работать. DNS (порт 53) остаётся разрешён.</string>
 
     <string name="custom_dns_title">Пользовательский DNS:</string>
     <string name="custom_dns_description">Использовать пользовательский DNS</string>

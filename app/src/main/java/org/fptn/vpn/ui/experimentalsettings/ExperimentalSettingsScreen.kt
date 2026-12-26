@@ -182,6 +182,8 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveSplitTunnelModeEnabled(context, true)
         SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, true)
         SharedPrefUtils.saveIpRoutingDirectEnabled(context, true)
+        SharedPrefUtils.saveUdpBlockVpnEnabled(context, false)
+        SharedPrefUtils.saveUdpBlockSplitTunnelEnabled(context, false)
         SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, true)
         SharedPrefUtils.saveReconnectOnChangeIPEnabled(context, true)
         SharedPrefUtils.saveReconnectAttemptsCount(context, ATTEMPTS_COUNT_VALUES[2])
@@ -280,6 +282,7 @@ fun ExperimentalSettingsScreen(
                 text = stringResource(R.string.experimental_features_label),
                 color = White,
                 fontSize = 16.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
             )
@@ -348,7 +351,8 @@ fun ExperimentalSettingsScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                 }
             }
@@ -576,6 +580,7 @@ fun ExperimentalSettingsScreen(
                         text = stringResource(R.string.kill_switch_system_button),
                         color = White.copy(alpha = 0.7f),
                         fontSize = 14.sp,
+                        lineHeight = 17.sp,
                         textDecoration = TextDecoration.Underline,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier
@@ -601,6 +606,7 @@ fun ExperimentalSettingsScreen(
                         text = stringResource(R.string.quick_settings_tile_button),
                         color = White.copy(alpha = if (tileButtonUsedUp) 0.5f * 0.7f else 0.7f),
                         fontSize = 14.sp,
+                        lineHeight = 17.sp,
                         textDecoration = TextDecoration.Underline,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier
@@ -724,6 +730,7 @@ fun ExperimentalSettingsScreen(
                 text = stringResource(R.string.reset_to_default_button),
                 color = White.copy(alpha = 0.7f),
                 fontSize = 14.sp,
+                lineHeight = 17.sp,
                 textDecoration = TextDecoration.Underline,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier
@@ -834,11 +841,13 @@ private fun DiscreteSeekBar(
                 text = label,
                 color = if (enabled) White else White.copy(alpha = 0.5f),
                 fontSize = 14.sp,
+                lineHeight = 17.sp,
             )
             Text(
                 text = valueText,
                 color = if (enabled) White else White.copy(alpha = 0.5f),
                 fontSize = 14.sp,
+                lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }

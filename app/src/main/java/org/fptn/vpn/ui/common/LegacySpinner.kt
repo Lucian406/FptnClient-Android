@@ -123,7 +123,8 @@ fun <T> LegacySpinner(
                 modifier = Modifier
                     .width(with(density) { anchorWidthPx.toDp() })
                     .heightIn(max = DROPDOWN_ITEM_HEIGHT * maxVisibleItems + DROPDOWN_VERTICAL_PADDING)
-                    .trackFocusHighlightNavKeys(),
+                    .trackFocusHighlightNavKeys()
+                    .trackFocusHighlightPointer(),
                 shape = RoundedCornerShape(20.dp),
                 containerColor = Color.White,
             ) {

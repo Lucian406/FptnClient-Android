@@ -59,9 +59,6 @@ object FocusHighlightGate {
         DialogFocusRestore.onPointer()
     }
 
-    fun reset() {
-        enabled = false
-    }
 }
 
 /**
@@ -325,8 +322,10 @@ fun Modifier.trackFocusHighlightPointer(): Modifier = pointerInput(Unit) {
  *   paints again.
  * - Phone (hardware keyboard, out of touch mode): plain clearFocus left a focus vacuum, and
  *   the next arrow key started its search from "nothing focused" - landing on the first
- *   focusable of the screen. The gate is reset here, so the restored focus stays invisible
- *   until the user navigates; navigation then continues from where the user actually was.
+ *   focusable of the screen. Dialog surfaces track pointer presses too, so the gate reflects
+ *   the last input modality: keyboard-opened/keyboard-closed dialogs keep the yellow
+ *   highlight on the restored opener, while touch interaction leaves the restored focus
+ *   invisible until the user navigates; navigation then continues from where the user was.
  */
 @Composable
 fun ClearFocusAfterDialog(dialogOpen: Boolean) {
@@ -364,11 +363,10 @@ fun ClearFocusAfterDialog(dialogOpen: Boolean) {
             Handler(Looper.getMainLooper()).post {
                 runCatching { requester?.requestFocus() }
             }
-            if (!isTv) {
-                // Phone: the restored focus stays invisible - nothing is highlighted after a
-                // dialog until the user actually navigates (gate re-arms on the next nav key).
-                FocusHighlightGate.reset()
-            }
+            // Phone: the gate already reflects the last input modality - dialog surfaces
+            // track pointer presses too, so a keyboard-opened/keyboard-closed dialog keeps
+            // the yellow highlight on the restored opener while a touch interaction leaves
+            // the restored focus invisible until the next navigation key.
         }
     }
 }

@@ -33,6 +33,7 @@ import java.net.Socket;
 import java.nio.channels.SelectableChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
+import java.nio.channels.SocketChannel;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Queue;
@@ -197,7 +198,15 @@ public class Splitter {
     void register(SelectableChannel channel, int ops, Consumer<SelectionKey> handler) {
         tasks.add(() -> {
             try {
-                channel.register(selector, ops, handler);
+                SelectionKey key = channel.register(selector, ops, handler);
+                // A non-blocking connect can finish before this task runs on the
+                // selector thread. In that case OP_CONNECT may never be reported,
+                // so notify the handler once if the channel is already connected.
+                if ((ops & SelectionKey.OP_CONNECT) != 0
+                        && channel instanceof SocketChannel
+                        && ((SocketChannel) channel).isConnected()) {
+                    handler.accept(key);
+                }
             } catch (Exception e) {
                 XLog.tag(TAG).w("Register failed: %s", e.getMessage());
             }
@@ -209,7 +218,13 @@ public class Splitter {
         tasks.add(() -> {
             SelectionKey key = channel.keyFor(selector);
             if (key != null && key.isValid()) {
-                key.interestOps(ops);
+                int newOps = ops;
+                if ((key.interestOps() & SelectionKey.OP_CONNECT) != 0
+                        && channel instanceof SocketChannel
+                        && !((SocketChannel) channel).isConnected()) {
+                    newOps |= SelectionKey.OP_CONNECT;
+                }
+                key.interestOps(newOps);
             }
         });
         selector.wakeup();
@@ -308,6 +323,9 @@ public class Splitter {
         if (decision == RoutingDecision.BLOCK) {
             return false;
         }
+        if (trafficPolicy != null && trafficPolicy.shouldBlockUdp(packet, decision)) {
+            return rejectUdp(packet, decision);
+        }
         long flowKey = flowKey(packet);
         UdpRelay relay = udpFlows.get(flowKey);
         if (relay == null) {
@@ -330,6 +348,20 @@ public class Splitter {
             udpFlows.put(flowKey, relay);
         }
         relay.onPacketFromApp(packet);
+        return true;
+    }
+
+    private boolean rejectUdp(IPPacket packet, RoutingDecision decision) {
+        byte[] icmp = packet.isIpv4()
+                ? IPPacket.buildIcmpDestUnreachable(packet)
+                : IPPacket.buildIcmpv6DestUnreachable(packet);
+        if (icmp == null) {
+            return false;
+        }
+        bridge.toTun(icmp);
+        XLog.tag(TAG).i("UDP blocked [scope=%s, address=%s, port=%d]",
+                decision == RoutingDecision.DIRECT ? "split_tunnel" : "vpn",
+                packet.getDestination().getHostAddress(), packet.getDestinationPort());
         return true;
     }
 

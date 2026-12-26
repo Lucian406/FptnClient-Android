@@ -46,18 +46,33 @@ public final class TrafficPolicy {
     private final IpRoutingPolicy ipRoutingPolicy;
     private final ModePriority modePriority;
     private final DomainCheckStrategy domainCheckStrategy;
+    private final boolean blockUdpVpn;
+    private final boolean blockUdpSplitTunnel;
 
     public TrafficPolicy(DomainBlocker domainBlocker,
                          DomainListIndex splitTunnelDomains,
                          IpRoutingPolicy ipRoutingPolicy,
                          ModePriority modePriority,
                          DomainCheckStrategy domainCheckStrategy) {
+        this(domainBlocker, splitTunnelDomains, ipRoutingPolicy, modePriority,
+                domainCheckStrategy, false, false);
+    }
+
+    public TrafficPolicy(DomainBlocker domainBlocker,
+                         DomainListIndex splitTunnelDomains,
+                         IpRoutingPolicy ipRoutingPolicy,
+                         ModePriority modePriority,
+                         DomainCheckStrategy domainCheckStrategy,
+                         boolean blockUdpVpn,
+                         boolean blockUdpSplitTunnel) {
         this.domainBlocker = domainBlocker;
         this.splitTunnelDomains = splitTunnelDomains;
         this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
         this.modePriority = modePriority != null ? modePriority : ModePriority.BLACKLIST;
         this.domainCheckStrategy = domainCheckStrategy != null
                 ? domainCheckStrategy : DomainCheckStrategy.DOMAIN_THEN_IP;
+        this.blockUdpVpn = blockUdpVpn;
+        this.blockUdpSplitTunnel = blockUdpSplitTunnel;
     }
 
     public RoutingDecision decide(String domain, int ipv4, boolean hasDomain) {
@@ -186,6 +201,36 @@ public final class TrafficPolicy {
      */
     public boolean hasQuicRejectRules() {
         return hasSplitTunnelDomainRules() || hasUserBlacklistRules();
+    }
+
+    /**
+     * Strict UDP blocking is opt-in and never blocks DNS (UDP/53), which is
+     * required for name resolution and for the direct DNS resolver. The scope
+     * follows the routing decision: VPN traffic is controlled by the VPN
+     * toggle, direct split-tunnel traffic by the split-tunnel toggle.
+     */
+    public boolean shouldBlockUdp(IPPacket packet, RoutingDecision decision) {
+        if (packet == null || !packet.isUdp()) {
+            return false;
+        }
+        if (packet.getDestinationPort() == 53) {
+            return false;
+        }
+        if (decision == RoutingDecision.DIRECT) {
+            return blockUdpSplitTunnel;
+        }
+        if (decision == RoutingDecision.DEFAULT) {
+            return blockUdpVpn;
+        }
+        return false;
+    }
+
+    public boolean isUdpBlockVpnEnabled() {
+        return blockUdpVpn;
+    }
+
+    public boolean isUdpBlockSplitTunnelEnabled() {
+        return blockUdpSplitTunnel;
     }
 
     public boolean hasDirectIpRules() {

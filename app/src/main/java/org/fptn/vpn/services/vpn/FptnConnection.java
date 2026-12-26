@@ -354,6 +354,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                         }
                         continue;
                     }
+                    if (trafficPolicy.shouldBlockUdp(packet, routingDecision)) {
+                        blockUdp(packet, routingDecision);
+                        continue;
+                    }
                     if (routingDecision == RoutingDecision.DIRECT) {
                         if (splitter != null) {
                             splitter.handleOutbound(packet, routingDecision);
@@ -375,6 +379,29 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                             if (blockedResponse != null && outputStream != null) {
                                 outputStream.write(blockedResponse);
                             }
+                            continue;
+                        }
+                        if (routingDecision == RoutingDecision.DIRECT) {
+                            if (splitter != null) {
+                                splitter.handleOutbound(packet, routingDecision);
+                            }
+                            continue;
+                        }
+                        if (splitter != null && splitter.handleOutbound(packet, routingDecision)) {
+                            continue;
+                        }
+                    } else if (packet.isUdp()) {
+                        RoutingDecision routingDecision = trafficPolicy.decideIpv6(
+                                null, false, packet.getDestination().getAddress());
+                        if (routingDecision == RoutingDecision.BLOCK) {
+                            byte[] blockedResponse = buildBlockedIpResponse(packet);
+                            if (blockedResponse != null && outputStream != null) {
+                                outputStream.write(blockedResponse);
+                            }
+                            continue;
+                        }
+                        if (trafficPolicy.shouldBlockUdp(packet, routingDecision)) {
+                            blockUdp(packet, routingDecision);
                             continue;
                         }
                         if (routingDecision == RoutingDecision.DIRECT) {
@@ -442,6 +469,16 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     : IPPacket.buildIcmpv6DestUnreachable(packet);
         }
         return null;
+    }
+
+    private void blockUdp(IPPacket packet, RoutingDecision decision) throws IOException {
+        byte[] response = buildBlockedIpResponse(packet);
+        if (response != null && outputStream != null) {
+            outputStream.write(response);
+        }
+        XLog.tag(TAG).i("UDP blocked [scope=%s, address=%s, port=%d]",
+                decision == RoutingDecision.DIRECT ? "split_tunnel" : "vpn",
+                packet.getDestination().getHostAddress(), packet.getDestinationPort());
     }
 
     private void configurePerAppMode(VpnService.Builder builder) {

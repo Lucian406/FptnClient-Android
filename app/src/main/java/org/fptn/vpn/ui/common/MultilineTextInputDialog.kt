@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.theme.Secondary
 import org.fptn.vpn.utils.isTv
@@ -93,10 +94,13 @@ fun MultilineTextInputDialog(
 
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                Text(title)
+                Text(title, fontSize = 16.sp, lineHeight = 22.sp)
             }
         },
         text = {

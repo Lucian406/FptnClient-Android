@@ -48,6 +48,8 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 import org.fptn.vpn.ui.theme.Primary
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.utils.backup.SettingsBackupManager
@@ -236,15 +238,26 @@ fun BackupSettingsScreen(
     showRestoreConfirm?.let { uri ->
         val dialogDensity = LocalDensity.current
         AlertDialog(
+            modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
             onDismissRequest = { showRestoreConfirm = null },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    Text(stringResource(R.string.backup_restore_confirm_title))
+                    Text(
+                        text = stringResource(R.string.backup_restore_confirm_title),
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                    )
                 }
             },
             text = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    Text(stringResource(R.string.backup_restore_confirm_message))
+                    Text(
+                        text = stringResource(R.string.backup_restore_confirm_message),
+                        fontSize = 14.sp,
+                        lineHeight = 17.sp,
+                    )
                 }
             },
             confirmButton = {

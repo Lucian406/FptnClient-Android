@@ -55,6 +55,8 @@ final class DomainRelay {
             "GET ", "POST ", "HEAD ", "PUT ", "DELETE ", "OPTIONS ", "PATCH ", "CONNECT ", "TRACE "
     };
 
+    private static final String H2C_PREFACE = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+
     private static final Random RANDOM = new Random();
 
     private final Splitter splitter;
@@ -118,7 +120,7 @@ final class DomainRelay {
             }
             if (!decided) {
                 if (request.size() + payloadLength > MAX_INITIAL) {
-                    decide(null);
+                    decide(null, -1);
                     if (toServer.remaining() < payloadLength) {
                         sendRst();
                         return;
@@ -140,7 +142,9 @@ final class DomainRelay {
                 toServer.put(packet.getData(), offset, payloadLength);
                 receiveNext = (receiveNext + payloadLength) & SEQ_MASK;
                 if (channel != null) {
-                    splitter.updateInterest(channel, SelectionKey.OP_READ | SelectionKey.OP_WRITE);
+                    splitter.updateInterest(channel, connected
+                            ? (SelectionKey.OP_READ | SelectionKey.OP_WRITE)
+                            : SelectionKey.OP_CONNECT);
                 }
                 sendAck();
             }
@@ -151,10 +155,12 @@ final class DomainRelay {
             receiveNext = (receiveNext + 1) & SEQ_MASK;
             sendAck();
             if (!decided) {
-                decide(null);
+                decide(null, -1);
             }
             if (channel != null) {
-                splitter.updateInterest(channel, SelectionKey.OP_READ | SelectionKey.OP_WRITE);
+                splitter.updateInterest(channel, connected
+                        ? (SelectionKey.OP_READ | SelectionKey.OP_WRITE)
+                        : SelectionKey.OP_CONNECT);
             }
         }
     }
@@ -167,6 +173,18 @@ final class DomainRelay {
         if (data.length == 0) {
             return;
         }
+        if (isH2cPrefacePrefix(data)) {
+            if (data.length < H2C_PREFACE.length()) {
+                if (data.length >= MAX_INITIAL) {
+                    decide(null, -1);
+                }
+                return;
+            }
+            if (startsWith(data, H2C_PREFACE)) {
+                blockH2c();
+                return;
+            }
+        }
         if (isTlsCandidate(data)) {
             if (data.length < 5) {
                 return;
@@ -177,26 +195,40 @@ final class DomainRelay {
                 return;
             }
             int parseLength = Math.min(data.length, total);
-            decide(IPPacket.parseSni(data, 0, parseLength));
+            decide(IPPacket.parseSni(data, 0, parseLength), -1);
             return;
         }
         if (looksLikeHttp(data)) {
             int headerEnd = findHeaderEnd(data);
             if (headerEnd < 0) {
                 if (data.length >= MAX_INITIAL) {
-                    decide(null);
+                    decide(null, -1);
                 }
                 return;
             }
-            decide(parseHost(data, headerEnd));
+            if (isH2cUpgrade(data, headerEnd)) {
+                blockH2c();
+                return;
+            }
+            decide(parseHost(data, headerEnd), headerEnd);
             return;
         }
         if (data.length >= 4) {
-            decide(null);
+            decide(null, -1);
         }
     }
 
-    private void decide(String host) {
+    private void blockH2c() {
+        if (decided) {
+            return;
+        }
+        decided = true;
+        XLog.tag(TAG).i("Domain h2c blocked [dst=%s:%d]",
+                template.getDestination().getHostAddress(), template.getDestinationPort());
+        sendRst();
+    }
+
+    private void decide(String host, int httpHeaderEnd) {
         if (decided) {
             return;
         }
@@ -213,6 +245,9 @@ final class DomainRelay {
         }
         boolean direct = decision == RoutingDecision.DIRECT;
         byte[] data = request.toByteArray();
+        if (httpHeaderEnd >= 0) {
+            data = rewriteHttpRequest(data, httpHeaderEnd);
+        }
         if (data.length > toServer.capacity()) {
             sendRst();
             return;
@@ -268,7 +303,9 @@ final class DomainRelay {
             return;
         }
         try {
-            if (key.isConnectable() && channel.finishConnect()) {
+            if (channel.isConnected()) {
+                onConnected();
+            } else if (key.isConnectable() && channel.finishConnect()) {
                 onConnected();
             }
             if (key.isValid() && key.isWritable()) {
@@ -290,6 +327,9 @@ final class DomainRelay {
     }
 
     private synchronized void onConnected() {
+        if (connected) {
+            return;
+        }
         connected = true;
         XLog.tag(TAG).i("Domain relay connected [dst=%s:%d]",
                 template.getDestination().getHostAddress(), template.getDestinationPort());
@@ -415,6 +455,90 @@ final class DomainRelay {
             }
         }
         return true;
+    }
+
+    private static boolean isH2cPrefacePrefix(byte[] data) {
+        int length = Math.min(data.length, H2C_PREFACE.length());
+        for (int i = 0; i < length; i++) {
+            if ((data[i] & 0xFF) != H2C_PREFACE.charAt(i)) {
+                return false;
+            }
+        }
+        return length > 0;
+    }
+
+    private static boolean isH2cUpgrade(byte[] data, int headerEnd) {
+        String text = new String(data, 0, headerEnd, StandardCharsets.ISO_8859_1);
+        String[] lines = text.split("\r\n");
+        for (int i = 1; i < lines.length; i++) {
+            int colon = lines[i].indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String name = lines[i].substring(0, colon).trim();
+            String value = lines[i].substring(colon + 1).trim();
+            if (name.equalsIgnoreCase("HTTP2-Settings")) {
+                return true;
+            }
+            if (name.equalsIgnoreCase("Upgrade")
+                    && value.toLowerCase(Locale.ROOT).contains("h2c")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Forces one HTTP request per connection by replacing any Connection/Keep-Alive
+     * headers with Connection: close. This prevents a client from reusing a keep-alive
+     * connection for a request with a different Host after the first request was routed.
+     * Upgrade requests (WebSocket, etc.) are left untouched.
+     */
+    private static byte[] rewriteHttpRequest(byte[] data, int headerEnd) {
+        String headers = new String(data, 0, headerEnd, StandardCharsets.ISO_8859_1);
+        String[] lines = headers.split("\r\n", -1);
+        if (lines.length == 0 || lines[0].startsWith("CONNECT ")) {
+            return data;
+        }
+        for (int i = 1; i < lines.length; i++) {
+            int colon = lines[i].indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String name = lines[i].substring(0, colon).trim();
+            if (name.equalsIgnoreCase("Upgrade")) {
+                return data;
+            }
+            if (name.equalsIgnoreCase("Connection")
+                    && lines[i].substring(colon + 1).toLowerCase(Locale.ROOT).contains("upgrade")) {
+                return data;
+            }
+        }
+        StringBuilder out = new StringBuilder(headers.length() + 32);
+        out.append(lines[0]).append("\r\n");
+        for (int i = 1; i < lines.length; i++) {
+            int colon = lines[i].indexOf(':');
+            if (colon <= 0) {
+                if (!lines[i].isEmpty()) {
+                    out.append(lines[i]).append("\r\n");
+                }
+                continue;
+            }
+            String name = lines[i].substring(0, colon).trim();
+            if (name.equalsIgnoreCase("Connection")
+                    || name.equalsIgnoreCase("Keep-Alive")
+                    || name.equalsIgnoreCase("Proxy-Connection")) {
+                continue;
+            }
+            out.append(lines[i]).append("\r\n");
+        }
+        out.append("Connection: close\r\n\r\n");
+        byte[] headerBytes = out.toString().getBytes(StandardCharsets.ISO_8859_1);
+        int bodyOffset = headerEnd + 4;
+        byte[] result = new byte[headerBytes.length + (data.length - bodyOffset)];
+        System.arraycopy(headerBytes, 0, result, 0, headerBytes.length);
+        System.arraycopy(data, bodyOffset, result, headerBytes.length, data.length - bodyOffset);
+        return result;
     }
 
     private static int findHeaderEnd(byte[] data) {

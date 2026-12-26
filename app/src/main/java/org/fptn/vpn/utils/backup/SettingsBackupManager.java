@@ -75,6 +75,8 @@ public final class SettingsBackupManager {
         Boolean adBlockEnabled;
         Boolean splitTunnelModeEnabled;
         Boolean splitTunnelDomainsRulesEnabled;
+        Boolean udpBlockVpnEnabled;
+        Boolean udpBlockSplitTunnelEnabled;
         String splitTunnelDomains;
         String splitTunnelDomainsGzipBase64;
         Boolean splitTunnelDomainsDefault;
@@ -142,6 +144,8 @@ public final class SettingsBackupManager {
         settings.adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(context);
         settings.splitTunnelModeEnabled = SharedPrefUtils.getSplitTunnelModeEnabled(context);
         settings.splitTunnelDomainsRulesEnabled = SharedPrefUtils.getSplitTunnelDomainsRulesEnabled(context);
+        settings.udpBlockVpnEnabled = SharedPrefUtils.getUdpBlockVpnEnabled(context);
+        settings.udpBlockSplitTunnelEnabled = SharedPrefUtils.getUdpBlockSplitTunnelEnabled(context);
         if (DomainListStore.isCustom(context, DomainListStore.ListId.SPLIT_TUNNEL)) {
             if (DomainListStore.isBackupCompressed(context, DomainListStore.ListId.SPLIT_TUNNEL)) {
                 settings.splitTunnelDomainsGzipBase64 =
@@ -263,8 +267,15 @@ public final class SettingsBackupManager {
         if (settings.splitTunnelDomainsRulesEnabled != null) {
             SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, settings.splitTunnelDomainsRulesEnabled);
         }
+        if (settings.udpBlockVpnEnabled != null) {
+            SharedPrefUtils.saveUdpBlockVpnEnabled(context, settings.udpBlockVpnEnabled);
+        }
+        if (settings.udpBlockSplitTunnelEnabled != null) {
+            SharedPrefUtils.saveUdpBlockSplitTunnelEnabled(context, settings.udpBlockSplitTunnelEnabled);
+        }
         if (!SharedPrefUtils.getSplitTunnelModeEnabled(context)) {
             SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, false);
+            SharedPrefUtils.saveUdpBlockSplitTunnelEnabled(context, false);
         }
         if (settings.splitTunnelDomains != null) {
             SharedPrefUtils.saveSplitTunnelDomains(context, settings.splitTunnelDomains);

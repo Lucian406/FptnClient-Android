@@ -262,6 +262,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_check_hint_domain_only">IP 规则不应用于域名 — 仅应用于 IP 地址</string>
     <string name="domain_check_hint_always_ip">IP 规则优先于域名规则 — 请检查模式优先级</string>
     <string name="domain_check_hint_no_domain_rules">未启用域名规则 — 不使用域名检查</string>
+    <string name="udp_block_title">UDP 阻止</string>
+    <string name="udp_block_vpn_enable">阻止 VPN 中的 UDP</string>
+    <string name="udp_block_vpn_description">阻止经过 VPN 的 UDP 流量，DNS（端口 53）除外。QUIC 也会被阻止。可能导致 WebRTC、游戏和语音/视频通话无法使用。</string>
+    <string name="udp_block_split_tunnel_enable">阻止分流中的 UDP</string>
+    <string name="udp_block_split_tunnel_description">阻止直接经过分流的 UDP 流量，DNS（端口 53）除外。可能导致 WebRTC、游戏和语音/视频通话无法使用。</string>
+    <string name="udp_block_split_tunnel_disabled_hint">启用分流后可用</string>
+    <string name="udp_block_warning">严格模式：WebRTC、游戏和语音/视频通话可能停止工作。DNS（端口 53）仍然允许。</string>
 
     <string name="speed_notification_title">通知:</string>
     <string name="speed_notification_enable">状态栏显示连接速度</string>

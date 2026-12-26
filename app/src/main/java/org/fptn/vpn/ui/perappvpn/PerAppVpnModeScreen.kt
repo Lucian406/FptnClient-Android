@@ -118,6 +118,12 @@ fun PerAppVpnModeScreen(
     var blockedIpEnabled by remember {
         mutableStateOf(initialBlacklistMode && SharedPrefUtils.getIpRoutingBlockedEnabled(context))
     }
+    var udpBlockVpnEnabled by remember {
+        mutableStateOf(SharedPrefUtils.getUdpBlockVpnEnabled(context))
+    }
+    var udpBlockSplitTunnelEnabled by remember {
+        mutableStateOf(initialSplitTunnelMode && SharedPrefUtils.getUdpBlockSplitTunnelEnabled(context))
+    }
     var modePriority by remember { mutableStateOf(SharedPrefUtils.getModePriority(context)) }
     var domainCheckStrategy by remember { mutableStateOf(SharedPrefUtils.getDomainCheckStrategy(context)) }
     val blacklistDomainRulesActive = blacklistModeEnabled && blacklistDomainsEnabled
@@ -167,8 +173,10 @@ fun PerAppVpnModeScreen(
         if (!enabled) {
             splitTunnelDomainsEnabled = false
             directIpEnabled = false
+            udpBlockSplitTunnelEnabled = false
             SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, false)
             SharedPrefUtils.saveIpRoutingDirectEnabled(context, false)
+            SharedPrefUtils.saveUdpBlockSplitTunnelEnabled(context, false)
         }
     }
 
@@ -456,6 +464,36 @@ fun PerAppVpnModeScreen(
                 }
             }
 
+            // Strict UDP blocking card (opt-in, DNS/53 always allowed)
+            SettingsCard {
+                CardTitle(stringResource(R.string.udp_block_title))
+                IpSwitchRow(
+                    label = stringResource(R.string.udp_block_vpn_enable),
+                    checked = udpBlockVpnEnabled,
+                    onCheckedChange = {
+                        udpBlockVpnEnabled = it
+                        SharedPrefUtils.saveUdpBlockVpnEnabled(context, it)
+                    },
+                )
+                CardDescription(stringResource(R.string.udp_block_vpn_description))
+                IpSwitchRow(
+                    label = stringResource(R.string.udp_block_split_tunnel_enable),
+                    checked = udpBlockSplitTunnelEnabled,
+                    enabled = splitTunnelModeEnabled,
+                    onCheckedChange = {
+                        udpBlockSplitTunnelEnabled = it
+                        SharedPrefUtils.saveUdpBlockSplitTunnelEnabled(context, it)
+                    },
+                )
+                CardDescription(stringResource(R.string.udp_block_split_tunnel_description))
+                if (!splitTunnelModeEnabled) {
+                    CardHint(stringResource(R.string.udp_block_split_tunnel_disabled_hint))
+                }
+                if (udpBlockVpnEnabled || udpBlockSplitTunnelEnabled) {
+                    CardHint(stringResource(R.string.udp_block_warning))
+                }
+            }
+
             // Per-app VPN method card
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -513,13 +551,19 @@ fun PerAppVpnModeScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = White, fontSize = 14.sp),
+                        textStyle = TextStyle(color = White, fontSize = 14.sp, lineHeight = 17.sp),
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 6.dp),
+                            .padding(start = 6.dp)
+                            .tvFocusHighlight(cornerRadius = 8.dp),
                         decorationBox = { inner ->
                             if (searchQuery.isEmpty()) {
-                                Text(stringResource(R.string.search_apps_hint), color = Gray, fontSize = 14.sp)
+                                Text(
+                                    stringResource(R.string.search_apps_hint),
+                                    color = Gray,
+                                    fontSize = 14.sp,
+                                    lineHeight = 17.sp,
+                                )
                             }
                             inner()
                         },
@@ -673,6 +717,7 @@ private fun CardHint(text: String) {
 
 @Composable
 private fun ListLink(text: String, requester: FocusRequester, onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
     Text(
         text = text,
         color = White.copy(alpha = 0.8f),
@@ -686,7 +731,10 @@ private fun ListLink(text: String, requester: FocusRequester, onClick: () -> Uni
             .padding(bottom = 8.dp)
             .focusProperties { canFocus = true }
             .tvFocusHighlight(cornerRadius = 8.dp, requester = requester)
-            .clickable {
+            .clickable(
+                interactionSource = interactions,
+                indication = null,
+            ) {
                 LastFocusedElement.requester = requester
                 onClick()
             },
@@ -773,7 +821,13 @@ private fun PerAppVpnModeRadioRow(label: String, info: String, selected: Boolean
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = selected, onClick = onSelect)
-            Text(text = label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = White)
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = White,
+            )
         }
         Text(
             text = info,
@@ -826,6 +880,7 @@ private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
             text = app.label,
             color = if (forcedExcluded) TealAccent else White,
             fontSize = 14.sp,
+            lineHeight = 17.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .weight(1f)

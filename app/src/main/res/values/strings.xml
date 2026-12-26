@@ -337,6 +337,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="domain_check_hint_domain_only">IP rules are not applied to domains — only to IP addresses</string>
     <string name="domain_check_hint_always_ip">IP rules take precedence over domain rules — check mode priority</string>
     <string name="domain_check_hint_no_domain_rules">Domain rules are disabled — domain check is not used</string>
+    <string name="udp_block_title">UDP blocking</string>
+    <string name="udp_block_vpn_enable">Block UDP in VPN</string>
+    <string name="udp_block_vpn_description">Blocks UDP traffic that would go through the VPN, except DNS (port 53). QUIC is blocked too. May break WebRTC, games, and voice or video calls.</string>
+    <string name="udp_block_split_tunnel_enable">Block UDP in split tunneling</string>
+    <string name="udp_block_split_tunnel_description">Blocks UDP traffic that would go directly through split tunneling, except DNS (port 53). May break WebRTC, games, and voice or video calls.</string>
+    <string name="udp_block_split_tunnel_disabled_hint">Available when split tunneling is enabled</string>
+    <string name="udp_block_warning">Strict mode: WebRTC, games, and voice or video calls may stop working. DNS (port 53) remains allowed.</string>
 
     <string name="speed_notification_title">Notification:</string>
     <string name="speed_notification_enable">Connection speed in status bar</string>

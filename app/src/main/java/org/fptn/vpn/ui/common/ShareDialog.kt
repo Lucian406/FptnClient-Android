@@ -42,6 +42,9 @@ fun ShareDialog(onDismiss: () -> Unit) {
     val dialogDensity = LocalDensity.current
 
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         text = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
