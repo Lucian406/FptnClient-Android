@@ -106,7 +106,7 @@ public class Splitter {
 
     public boolean handleOutbound(IPPacket packet) {
         if (!packet.isIpv4()) {
-            return false;
+            return handleOutbound(packet, RoutingDecision.DEFAULT);
         }
         return handleOutbound(packet, ipRoutingPolicy.decide(packet.getDestinationIpv4()));
     }
@@ -117,11 +117,11 @@ public class Splitter {
      * searches over the IP routing indexes.
      */
     public boolean handleOutbound(IPPacket packet, RoutingDecision decision) {
-        if (!packet.isIpv4()) {
-            return false;
-        }
         RoutingDecision effective = decision != null
-                ? decision : ipRoutingPolicy.decide(packet.getDestinationIpv4());
+                ? decision
+                : (packet.isIpv4()
+                        ? ipRoutingPolicy.decide(packet.getDestinationIpv4())
+                        : RoutingDecision.DEFAULT);
         if (packet.isTcp()) {
             return handleTcp(packet, effective);
         }
@@ -217,7 +217,7 @@ public class Splitter {
         if (!packet.isSyn() || packet.isAck()) {
             return resetIfBypass(packet, decision);
         }
-        if (!isBypass(packet.getDestinationIpv4(), decision)) {
+        if (!isBypass(decision)) {
             return false;
         }
         relay = TcpRelay.open(this, bridge, flowKey, packet);
@@ -235,12 +235,10 @@ public class Splitter {
         long flowKey = flowKey(packet);
         UdpRelay relay = udpFlows.get(flowKey);
         if (relay == null) {
-            if (!isBypass(packet.getDestinationIpv4(), decision)) {
-                // No SNI visibility on UDP (QUIC ClientHello is encrypted): a QUIC flow to
-                // an address never learned via DNS/SNI may belong to a bypass-listed site
-                // whose CDN rotated to a fresh IP — tunneling it would leak VPN-exit traffic
-                // into that site's session. Reject instead: the client falls back to TCP,
-                // where SYN/SNI routing makes the correct direct-vs-tunnel decision.
+            if (!isBypass(decision)) {
+                // No SNI visibility on UDP (QUIC ClientHello is encrypted): reject
+                // unknown QUIC so the client falls back to TCP, where SNI routing
+                // makes the direct-vs-tunnel decision.
                 if (packet.getDestinationPort() == QUIC_UDP_PORT
                         && rejectUnknownQuicEnabled
                         && rejectUnknownQuic(packet)) {
@@ -260,10 +258,11 @@ public class Splitter {
 
     // Reject an unknown UDP/443 flow with ICMP port-unreachable so the client
     // quickly falls back to TCP (Chromium reacts to the socket error immediately,
-    // instead of waiting for the QUIC handshake timeout). QUIC to a known bypass
-    // address never reaches this: it is relayed directly above.
+    // instead of waiting for the QUIC handshake timeout).
     private boolean rejectUnknownQuic(IPPacket packet) {
-        byte[] icmp = IPPacket.buildIcmpDestUnreachable(packet);
+        byte[] icmp = packet.isIpv4()
+                ? IPPacket.buildIcmpDestUnreachable(packet)
+                : IPPacket.buildIcmpv6DestUnreachable(packet);
         if (icmp == null) {
             return false;
         }
@@ -274,12 +273,19 @@ public class Splitter {
     }
 
     private static long flowKey(IPPacket packet) {
-        return ((long) packet.getDestinationIpv4() << 32)
-                | ((long) packet.getSourcePort() << 16)
-                | packet.getDestinationPort();
+        if (packet.isIpv4()) {
+            return ((long) packet.getDestinationIpv4() << 32)
+                    | ((long) packet.getSourcePort() << 16)
+                    | packet.getDestinationPort();
+        }
+        long hash = packet.getSource().hashCode();
+        hash = hash * 31 + packet.getDestination().hashCode();
+        hash = hash * 31 + packet.getSourcePort();
+        hash = hash * 31 + packet.getDestinationPort();
+        return hash | Long.MIN_VALUE;
     }
 
-    private boolean isBypass(int address, RoutingDecision decision) {
+    private boolean isBypass(RoutingDecision decision) {
         return decision == RoutingDecision.DIRECT;
     }
 

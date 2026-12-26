@@ -86,6 +86,27 @@ public final class TrafficPolicy {
         return evaluate(blacklistDomain, blockedIp, domainKnown, RoutingDecision.BLOCK);
     }
 
+    public RoutingDecision decideIpv6(String domain, boolean hasDomain) {
+        boolean blacklistDomain = hasDomain && domainBlocker != null
+                && domainBlocker.isBlacklisted(domain);
+        boolean splitTunnelDomain = hasDomain && splitTunnelDomains != null
+                && splitTunnelDomains.matches(domain);
+        if (modePriority == ModePriority.BLACKLIST) {
+            RoutingDecision decision = evaluate(blacklistDomain, false, hasDomain,
+                    RoutingDecision.BLOCK);
+            if (decision != RoutingDecision.DEFAULT) {
+                return decision;
+            }
+            return evaluate(splitTunnelDomain, false, hasDomain, RoutingDecision.DIRECT);
+        }
+        RoutingDecision decision = evaluate(splitTunnelDomain, false, hasDomain,
+                RoutingDecision.DIRECT);
+        if (decision != RoutingDecision.DEFAULT) {
+            return decision;
+        }
+        return evaluate(blacklistDomain, false, hasDomain, RoutingDecision.BLOCK);
+    }
+
     private RoutingDecision evaluate(boolean domainMatch, boolean ipMatch, boolean domainKnown,
                                      RoutingDecision decision) {
         if (!domainKnown) {

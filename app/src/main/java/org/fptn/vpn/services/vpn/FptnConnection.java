@@ -333,23 +333,26 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 } else if (packet.isOk() && !packet.isIpv4() && trafficPolicy != null) {
                     if (packet.isTcp()) {
                         String sni = packet.getSni();
-                        if (sni != null && trafficPolicy.isBlacklistedDomain(sni)) {
+                        boolean hasDomain = sni != null;
+                        RoutingDecision routingDecision = trafficPolicy.decideIpv6(sni, hasDomain);
+                        if (routingDecision == RoutingDecision.BLOCK) {
                             byte[] reset = buildTcpReset(packet);
                             if (reset != null && outputStream != null) {
                                 outputStream.write(reset);
                             }
                             continue;
                         }
-                    } else if (packet.isUdp()
-                            && packet.getDestinationPort() == 443
-                            && trafficPolicy.hasUserBlacklistRules()) {
-                        byte[] unreachable = IPPacket.buildIcmpv6DestUnreachable(packet);
-                        if (unreachable != null && outputStream != null) {
-                            outputStream.write(unreachable);
+                        if (routingDecision == RoutingDecision.DIRECT) {
+                            if (splitter != null) {
+                                splitter.handleOutbound(packet, routingDecision);
+                            }
                             continue;
                         }
-                    }
-                    if (splitter != null && splitter.handleOutbound(packet)) {
+                        if (splitter != null && splitter.handleOutbound(packet, routingDecision)) {
+                            continue;
+                        }
+                    } else if (splitter != null
+                            && splitter.handleOutbound(packet, RoutingDecision.DEFAULT)) {
                         continue;
                     }
                 } else if (packet.isOk() && splitter != null
