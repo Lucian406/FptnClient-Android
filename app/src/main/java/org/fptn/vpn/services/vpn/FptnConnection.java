@@ -308,10 +308,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 if (packet.isOk() && packet.isIpv4() && trafficPolicy != null) {
                     String sni = packet.getSni();
                     boolean hasDomain = sni != null;
-                    boolean splitTunnelHint = !hasDomain && splitter != null
-                            && splitter.isKnownBypassAddress(packet.getDestinationIpv4());
                     RoutingDecision routingDecision = trafficPolicy.decide(
-                            sni, packet.getDestinationIpv4(), hasDomain, splitTunnelHint);
+                            sni, packet.getDestinationIpv4(), hasDomain);
                     if (routingDecision == RoutingDecision.BLOCK) {
                         if (hasDomain && splitter != null) {
                             splitter.closeTcpFlow(packet);

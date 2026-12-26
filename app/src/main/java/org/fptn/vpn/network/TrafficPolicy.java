@@ -60,13 +60,12 @@ public final class TrafficPolicy {
                 ? domainCheckStrategy : DomainCheckStrategy.DOMAIN_THEN_IP;
     }
 
-    public RoutingDecision decide(String domain, int ipv4, boolean hasDomain,
-                                  boolean splitTunnelDomainHint) {
-        boolean domainKnown = hasDomain || splitTunnelDomainHint;
+    public RoutingDecision decide(String domain, int ipv4, boolean hasDomain) {
+        boolean domainKnown = hasDomain;
         boolean blacklistDomain = hasDomain && domainBlocker != null
                 && domainBlocker.isBlacklisted(domain);
-        boolean splitTunnelDomain = splitTunnelDomainHint
-                || (hasDomain && splitTunnelDomains != null && splitTunnelDomains.matches(domain));
+        boolean splitTunnelDomain = hasDomain && splitTunnelDomains != null
+                && splitTunnelDomains.matches(domain);
         boolean blockedIp = ipRoutingPolicy.containsBlocked(ipv4);
         boolean directIp = ipRoutingPolicy.containsDirect(ipv4);
 

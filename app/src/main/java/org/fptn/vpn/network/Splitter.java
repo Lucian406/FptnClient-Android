@@ -280,13 +280,7 @@ public class Splitter {
     }
 
     private boolean isBypass(int address, RoutingDecision decision) {
-        if (decision == RoutingDecision.BLOCK) {
-            return false;
-        }
-        if (decision == RoutingDecision.DIRECT) {
-            return true;
-        }
-        return isKnownBypassAddress(address);
+        return decision == RoutingDecision.DIRECT;
     }
 
     public boolean isKnownBypassAddress(int address) {
