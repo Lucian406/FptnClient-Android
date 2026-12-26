@@ -69,6 +69,8 @@ final class TcpDnsRelay {
     private long receiveNext;
     private boolean connected;
     private boolean closed;
+    private boolean clientFin;
+    private int pendingQueries;
 
     TcpDnsRelay(TcpDnsProxy proxy, Splitter.Bridge bridge, long flowKey, IPPacket syn) {
         this.proxy = proxy;
@@ -104,9 +106,15 @@ final class TcpDnsRelay {
             return;
         }
         if (packet.isFin()) {
-            sendToApp(sendNext, IPPacket.FLAG_FIN | IPPacket.FLAG_ACK, null, 0, 0);
-            sendNext = (sendNext + 1) & SEQ_MASK;
-            close();
+            clientFin = true;
+            receiveNext = (receiveNext + 1) & SEQ_MASK;
+            if (pendingQueries == 0) {
+                sendToApp(sendNext, IPPacket.FLAG_FIN | IPPacket.FLAG_ACK, null, 0, 0);
+                sendNext = (sendNext + 1) & SEQ_MASK;
+                close();
+            } else {
+                sendAck();
+            }
             return;
         }
 
@@ -156,9 +164,26 @@ final class TcpDnsRelay {
     }
 
     private void submitQuery(byte[] query) {
+        pendingQueries++;
         try {
-            worker.execute(() -> handleQuery(query));
+            worker.execute(() -> {
+                try {
+                    handleQuery(query);
+                } finally {
+                    queryFinished();
+                }
+            });
         } catch (RejectedExecutionException e) {
+            pendingQueries--;
+            close();
+        }
+    }
+
+    private synchronized void queryFinished() {
+        pendingQueries--;
+        if (clientFin && pendingQueries == 0 && !closed) {
+            sendToApp(sendNext, IPPacket.FLAG_FIN | IPPacket.FLAG_ACK, null, 0, 0);
+            sendNext = (sendNext + 1) & SEQ_MASK;
             close();
         }
     }
