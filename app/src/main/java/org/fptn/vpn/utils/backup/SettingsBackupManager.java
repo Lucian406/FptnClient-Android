@@ -94,8 +94,12 @@ public final class SettingsBackupManager {
         String ipRoutingBlockedGzipBase64;
         String modePriority;
         String domainCheckStrategy;
-        Boolean customDnsEnabled;
+        Boolean customDnsVpnEnabled;
+        @SerializedName(value = "customDnsIpv4Enabled", alternate = {"customDnsEnabled"})
+        Boolean customDnsIpv4Enabled;
         String customDnsIpv4;
+        Boolean customDnsIpv6Enabled;
+        String customDnsIpv6;
         Boolean reconnectOnChangeNetworkType;
         Boolean reconnectOnChangeIp;
         Integer reconnectAttemptsCount;
@@ -182,8 +186,11 @@ public final class SettingsBackupManager {
             String blocked = IpRoutingStore.exportForBackup(context, IpRoutingStore.ListId.BLOCKED);
             settings.ipRoutingBlocked = blocked != null ? blocked : "";
         }
-        settings.customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(context);
+        settings.customDnsVpnEnabled = SharedPrefUtils.getCustomDnsVpnEnabled(context);
+        settings.customDnsIpv4Enabled = SharedPrefUtils.getCustomDnsIpv4Enabled(context);
         settings.customDnsIpv4 = SharedPrefUtils.getCustomDnsIpv4(context);
+        settings.customDnsIpv6Enabled = SharedPrefUtils.getCustomDnsIpv6Enabled(context);
+        settings.customDnsIpv6 = SharedPrefUtils.getCustomDnsIpv6(context);
         settings.reconnectOnChangeNetworkType = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(context);
         settings.reconnectOnChangeIp = SharedPrefUtils.getReconnectOnChangeIPEnabled(context);
         settings.reconnectAttemptsCount = SharedPrefUtils.getReconnectAttemptsCount(context);
@@ -330,11 +337,28 @@ public final class SettingsBackupManager {
         if (!SharedPrefUtils.getBlacklistModeEnabled(context)) {
             SharedPrefUtils.saveIpRoutingBlockedEnabled(context, false);
         }
-        if (settings.customDnsEnabled != null) {
-            SharedPrefUtils.saveCustomDnsEnabled(context, settings.customDnsEnabled);
+        Boolean customDnsVpnEnabled = settings.customDnsVpnEnabled;
+        if (customDnsVpnEnabled == null) {
+            customDnsVpnEnabled = settings.customDnsIpv4Enabled;
+        }
+        if (customDnsVpnEnabled != null) {
+            SharedPrefUtils.saveCustomDnsVpnEnabled(context, customDnsVpnEnabled);
+        }
+        if (settings.customDnsIpv4Enabled != null) {
+            SharedPrefUtils.saveCustomDnsIpv4Enabled(context,
+                    customDnsVpnEnabled == null ? settings.customDnsIpv4Enabled
+                            : customDnsVpnEnabled && settings.customDnsIpv4Enabled);
         }
         if (settings.customDnsIpv4 != null) {
             SharedPrefUtils.saveCustomDnsIpv4(context, settings.customDnsIpv4);
+        }
+        if (settings.customDnsIpv6Enabled != null) {
+            SharedPrefUtils.saveCustomDnsIpv6Enabled(context,
+                    customDnsVpnEnabled == null ? settings.customDnsIpv6Enabled
+                            : customDnsVpnEnabled && settings.customDnsIpv6Enabled);
+        }
+        if (settings.customDnsIpv6 != null) {
+            SharedPrefUtils.saveCustomDnsIpv6(context, settings.customDnsIpv6);
         }
         if (settings.reconnectOnChangeNetworkType != null) {
             SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, settings.reconnectOnChangeNetworkType);

@@ -1,7 +1,10 @@
 package org.fptn.vpn.ui.experimentalsettings
 
 import android.app.StatusBarManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.drawable.Icon
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -45,14 +49,17 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,6 +81,7 @@ import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
+import org.fptn.vpn.network.DnsLinkResolver
 import org.fptn.vpn.network.DomainListStore
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
@@ -91,6 +99,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.alpha
 import org.fptn.vpn.ui.common.ShareButtonState
 import org.fptn.vpn.ui.theme.FontScaleState
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 private const val TAG = "ExperimentalSettingsScreen"
 private val ATTEMPTS_COUNT_VALUES = intArrayOf(5, 15, 35, Int.MAX_VALUE)
 private val FALLBACK_THRESHOLD_VALUES = intArrayOf(3, 6, 10, 15)
@@ -113,9 +130,26 @@ fun ExperimentalSettingsScreen(
 
     var killSwitchEnabled by remember { mutableStateOf(SharedPrefUtils.getKillSwitchEnabled(context)) }
     var killSwitchOnNetworkChange by remember { mutableStateOf(SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(context)) }
-    var customDnsEnabled by remember { mutableStateOf(SharedPrefUtils.getCustomDnsEnabled(context)) }
-    var customDnsInput by remember { mutableStateOf(SharedPrefUtils.getCustomDnsIpv4(context)) }
-    val customDnsValid = customDnsInput.isEmpty() || isValidDnsAddress(customDnsInput)
+    val initialCustomDnsVpnEnabled = remember { SharedPrefUtils.getCustomDnsVpnEnabled(context) }
+    var customDnsVpnEnabled by remember { mutableStateOf(initialCustomDnsVpnEnabled) }
+    var customDnsIpv4Enabled by remember {
+        mutableStateOf(initialCustomDnsVpnEnabled && SharedPrefUtils.getCustomDnsIpv4Enabled(context))
+    }
+    var customDnsIpv4Input by remember { mutableStateOf(SharedPrefUtils.getCustomDnsIpv4(context)) }
+    var customDnsIpv6Enabled by remember {
+        mutableStateOf(initialCustomDnsVpnEnabled && SharedPrefUtils.getCustomDnsIpv6Enabled(context))
+    }
+    var customDnsIpv6Input by remember { mutableStateOf(SharedPrefUtils.getCustomDnsIpv6(context)) }
+    val customDnsIpv4Valid = customDnsIpv4Input.isEmpty() || isValidIpv4Address(customDnsIpv4Input)
+    val customDnsIpv6Valid = customDnsIpv6Input.isEmpty() || isValidIpv6Address(customDnsIpv6Input)
+    var dnsLinkInput by remember { mutableStateOf("") }
+    var dnsLinkLoading by remember { mutableStateOf(false) }
+    var dnsLinkError by remember { mutableStateOf<Int?>(null) }
+    var dnsLinkIpv4 by remember { mutableStateOf<List<String>>(emptyList()) }
+    var dnsLinkIpv6 by remember { mutableStateOf<List<String>>(emptyList()) }
+    var dnsLinkHost by remember { mutableStateOf<String?>(null) }
+    var dnsLinkUpdatedAt by remember { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
     var showSpeedInNotification by remember { mutableStateOf(SharedPrefUtils.getShowSpeedInNotification(context)) }
     var showTrafficInNotification by remember { mutableStateOf(SharedPrefUtils.getShowTrafficInNotification(context)) }
     var showTrafficChart by remember { mutableStateOf(SharedPrefUtils.getShowTrafficChart(context)) }
@@ -143,8 +177,18 @@ fun ExperimentalSettingsScreen(
     fun resetToDefault() {
         killSwitchEnabled = false
         killSwitchOnNetworkChange = false
-        customDnsEnabled = false
-        customDnsInput = ""
+        customDnsVpnEnabled = false
+        customDnsIpv4Enabled = false
+        customDnsIpv4Input = ""
+        customDnsIpv6Enabled = false
+        customDnsIpv6Input = ""
+        dnsLinkInput = ""
+        dnsLinkLoading = false
+        dnsLinkError = null
+        dnsLinkIpv4 = emptyList()
+        dnsLinkIpv6 = emptyList()
+        dnsLinkHost = null
+        dnsLinkUpdatedAt = null
         showSpeedInNotification = false
         showTrafficInNotification = false
         showTrafficChart = true
@@ -167,8 +211,11 @@ fun ExperimentalSettingsScreen(
 
         SharedPrefUtils.saveKillSwitchEnabled(context, false)
         SharedPrefUtils.saveKillSwitchOnNetworkChangeEnabled(context, false)
-        SharedPrefUtils.saveCustomDnsEnabled(context, false)
+        SharedPrefUtils.saveCustomDnsVpnEnabled(context, false)
+        SharedPrefUtils.saveCustomDnsIpv4Enabled(context, false)
         SharedPrefUtils.saveCustomDnsIpv4(context, "")
+        SharedPrefUtils.saveCustomDnsIpv6Enabled(context, false)
+        SharedPrefUtils.saveCustomDnsIpv6(context, "")
         SharedPrefUtils.saveShowSpeedInNotification(context, false)
         SharedPrefUtils.saveShowTrafficInNotification(context, false)
         SharedPrefUtils.saveShowTrafficChart(context, true)
@@ -254,6 +301,34 @@ fun ExperimentalSettingsScreen(
         }
     }
 
+    fun resolveDnsLink() {
+        val input = dnsLinkInput.trim()
+        if (input.isEmpty()) {
+            dnsLinkError = R.string.dns_link_error_empty
+            return
+        }
+        dnsLinkLoading = true
+        dnsLinkError = null
+        scope.launch {
+            val outcome = withTimeoutOrNull(5000L) {
+                withContext(Dispatchers.IO) { DnsLinkResolver.resolve(input) }
+            }
+            dnsLinkLoading = false
+            when (outcome) {
+                null -> dnsLinkError = R.string.dns_link_error_timeout
+                is DnsLinkResolver.Outcome.Success -> {
+                    dnsLinkIpv4 = outcome.result.ipv4
+                    dnsLinkIpv6 = outcome.result.ipv6
+                    dnsLinkHost = outcome.result.host
+                    dnsLinkUpdatedAt = System.currentTimeMillis()
+                }
+                DnsLinkResolver.Outcome.EmptyInput -> dnsLinkError = R.string.dns_link_error_empty
+                DnsLinkResolver.Outcome.InvalidLink -> dnsLinkError = R.string.dns_link_error_invalid
+                DnsLinkResolver.Outcome.ResolveFailed -> dnsLinkError = R.string.dns_link_error_resolve
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -325,44 +400,268 @@ fun ExperimentalSettingsScreen(
                 CardDescription(stringResource(R.string.custom_dns_vpn_description))
                 SwitchRow(
                     text = stringResource(R.string.custom_dns_vpn_enable),
-                    checked = customDnsEnabled,
-                    onCheckedChange = {
-                        customDnsEnabled = it
-                        SharedPrefUtils.saveCustomDnsEnabled(context, it)
+                    checked = customDnsVpnEnabled,
+                    onCheckedChange = { enabled ->
+                        customDnsVpnEnabled = enabled
+                        SharedPrefUtils.saveCustomDnsVpnEnabled(context, enabled)
+                        if (!enabled) {
+                            customDnsIpv4Enabled = false
+                            customDnsIpv6Enabled = false
+                            SharedPrefUtils.saveCustomDnsIpv4Enabled(context, false)
+                            SharedPrefUtils.saveCustomDnsIpv6Enabled(context, false)
+                        }
                     },
                 )
-                if (customDnsEnabled) {
+
+                Text(
+                    text = stringResource(R.string.custom_dns_vpn_ipv4_title),
+                    color = if (customDnsVpnEnabled) White else White.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp),
+                )
+                SwitchRow(
+                    text = stringResource(R.string.custom_dns_vpn_ipv4_enable),
+                    checked = customDnsVpnEnabled && customDnsIpv4Enabled,
+                    enabled = customDnsVpnEnabled,
+                    onCheckedChange = {
+                        customDnsIpv4Enabled = it
+                        SharedPrefUtils.saveCustomDnsIpv4Enabled(context, it)
+                    },
+                )
+                if (customDnsVpnEnabled && customDnsIpv4Enabled) {
                     TextField(
-                        value = customDnsInput,
+                        value = customDnsIpv4Input,
                         onValueChange = { value ->
                             val filtered = value.filter { it.isDigit() || it == '.' }
-                            customDnsInput = filtered
-                            if (isValidDnsAddress(filtered)) {
+                            customDnsIpv4Input = filtered
+                            if (filtered.isEmpty() || isValidIpv4Address(filtered)) {
                                 SharedPrefUtils.saveCustomDnsIpv4(context, filtered)
                             }
                         },
-                        placeholder = { Text(stringResource(R.string.custom_dns_vpn_hint)) },
-                        isError = customDnsInput.isNotEmpty() && !customDnsValid,
-                        colors = TextFieldDefaults.colors(
-                            errorTextColor = Yellow,
-                            errorCursorColor = Yellow,
-                            errorIndicatorColor = Yellow,
-                            errorLabelColor = Yellow,
-                            errorPlaceholderColor = Yellow,
-                            errorSupportingTextColor = Yellow,
-                        ),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.custom_dns_vpn_ipv4_hint),
+                                fontSize = 14.sp,
+                                lineHeight = 17.sp,
+                            )
+                        },
+                        textStyle = TextStyle(fontSize = 14.sp, lineHeight = 17.sp),
+                        isError = customDnsIpv4Input.isNotEmpty() && !customDnsIpv4Valid,
+                        colors = yellowErrorTextFieldColors(),
                         supportingText = {
-                            if (customDnsInput.isNotEmpty() && !customDnsValid) {
-                                Text(stringResource(R.string.custom_dns_vpn_invalid))
+                            if (customDnsIpv4Input.isNotEmpty() && !customDnsIpv4Valid) {
+                                Text(
+                                    text = stringResource(R.string.custom_dns_vpn_ipv4_invalid),
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                )
                             }
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
+                }
+
+                Text(
+                    text = stringResource(R.string.custom_dns_vpn_ipv6_title),
+                    color = if (customDnsVpnEnabled) White else White.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp),
+                )
+                SwitchRow(
+                    text = stringResource(R.string.custom_dns_vpn_ipv6_enable),
+                    checked = customDnsVpnEnabled && customDnsIpv6Enabled,
+                    enabled = customDnsVpnEnabled,
+                    onCheckedChange = {
+                        customDnsIpv6Enabled = it
+                        SharedPrefUtils.saveCustomDnsIpv6Enabled(context, it)
+                    },
+                )
+                if (customDnsVpnEnabled && customDnsIpv6Enabled) {
+                    TextField(
+                        value = customDnsIpv6Input,
+                        onValueChange = { value ->
+                            val filtered = value.filter {
+                                it.isDigit() || it.lowercaseChar() in 'a'..'f'
+                                    || it == ':' || it == '.' || it == '%'
+                            }
+                            customDnsIpv6Input = filtered
+                            if (filtered.isEmpty() || isValidIpv6Address(filtered)) {
+                                SharedPrefUtils.saveCustomDnsIpv6(context, filtered)
+                            }
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.custom_dns_vpn_ipv6_hint),
+                                fontSize = 14.sp,
+                                lineHeight = 17.sp,
+                            )
+                        },
+                        textStyle = TextStyle(fontSize = 14.sp, lineHeight = 17.sp),
+                        isError = customDnsIpv6Input.isNotEmpty() && !customDnsIpv6Valid,
+                        colors = yellowErrorTextFieldColors(),
+                        supportingText = {
+                            if (customDnsIpv6Input.isNotEmpty() && !customDnsIpv6Valid) {
+                                Text(
+                                    text = stringResource(R.string.custom_dns_vpn_ipv6_invalid),
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                )
+                            }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .tvFocusHighlight(cornerRadius = 8.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.custom_dns_vpn_ipv6_note),
+                        color = Yellow,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            ExperimentalCard {
+                CardTitle(stringResource(R.string.dns_link_title))
+                CardDescription(stringResource(R.string.dns_link_description))
+                TextField(
+                    value = dnsLinkInput,
+                    onValueChange = { value ->
+                        dnsLinkInput = value
+                        if (dnsLinkError != null) {
+                            dnsLinkError = null
+                        }
+                        if (dnsLinkHost != null || dnsLinkIpv4.isNotEmpty() || dnsLinkIpv6.isNotEmpty()) {
+                            dnsLinkIpv4 = emptyList()
+                            dnsLinkIpv6 = emptyList()
+                            dnsLinkHost = null
+                            dnsLinkUpdatedAt = null
+                        }
+                    },
+                    enabled = !dnsLinkLoading,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.dns_link_hint),
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    },
+                    textStyle = TextStyle(fontSize = 14.sp, lineHeight = 17.sp),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .tvFocusHighlight(cornerRadius = 8.dp),
+                )
+                Text(
+                    text = if (dnsLinkLoading) {
+                        stringResource(R.string.dns_link_loading)
+                    } else {
+                        stringResource(R.string.dns_link_button)
+                    },
+                    color = White.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    textDecoration = TextDecoration.Underline,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .tvFocusHighlight(cornerRadius = 8.dp)
+                        .clickable(enabled = !dnsLinkLoading) { resolveDnsLink() }
+                        .padding(vertical = 6.dp),
+                )
+                dnsLinkError?.let { errorRes ->
+                    Text(
+                        text = stringResource(errorRes),
+                        color = Yellow,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+                if (dnsLinkIpv4.isNotEmpty() || dnsLinkIpv6.isNotEmpty()) {
+                    dnsLinkHost?.let { host ->
+                        Text(
+                            text = stringResource(R.string.dns_link_resolved_host, host),
+                            color = White.copy(alpha = 0.7f),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                    }
+                    if (dnsLinkIpv4.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.dns_link_ipv4_label),
+                            color = White,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 12.dp),
+                        )
+                        dnsLinkIpv4.forEach { address ->
+                            DnsAddressRow(address = address, onCopy = { copyDnsAddress(context, address) })
+                        }
+                    }
+                    if (dnsLinkIpv6.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.dns_link_ipv6_label),
+                            color = White,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 12.dp),
+                        )
+                        dnsLinkIpv6.forEach { address ->
+                            DnsAddressRow(address = address, onCopy = { copyDnsAddress(context, address) })
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, top = 6.dp, end = 12.dp),
+                    ) {
+                        if (dnsLinkUpdatedAt != null) {
+                            Text(
+                                text = stringResource(
+                                    R.string.dns_link_updated,
+                                    formatDnsLinkTime(dnsLinkUpdatedAt!!),
+                                ),
+                                color = White.copy(alpha = 0.7f),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Box(modifier = Modifier.weight(1f))
+                        }
+                        Text(
+                            text = stringResource(R.string.dns_link_refresh),
+                            color = White.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 8.dp)
+                                .clickable(enabled = !dnsLinkLoading) { resolveDnsLink() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
@@ -993,10 +1292,67 @@ private fun initialFallbackThresholdProgress(context: android.content.Context): 
     return 1f
 }
 
-private fun isValidDnsAddress(value: String): Boolean {
+@Composable
+private fun yellowErrorTextFieldColors() = TextFieldDefaults.colors(
+    errorTextColor = Yellow,
+    errorCursorColor = Yellow,
+    errorIndicatorColor = Yellow,
+    errorLabelColor = Yellow,
+    errorPlaceholderColor = Yellow,
+    errorSupportingTextColor = Yellow,
+)
+
+@Composable
+private fun DnsAddressRow(address: String, onCopy: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = address,
+            color = White,
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_content_copy_24),
+            contentDescription = stringResource(R.string.dns_link_copy),
+            tint = White,
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .size(24.dp)
+                .tvFocusHighlight(cornerRadius = 6.dp)
+                .clickable(onClick = onCopy),
+        )
+    }
+}
+
+private fun copyDnsAddress(context: Context, address: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("DNS IP", address))
+    Toast.makeText(context, R.string.dns_link_copied, Toast.LENGTH_SHORT).show()
+}
+
+private fun formatDnsLinkTime(millis: Long): String =
+    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(millis))
+
+private fun isValidIpv4Address(value: String): Boolean {
     val trimmed = value.trim()
     if (trimmed.isEmpty()) return false
     val parts = trimmed.split(".")
     if (parts.size != 4) return false
     return parts.all { part -> part.toIntOrNull()?.let { it in 0..255 } == true }
+}
+
+private fun isValidIpv6Address(value: String): Boolean {
+    val trimmed = value.trim()
+    if (trimmed.isEmpty() || !trimmed.contains(':')) return false
+    return try {
+        InetAddress.getByName(trimmed) is Inet6Address
+    } catch (e: Exception) {
+        false
+    }
 }

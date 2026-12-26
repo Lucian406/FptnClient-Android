@@ -519,15 +519,59 @@ public class SharedPrefUtils {
     }
 
     /* Custom DNS */
-    public static boolean getCustomDnsEnabled(Context context) {
-        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getBoolean(Constants.CUSTOM_DNS_ENABLED_PREF_KEY, false);
+    private static final String LEGACY_CUSTOM_DNS_ENABLED_PREF_KEY = "CUSTOM_DNS_ENABLED_V1";
+
+    private static void migrateLegacyCustomDns(SharedPreferences sharedPreferences) {
+        if (!sharedPreferences.contains(LEGACY_CUSTOM_DNS_ENABLED_PREF_KEY)) {
+            return;
+        }
+        if (!sharedPreferences.contains(Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY)) {
+            boolean legacy = sharedPreferences.getBoolean(LEGACY_CUSTOM_DNS_ENABLED_PREF_KEY, false);
+            SharedPreferences.Editor editor = sharedPreferences.edit()
+                    .putBoolean(Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY, legacy)
+                    .remove(LEGACY_CUSTOM_DNS_ENABLED_PREF_KEY);
+            if (!sharedPreferences.contains(Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY)) {
+                editor.putBoolean(Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY, legacy);
+            }
+            editor.apply();
+        } else {
+            sharedPreferences.edit().remove(LEGACY_CUSTOM_DNS_ENABLED_PREF_KEY).apply();
+        }
     }
 
-    public static void saveCustomDnsEnabled(Context context, boolean enabled) {
+    public static boolean getCustomDnsVpnEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        sharedPreferences.edit().putBoolean(Constants.CUSTOM_DNS_ENABLED_PREF_KEY, enabled).apply();
-        XLog.tag(TAG).d("Saved " + Constants.CUSTOM_DNS_ENABLED_PREF_KEY + " = " + enabled);
+        migrateLegacyCustomDns(sharedPreferences);
+        if (sharedPreferences.contains(Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY)) {
+            return sharedPreferences.getBoolean(Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY, false);
+        }
+        boolean ipv4Enabled = sharedPreferences.getBoolean(Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY, false);
+        sharedPreferences.edit().putBoolean(Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY, ipv4Enabled).apply();
+        return ipv4Enabled;
+    }
+
+    public static void saveCustomDnsVpnEnabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = sharedPreferences.edit()
+                .putBoolean(Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY, enabled);
+        if (!enabled) {
+            editor.putBoolean(Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY, false)
+                    .putBoolean(Constants.CUSTOM_DNS_IPV6_ENABLED_PREF_KEY, false);
+        }
+        editor.apply();
+        XLog.tag(TAG).d("Saved " + Constants.CUSTOM_DNS_VPN_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static boolean getCustomDnsIpv4Enabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        migrateLegacyCustomDns(sharedPreferences);
+        return sharedPreferences.getBoolean(Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY, false);
+    }
+
+    public static void saveCustomDnsIpv4Enabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.CUSTOM_DNS_IPV4_ENABLED_PREF_KEY + " = " + enabled);
     }
 
     public static String getCustomDnsIpv4(Context context) {
@@ -539,6 +583,28 @@ public class SharedPrefUtils {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putString(Constants.CUSTOM_DNS_IPV4_PREF_KEY, ipv4).apply();
         XLog.tag(TAG).d("Saved " + Constants.CUSTOM_DNS_IPV4_PREF_KEY + " = " + ipv4);
+    }
+
+    public static boolean getCustomDnsIpv6Enabled(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.CUSTOM_DNS_IPV6_ENABLED_PREF_KEY, false);
+    }
+
+    public static void saveCustomDnsIpv6Enabled(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.CUSTOM_DNS_IPV6_ENABLED_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.CUSTOM_DNS_IPV6_ENABLED_PREF_KEY + " = " + enabled);
+    }
+
+    public static String getCustomDnsIpv6(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getString(Constants.CUSTOM_DNS_IPV6_PREF_KEY, "");
+    }
+
+    public static void saveCustomDnsIpv6(Context context, String ipv6) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putString(Constants.CUSTOM_DNS_IPV6_PREF_KEY, ipv6).apply();
+        XLog.tag(TAG).d("Saved " + Constants.CUSTOM_DNS_IPV6_PREF_KEY + " = " + ipv6);
     }
 
     /* Speed in notification */

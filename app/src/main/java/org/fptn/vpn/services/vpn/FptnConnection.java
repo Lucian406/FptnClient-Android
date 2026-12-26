@@ -159,6 +159,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private volatile Splitter splitter;
     private volatile TcpDnsProxy tcpDnsProxy;
     private final String customDnsIpv4; // null when custom DNS is disabled
+    private final String customDnsIpv6; // null when custom DNS is disabled
 
     private List<String> allowedPackages;
     private List<String> disallowedPackages;
@@ -182,6 +183,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                           final TrafficPolicy trafficPolicy,
                           final Map<Integer, Long> bypassAddresses,
                           final String customDnsIpv4,
+                          final String customDnsIpv6,
                           final DnsServers preFetchedDnsServers) {
         this.service = service;
         this.connectionId = connectionId;
@@ -196,6 +198,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 ? new DirectDnsResolver(this, connectivityManager) : null;
         this.bypassAddresses = bypassAddresses;
         this.customDnsIpv4 = customDnsIpv4;
+        this.customDnsIpv6 = customDnsIpv6;
         this.maxReconnectCount = maxReconnectCount;
         this.fallbackThreshold = fallbackThreshold;
         this.delayBetweenAttempts = delayBetweenAttempts;
@@ -649,11 +652,21 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         builder.addAddress(TUN_ADDRESS.getIpV4Address(), IP_V4_PREFIX_LENGTH);
         builder.addRoute(dnsServers.getIpv4(), IP_V4_PREFIX_LENGTH);
 
+        boolean hasCustomIpv6 = customDnsIpv6 != null && !customDnsIpv6.isEmpty();
+        if (hasCustomIpv6) {
+            XLog.tag(TAG).i("[id=%d] Custom DNS configured [ipv6=%s]", connectionId, customDnsIpv6);
+            builder.addDnsServer(customDnsIpv6);
+            builder.addRoute(customDnsIpv6, IP_V6_PREFIX_LENGTH);
+        }
+
         String ipv6Dns = dnsServers.getIpv6();
-        if (ipv6Dns != null && !ipv6Dns.trim().isEmpty()) {
+        boolean hasServerIpv6 = ipv6Dns != null && !ipv6Dns.trim().isEmpty();
+        if (hasServerIpv6 && (!hasCustomIpv6 || !ipv6Dns.trim().equals(customDnsIpv6.trim()))) {
             builder.addDnsServer(ipv6Dns);
-            builder.addAddress(TUN_ADDRESS.getIpV6Address(), IP_V6_PREFIX_LENGTH);
             builder.addRoute(ipv6Dns, IP_V6_PREFIX_LENGTH);
+        }
+        if (hasCustomIpv6 || hasServerIpv6) {
+            builder.addAddress(TUN_ADDRESS.getIpV6Address(), IP_V6_PREFIX_LENGTH);
         }
     }
 

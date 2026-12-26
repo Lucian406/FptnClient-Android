@@ -1170,8 +1170,11 @@ public class FptnService extends VpnService {
                 modePriority, domainCheckStrategy,
                 udpBlockVpnEnabled, udpBlockSplitTunnelEnabled);
 
-        boolean customDnsEnabled = SharedPrefUtils.getCustomDnsEnabled(this);
-        String customDnsIpv4 = customDnsEnabled ? SharedPrefUtils.getCustomDnsIpv4(this) : null;
+        boolean customDnsVpnEnabled = SharedPrefUtils.getCustomDnsVpnEnabled(this);
+        String customDnsIpv4 = customDnsVpnEnabled && SharedPrefUtils.getCustomDnsIpv4Enabled(this)
+                ? SharedPrefUtils.getCustomDnsIpv4(this) : null;
+        String customDnsIpv6 = customDnsVpnEnabled && SharedPrefUtils.getCustomDnsIpv6Enabled(this)
+                ? SharedPrefUtils.getCustomDnsIpv6(this) : null;
 
         DnsServers preFetchedDnsServers = (cachedDnsServers != null && cachedDnsServersServerId == serverEntity.getId())
                 ? cachedDnsServers : null;
@@ -1196,6 +1199,7 @@ public class FptnService extends VpnService {
                 trafficPolicy,
                 bypassAddresses,
                 customDnsIpv4,
+                customDnsIpv6,
                 preFetchedDnsServers
         );
         connection.setConfigureVpnIntent(launchMainActivityPendingIntent);
