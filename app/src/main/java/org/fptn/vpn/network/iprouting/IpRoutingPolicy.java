@@ -70,6 +70,35 @@ public final class IpRoutingPolicy {
         return RoutingDecision.DEFAULT;
     }
 
+    public RoutingDecision decideIpv6(byte[] ipv6) {
+        boolean blocked = blockedIndex.contains(ipv6);
+        boolean direct = directIndex.contains(ipv6);
+        if (modePriority == ModePriority.BLACKLIST) {
+            if (blocked) {
+                return RoutingDecision.BLOCK;
+            }
+            if (direct) {
+                return RoutingDecision.DIRECT;
+            }
+        } else {
+            if (direct) {
+                return RoutingDecision.DIRECT;
+            }
+            if (blocked) {
+                return RoutingDecision.BLOCK;
+            }
+        }
+        return RoutingDecision.DEFAULT;
+    }
+
+    public boolean containsBlockedIpv6(byte[] ipv6) {
+        return blockedIndex.contains(ipv6);
+    }
+
+    public boolean containsDirectIpv6(byte[] ipv6) {
+        return directIndex.contains(ipv6);
+    }
+
     public boolean containsBlocked(int ipv4) {
         return blockedIndex.contains(ipv4);
     }

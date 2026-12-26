@@ -277,6 +277,44 @@ public final class IPPacket {
         return result;
     }
 
+    public boolean isQuicLongHeader() {
+        if (!isUdp()) {
+            return false;
+        }
+        int offset = getPayloadOffset();
+        int length = getPayloadLength();
+        if (offset < 0 || length < 7) {
+            return false;
+        }
+        int first = u8(offset);
+        if ((first & 0xC0) != 0xC0) {
+            return false;
+        }
+        int version = (u8(offset + 1) << 24) | (u8(offset + 2) << 16)
+                | (u8(offset + 3) << 8) | u8(offset + 4);
+        // Only known QUIC versions: DNS and other UDP payloads can otherwise
+        // look like a long header because their first bytes are arbitrary.
+        boolean knownVersion = version == 0x00000001
+                || version == 0x6b3343cf
+                || (version >= 0xff00001d && version <= 0xff000022);
+        if (!knownVersion) {
+            return false;
+        }
+        int dcidLength = u8(offset + 5);
+        if (dcidLength > 20) {
+            return false;
+        }
+        int scidLengthOffset = offset + 6 + dcidLength;
+        if (scidLengthOffset >= offset + length) {
+            return false;
+        }
+        int scidLength = u8(scidLengthOffset);
+        if (scidLength > 20) {
+            return false;
+        }
+        return scidLengthOffset + 1 + scidLength <= offset + length;
+    }
+
     public String getSni() {
         int offset = getPayloadOffset();
         int payload = getPayloadLength();

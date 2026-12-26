@@ -305,6 +305,20 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     }
                 }
 
+                if (packet.isOk() && trafficPolicy != null
+                        && trafficPolicy.shouldBlockEncryptedDns(packet)) {
+                    byte[] blockedResponse = packet.isTcp()
+                            ? buildTcpReset(packet) : buildBlockedIpResponse(packet);
+                    if (blockedResponse != null && outputStream != null) {
+                        outputStream.write(blockedResponse);
+                    }
+                    XLog.tag(TAG).i("Blocked encrypted DNS [proto=%s, address=%s, port=%d, sni=%s]",
+                            packet.isTcp() ? "tcp" : "udp",
+                            packet.getDestination().getHostAddress(),
+                            packet.getDestinationPort(), packet.getSni());
+                    continue;
+                }
+
                 if (packet.isOk() && packet.isIpv4() && trafficPolicy != null) {
                     String sni = packet.getSni();
                     boolean hasDomain = sni != null;
@@ -334,11 +348,13 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     if (packet.isTcp()) {
                         String sni = packet.getSni();
                         boolean hasDomain = sni != null;
-                        RoutingDecision routingDecision = trafficPolicy.decideIpv6(sni, hasDomain);
+                        RoutingDecision routingDecision = trafficPolicy.decideIpv6(
+                                sni, hasDomain, packet.getDestination().getAddress());
                         if (routingDecision == RoutingDecision.BLOCK) {
-                            byte[] reset = buildTcpReset(packet);
-                            if (reset != null && outputStream != null) {
-                                outputStream.write(reset);
+                            byte[] blockedResponse = hasDomain
+                                    ? buildTcpReset(packet) : buildBlockedIpResponse(packet);
+                            if (blockedResponse != null && outputStream != null) {
+                                outputStream.write(blockedResponse);
                             }
                             continue;
                         }
@@ -402,7 +418,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             return null;
         }
         if (packet.isUdp()) {
-            return IPPacket.buildIcmpDestUnreachable(packet);
+            return packet.isIpv4()
+                    ? IPPacket.buildIcmpDestUnreachable(packet)
+                    : IPPacket.buildIcmpv6DestUnreachable(packet);
         }
         return null;
     }

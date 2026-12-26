@@ -303,7 +303,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="split_tunnel_list_link">Open domain and rule list</string>
 
     <string name="blacklist_title">Blacklist</string>
-    <string name="blacklist_description">Blocks the listed domains and their subdomains.\nTurn off Private DNS (DoH) in system settings, otherwise filtering is bypassed.</string>
+    <string name="blacklist_description">Blocks the listed domains and their subdomains.\nDoH/DoT (Private DNS) is blocked while the domain blacklist has rules.</string>
     <string name="blacklist_list_link">Open domain and rule list</string>
     <string name="blacklist_hint">.cn\n*google*\nkaspersky*.com\n*-ads.test</string>
     <string name="domain_ip_rules_title">Domains and IP</string>
@@ -557,9 +557,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="ip_routing_blocked_enable">Enable IP blocking</string>
     <string name="ip_routing_direct_description">Traffic to IPs in the “Direct IP” list bypasses VPN.</string>
     <string name="ip_routing_blocked_description">Traffic to IPs in the “Blocked IPs” list is blocked.</string>
-    <string name="ip_routing_formats_description">Supported formats: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10.</string>
+    <string name="ip_routing_formats_description">Supported formats: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10, 2001:db8::1, 2001:db8::/32, 2001:db8::1-2001:db8::10.</string>
     <string name="ip_list_rules_count">Rules: %1$s</string>
     <string name="ip_list_rules_count_ranges">Rules: %1$s (ranges: %2$s)</string>
-    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10</string>
-    <string name="ip_list_import_hint">Import from a .txt file: one rule per line. Supported formats: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10. Lines starting with # or ! are comments.</string>
+    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10\n2001:db8::1\n2001:db8::/32\n2001:db8::1-2001:db8::10</string>
+    <string name="ip_list_import_hint">Import from a .txt file: one rule per line. Supported formats: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10, 2001:db8::1, 2001:db8::/32, 2001:db8::1-2001:db8::10. Lines starting with # or ! are comments.</string>
 </resources>

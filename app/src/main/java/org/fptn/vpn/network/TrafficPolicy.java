@@ -86,25 +86,27 @@ public final class TrafficPolicy {
         return evaluate(blacklistDomain, blockedIp, domainKnown, RoutingDecision.BLOCK);
     }
 
-    public RoutingDecision decideIpv6(String domain, boolean hasDomain) {
+    public RoutingDecision decideIpv6(String domain, boolean hasDomain, byte[] ipv6) {
         boolean blacklistDomain = hasDomain && domainBlocker != null
                 && domainBlocker.isBlacklisted(domain);
         boolean splitTunnelDomain = hasDomain && splitTunnelDomains != null
                 && splitTunnelDomains.matches(domain);
+        boolean blockedIp = ipRoutingPolicy.containsBlockedIpv6(ipv6);
+        boolean directIp = ipRoutingPolicy.containsDirectIpv6(ipv6);
         if (modePriority == ModePriority.BLACKLIST) {
-            RoutingDecision decision = evaluate(blacklistDomain, false, hasDomain,
+            RoutingDecision decision = evaluate(blacklistDomain, blockedIp, hasDomain,
                     RoutingDecision.BLOCK);
             if (decision != RoutingDecision.DEFAULT) {
                 return decision;
             }
-            return evaluate(splitTunnelDomain, false, hasDomain, RoutingDecision.DIRECT);
+            return evaluate(splitTunnelDomain, directIp, hasDomain, RoutingDecision.DIRECT);
         }
-        RoutingDecision decision = evaluate(splitTunnelDomain, false, hasDomain,
+        RoutingDecision decision = evaluate(splitTunnelDomain, directIp, hasDomain,
                 RoutingDecision.DIRECT);
         if (decision != RoutingDecision.DEFAULT) {
             return decision;
         }
-        return evaluate(blacklistDomain, false, hasDomain, RoutingDecision.BLOCK);
+        return evaluate(blacklistDomain, blockedIp, hasDomain, RoutingDecision.BLOCK);
     }
 
     private RoutingDecision evaluate(boolean domainMatch, boolean ipMatch, boolean domainKnown,
@@ -131,6 +133,30 @@ public final class TrafficPolicy {
 
     public byte[] processDnsQuery(IPPacket packet) {
         return domainBlocker != null ? domainBlocker.processPacket(packet) : null;
+    }
+
+    /**
+     * Blocks DoT (TCP/UDP 853) and known DoH endpoints while the user domain
+     * blacklist is active, so encrypted DNS cannot bypass the plain DNS filter.
+     * ECH hides the resolver name behind the shared Cloudflare ECH front, so
+     * that front is blocked only when it points at a known DoH resolver IP.
+     */
+    public boolean shouldBlockEncryptedDns(IPPacket packet) {
+        if (!hasUserBlacklistRules()) {
+            return false;
+        }
+        if (packet.getDestinationPort() == EncryptedDns.DOT_PORT) {
+            return true;
+        }
+        String sni = packet.getSni();
+        if (sni == null) {
+            return false;
+        }
+        if (EncryptedDns.isResolverDomain(sni)) {
+            return true;
+        }
+        return EncryptedDns.isEchFront(sni)
+                && EncryptedDns.isResolverIp(packet.getDestination());
     }
 
     public boolean isBlockedInbound(int ipv4) {

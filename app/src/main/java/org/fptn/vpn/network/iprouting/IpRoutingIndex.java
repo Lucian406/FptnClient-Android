@@ -47,27 +47,31 @@ import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
- * Compiled, immutable lookup index for one IPv4 routing list (Direct IP or
- * Blocked IP). Built once from the raw list file and cached on disk as a
- * binary file that is memory-mapped, so a list of millions of rules costs almost
- * no heap and loads in milliseconds on every connection.
+ * Compiled, immutable lookup index for one IP routing list (Direct IP or
+ * Blocked IP), covering both IPv4 and IPv6 rules. Built once from the raw list
+ * file and cached on disk as a binary file that is memory-mapped, so a list of
+ * millions of rules costs almost no heap and loads in milliseconds on every
+ * connection.
  *
- * Rules are parsed into inclusive IPv4 intervals and merged (overlapping and
- * adjacent ranges collapse), then stored sorted as 8-byte entries (start, end).
- * A lookup is a binary search over the mapped table, O(log n).
+ * Rules are parsed into inclusive intervals and merged (overlapping and
+ * adjacent ranges collapse), then stored sorted: IPv4 as 8-byte entries
+ * (start, end) and IPv6 as 32-byte entries (start, end). A lookup is a binary
+ * search over the mapped table, O(log n).
  *
  * Binary format (big-endian):
- *   header (48 bytes): magic, version, sourceSize, sourceMtime, ruleCount,
- *     intervalCount, intervalsOffset, totalSize
- *   intervals section: intervalCount × (int start, int end)
+ *   header (64 bytes): magic, version, sourceSize, sourceMtime, ruleCount,
+ *     intervalCount, ipv6IntervalCount, intervalsOffset, ipv6Offset, totalSize
+ *   IPv4 intervals section: ipv4IntervalCount × (int start, int end)
+ *   IPv6 intervals section: ipv6IntervalCount × (16-byte start, 16-byte end)
  */
 public final class IpRoutingIndex {
     private static final String TAG = IpRoutingIndex.class.getSimpleName();
 
     private static final int MAGIC = 0x46504950;   // "FPIP"
-    private static final int VERSION = 1;
-    private static final int HEADER_SIZE = 48;
+    private static final int VERSION = 2;
+    private static final int HEADER_SIZE = 64;
     private static final int ENTRY_SIZE = 8;
+    private static final int IPV6_ENTRY_SIZE = 32;
 
     // Slot 0: Direct IP, slot 1: Blocked IP.
     private static final Object[] LOCKS = {new Object(), new Object()};
@@ -75,7 +79,7 @@ public final class IpRoutingIndex {
     private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(2);
 
     private static final IpRoutingIndex EMPTY =
-            new IpRoutingIndex(null, null, 0L, 0L, 0, 0, 0);
+            new IpRoutingIndex(null, null, 0L, 0L, 0, 0, 0, 0, 0, 0);
 
     private final ByteBuffer buf;
     private final String sourceName;
@@ -83,17 +87,24 @@ public final class IpRoutingIndex {
     private final long sourceMtime;
     private final int ruleCount;
     private final int intervalCount;
+    private final int ipv4IntervalCount;
+    private final int ipv6IntervalCount;
     private final int intervalsOffset;
+    private final int ipv6Offset;
 
     private IpRoutingIndex(ByteBuffer buf, String sourceName, long sourceSize, long sourceMtime,
-                           int ruleCount, int intervalCount, int intervalsOffset) {
+                           int ruleCount, int intervalCount, int ipv4IntervalCount,
+                           int ipv6IntervalCount, int intervalsOffset, int ipv6Offset) {
         this.buf = buf;
         this.sourceName = sourceName;
         this.sourceSize = sourceSize;
         this.sourceMtime = sourceMtime;
         this.ruleCount = ruleCount;
         this.intervalCount = intervalCount;
+        this.ipv4IntervalCount = ipv4IntervalCount;
+        this.ipv6IntervalCount = ipv6IntervalCount;
         this.intervalsOffset = intervalsOffset;
+        this.ipv6Offset = ipv6Offset;
     }
 
     public static IpRoutingIndex empty() {
@@ -169,12 +180,12 @@ public final class IpRoutingIndex {
     }
 
     public boolean contains(int ipv4) {
-        if (intervalCount == 0) {
+        if (ipv4IntervalCount == 0) {
             return false;
         }
         long ip = ipv4 & 0xFFFFFFFFL;
         int lo = 0;
-        int hi = intervalCount - 1;
+        int hi = ipv4IntervalCount - 1;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
             int off = intervalsOffset + mid * ENTRY_SIZE;
@@ -191,26 +202,63 @@ public final class IpRoutingIndex {
         return false;
     }
 
+    public boolean contains(byte[] ipv6) {
+        if (ipv6IntervalCount == 0 || ipv6 == null || ipv6.length != 16) {
+            return false;
+        }
+        int lo = 0;
+        int hi = ipv6IntervalCount - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            int off = ipv6Offset + mid * IPV6_ENTRY_SIZE;
+            if (compareIpv6(ipv6, off) < 0) {
+                hi = mid - 1;
+            } else if (compareIpv6(ipv6, off + 16) > 0) {
+                lo = mid + 1;
+            } else {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int compareIpv6(byte[] ipv6, int offset) {
+        for (int i = 0; i < 16; i++) {
+            int diff = (ipv6[i] & 0xFF) - (buf.get(offset + i) & 0xFF);
+            if (diff != 0) {
+                return diff;
+            }
+        }
+        return 0;
+    }
+
     // ---------------------------------------------------------------- building
 
     private static final class Built {
         final long sourceSize;
         final long sourceMtime;
         final int ruleCount;
-        final int intervalCount;
-        final long[] intervals;
+        final int ipv4IntervalCount;
+        final long[] ipv4Intervals;
+        final int ipv6IntervalCount;
+        final byte[] ipv6Intervals;
 
-        Built(long sourceSize, long sourceMtime, int ruleCount, int intervalCount, long[] intervals) {
+        Built(long sourceSize, long sourceMtime, int ruleCount,
+              int ipv4IntervalCount, long[] ipv4Intervals,
+              int ipv6IntervalCount, byte[] ipv6Intervals) {
             this.sourceSize = sourceSize;
             this.sourceMtime = sourceMtime;
             this.ruleCount = ruleCount;
-            this.intervalCount = intervalCount;
-            this.intervals = intervals;
+            this.ipv4IntervalCount = ipv4IntervalCount;
+            this.ipv4Intervals = ipv4Intervals;
+            this.ipv6IntervalCount = ipv6IntervalCount;
+            this.ipv6Intervals = ipv6Intervals;
         }
     }
 
     private static Built readRules(InputStream in, long sourceSize, long sourceMtime) throws IOException {
         IpIntervalSet.Builder builder = new IpIntervalSet.Builder();
+        Ipv6IntervalSet.Builder builder6 = new Ipv6IntervalSet.Builder();
         BufferedReader reader = new BufferedReader(
                 new InputStreamReader(in, StandardCharsets.UTF_8), 64 * 1024);
         String line;
@@ -241,31 +289,46 @@ public final class IpRoutingIndex {
                     IpRule.Range range = IpRule.parse(entry);
                     if (range != null) {
                         builder.add(range.start, range.end);
+                    } else {
+                        IpRule.Ipv6Range range6 = IpRule.parseIpv6(entry);
+                        if (range6 != null) {
+                            builder6.add(range6.start, range6.end);
+                        }
                     }
                 }
             }
         }
         IpIntervalSet set = builder.build();
-        return new Built(sourceSize, sourceMtime, set.ruleCount(), set.intervalCount(),
-                set.packedIntervals());
+        Ipv6IntervalSet set6 = builder6.build();
+        return new Built(sourceSize, sourceMtime, set.ruleCount() + set6.ruleCount(),
+                set.intervalCount(), set.packedIntervals(),
+                set6.intervalCount(), set6.packedIntervals());
     }
 
     private static void writeIndex(OutputStream out, Built b) throws IOException {
         DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(out, 64 * 1024));
         long intervalsOffset = HEADER_SIZE;
-        long totalSize = HEADER_SIZE + (long) b.intervalCount * ENTRY_SIZE;
+        long ipv6Offset = HEADER_SIZE + (long) b.ipv4IntervalCount * ENTRY_SIZE;
+        long totalSize = ipv6Offset + (long) b.ipv6IntervalCount * IPV6_ENTRY_SIZE;
+        int totalIntervals = b.ipv4IntervalCount + b.ipv6IntervalCount;
         dos.writeInt(MAGIC);
         dos.writeInt(VERSION);
         dos.writeLong(b.sourceSize);
         dos.writeLong(b.sourceMtime);
         dos.writeInt(b.ruleCount);
-        dos.writeInt(b.intervalCount);
+        dos.writeInt(totalIntervals);
+        dos.writeInt(b.ipv6IntervalCount);
+        dos.writeInt(0);
         dos.writeLong(intervalsOffset);
+        dos.writeLong(ipv6Offset);
         dos.writeLong(totalSize);
-        for (int i = 0; i < b.intervalCount; i++) {
-            long packed = b.intervals[i];
+        for (int i = 0; i < b.ipv4IntervalCount; i++) {
+            long packed = b.ipv4Intervals[i];
             dos.writeInt((int) (packed >>> 32));
             dos.writeInt((int) packed);
+        }
+        if (b.ipv6IntervalCount > 0) {
+            dos.write(b.ipv6Intervals, 0, b.ipv6IntervalCount * IPV6_ENTRY_SIZE);
         }
         dos.flush();
     }
@@ -299,8 +362,10 @@ public final class IpRoutingIndex {
             }
             IpRoutingIndex mapped = tryMap(indexFile, size, mtime, sourceName);
             if (mapped != null) {
-                XLog.tag(TAG).i("Built %s index [rules=%d, ranges=%d, ms=%d]",
-                        raw.getName(), built.ruleCount, built.intervalCount,
+                XLog.tag(TAG).i("Built %s index [rules=%d, ranges=%d, ipv6Ranges=%d, ms=%d]",
+                        raw.getName(), built.ruleCount,
+                        built.ipv4IntervalCount + built.ipv6IntervalCount,
+                        built.ipv6IntervalCount,
                         System.currentTimeMillis() - startedAt);
                 return mapped;
             }
@@ -351,19 +416,28 @@ public final class IpRoutingIndex {
         }
         int ruleCount = buf.getInt(24);
         int intervalCount = buf.getInt(28);
-        long intervalsOffsetL = buf.getLong(32);
-        long totalSize = buf.getLong(40);
-        if (ruleCount < 0 || intervalCount < 0) {
+        int ipv6IntervalCount = buf.getInt(32);
+        long intervalsOffsetL = buf.getLong(40);
+        long ipv6OffsetL = buf.getLong(48);
+        long totalSize = buf.getLong(56);
+        if (ruleCount < 0 || intervalCount < 0 || ipv6IntervalCount < 0
+                || ipv6IntervalCount > intervalCount) {
             return null;
         }
         if (intervalsOffsetL != HEADER_SIZE) {
             return null;
         }
-        long expectedTotal = HEADER_SIZE + (long) intervalCount * ENTRY_SIZE;
+        int ipv4IntervalCount = intervalCount - ipv6IntervalCount;
+        long expectedIpv6Offset = HEADER_SIZE + (long) ipv4IntervalCount * ENTRY_SIZE;
+        if (ipv6OffsetL != expectedIpv6Offset) {
+            return null;
+        }
+        long expectedTotal = expectedIpv6Offset + (long) ipv6IntervalCount * IPV6_ENTRY_SIZE;
         if (totalSize != buf.capacity() || totalSize != expectedTotal) {
             return null;
         }
         return new IpRoutingIndex(buf, sourceName, sourceSize, sourceMtime,
-                ruleCount, intervalCount, HEADER_SIZE);
+                ruleCount, intervalCount, ipv4IntervalCount, ipv6IntervalCount,
+                HEADER_SIZE, (int) ipv6OffsetL);
     }
 }

@@ -106,7 +106,8 @@ public class Splitter {
 
     public boolean handleOutbound(IPPacket packet) {
         if (!packet.isIpv4()) {
-            return handleOutbound(packet, RoutingDecision.DEFAULT);
+            return handleOutbound(packet,
+                    ipRoutingPolicy.decideIpv6(packet.getDestination().getAddress()));
         }
         return handleOutbound(packet, ipRoutingPolicy.decide(packet.getDestinationIpv4()));
     }
@@ -121,7 +122,7 @@ public class Splitter {
                 ? decision
                 : (packet.isIpv4()
                         ? ipRoutingPolicy.decide(packet.getDestinationIpv4())
-                        : RoutingDecision.DEFAULT);
+                        : ipRoutingPolicy.decideIpv6(packet.getDestination().getAddress()));
         if (packet.isTcp()) {
             return handleTcp(packet, effective);
         }
@@ -239,7 +240,8 @@ public class Splitter {
                 // No SNI visibility on UDP (QUIC ClientHello is encrypted): reject
                 // unknown QUIC so the client falls back to TCP, where SNI routing
                 // makes the direct-vs-tunnel decision.
-                if (packet.getDestinationPort() == QUIC_UDP_PORT
+                if ((packet.getDestinationPort() == QUIC_UDP_PORT
+                        || packet.isQuicLongHeader())
                         && rejectUnknownQuicEnabled
                         && rejectUnknownQuic(packet)) {
                     return true;

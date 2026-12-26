@@ -207,7 +207,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="split_tunnel_list_link">Открыть список доменов и правил</string>
 
     <string name="blacklist_title">Чёрный список</string>
-    <string name="blacklist_description">Блокирует указанные домены и их поддомены.\nОтключите приватный DNS (DoH) в системных настройках, иначе фильтрация не сработает.</string>
+    <string name="blacklist_description">Блокирует указанные домены и их поддомены.\nDoH/DoT (приватный DNS) блокируются, пока в чёрном списке доменов есть правила.</string>
     <string name="blacklist_list_link">Открыть список доменов и правил</string>
     <string name="blacklist_hint">.cn\n*google*\nkaspersky*.com\n*-ads.test</string>
     <string name="domain_ip_rules_title">Домены и IP</string>
@@ -467,9 +467,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="ip_routing_blocked_enable">Включить блокировку IP</string>
     <string name="ip_routing_direct_description">Трафик к IP из списка «IP напрямую» идёт в обход VPN.</string>
     <string name="ip_routing_blocked_description">Трафик к IP из списка «Заблокированные IP» блокируется.</string>
-    <string name="ip_routing_formats_description">Поддерживаются форматы: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10.</string>
+    <string name="ip_routing_formats_description">Поддерживаются форматы: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10, 2001:db8::1, 2001:db8::/32, 2001:db8::1-2001:db8::10.</string>
     <string name="ip_list_rules_count">Правил: %1$s</string>
     <string name="ip_list_rules_count_ranges">Правил: %1$s (диапазонов: %2$s)</string>
-    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10</string>
-    <string name="ip_list_import_hint">Импорт из файла .txt: по одному правилу на строку. Поддерживаются форматы: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10. Строки, начинающиеся с # или !, считаются комментариями.</string>
+    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10\n2001:db8::1\n2001:db8::/32\n2001:db8::1-2001:db8::10</string>
+    <string name="ip_list_import_hint">Импорт из файла .txt: по одному правилу на строку. Поддерживаются форматы: 1.1.1.1, 192.168.1.0/24, 1.1.1.1-1.1.1.10, 2001:db8::1, 2001:db8::/32, 2001:db8::1-2001:db8::10. Строки, начинающиеся с # или !, считаются комментариями.</string>
 </resources>

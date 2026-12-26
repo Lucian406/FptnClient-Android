@@ -223,11 +223,14 @@ public class DomainBlocker {
      * only when the split-tunnel mode has priority.
      */
     public boolean shouldBlockDomain(String domain) {
-        if (!isBlacklisted(domain)) {
-            return false;
-        }
         String d = normalizeDomain(domain);
         if (d == null) {
+            return false;
+        }
+        if (hasUserBlockingRules() && EncryptedDns.isResolverDomain(d)) {
+            return true;
+        }
+        if (!isBlacklisted(d)) {
             return false;
         }
         return !(splitTunnelPriority && bypassIndex != null && bypassIndex.matchesNormalized(d));

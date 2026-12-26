@@ -228,7 +228,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="split_tunnel_list_link">打开域名与规则列表</string>
 
     <string name="blacklist_title">黑名单</string>
-    <string name="blacklist_description">拦截所列域名及其子域名。\n请在系统设置中关闭私有 DNS (DoH),否则过滤不会生效。</string>
+    <string name="blacklist_description">拦截所列域名及其子域名。\n域名黑名单中有规则时会阻止 DoH/DoT（私有 DNS）。</string>
     <string name="blacklist_list_link">打开域名与规则列表</string>
     <string name="blacklist_hint">.cn\n*google*\nkaspersky*.com\n*-ads.test</string>
     <string name="domain_ip_rules_title">域名与 IP</string>
@@ -480,9 +480,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="ip_routing_blocked_enable">启用 IP 阻止</string>
     <string name="ip_routing_direct_description">发往“直连 IP”列表中 IP 的流量绕过 VPN。</string>
     <string name="ip_routing_blocked_description">发往“已阻止的 IP”列表中 IP 的流量将被拦截。</string>
-    <string name="ip_routing_formats_description">支持格式：1.1.1.1、192.168.1.0/24、1.1.1.1-1.1.1.10。</string>
+    <string name="ip_routing_formats_description">支持格式：1.1.1.1、192.168.1.0/24、1.1.1.1-1.1.1.10、2001:db8::1、2001:db8::/32、2001:db8::1-2001:db8::10。</string>
     <string name="ip_list_rules_count">规则：%1$s</string>
     <string name="ip_list_rules_count_ranges">规则：%1$s（范围：%2$s）</string>
-    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10</string>
-    <string name="ip_list_import_hint">从 .txt 文件导入：每行一条规则。支持格式：1.1.1.1、192.168.1.0/24、1.1.1.1-1.1.1.10。以 # 或 ! 开头的行是注释。</string>
+    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10\n2001:db8::1\n2001:db8::/32\n2001:db8::1-2001:db8::10</string>
+    <string name="ip_list_import_hint">从 .txt 文件导入：每行一条规则。支持格式：1.1.1.1、192.168.1.0/24、1.1.1.1-1.1.1.10、2001:db8::1、2001:db8::/32、2001:db8::1-2001:db8::10。以 # 或 ! 开头的行是注释。</string>
 </resources>
