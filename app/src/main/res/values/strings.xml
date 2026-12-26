@@ -286,11 +286,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorites_auto_fallback">Auto-switch to favorite servers</string>
     <string name="favorites_auto_fallback_requires_fallback">Enable “Switch server on connection loss” in the “Auto-fallback to available servers” section</string>
     <string name="searching_for_server">Searching for server...</string>
-    <string name="custom_dns_title">Custom DNS for VPN:</string>
-    <string name="custom_dns_description">Used for DNS queries inside the VPN. Split-tunnel domains use the network DNS, which may be filtered by your ISP.</string>
-    <string name="custom_dns_enable">Enable custom DNS for VPN</string>
-    <string name="custom_dns_hint">DNS IPv4 address (e.g. 8.8.8.8)</string>
-    <string name="custom_dns_invalid">Invalid IPv4 address</string>
+    <string name="custom_dns_vpn_title">Custom DNS for VPN:</string>
+    <string name="custom_dns_vpn_description">Used for DNS queries inside the VPN. Split-tunnel domains use the network DNS, which may be filtered by your ISP.</string>
+    <string name="custom_dns_vpn_enable">Enable custom DNS for VPN</string>
+    <string name="custom_dns_vpn_hint">DNS IPv4 address (e.g. 8.8.8.8)</string>
+    <string name="custom_dns_vpn_invalid">Invalid IPv4 address</string>
     <string name="reset_to_default_button">Reset to default</string>
     <string name="reset_to_default_success">Advanced settings reset to default</string>
 

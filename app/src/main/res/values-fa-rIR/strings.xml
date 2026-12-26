@@ -250,11 +250,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="udp_block_split_tunnel_disabled_hint">هنگام فعال بودن تونل تفکیک‌شده در دسترس است</string>
     <string name="udp_block_warning">حالت سخت‌گیرانه: WebRTC، بازی‌ها و تماس‌های صوتی/تصویری ممکن است از کار بیفتند. DNS (پورت 53) مجاز می‌ماند.</string>
 
-    <string name="custom_dns_title">DNS سفارشی برای VPN:</string>
-    <string name="custom_dns_description">برای درخواست‌های DNS داخل VPN استفاده می‌شود. دامنه‌های تونل تقسیم‌شده از DNS شبکه استفاده می‌کنند که ممکن است توسط ارائه‌دهنده اینترنت فیلتر شود.</string>
-    <string name="custom_dns_enable">فعال‌سازی DNS سفارشی برای VPN</string>
-    <string name="custom_dns_hint">آدرس IPv4 DNS (مثلاً 8.8.8.8)</string>
-    <string name="custom_dns_invalid">آدرس IPv4 نامعتبر است</string>
+    <string name="custom_dns_vpn_title">DNS سفارشی برای VPN:</string>
+    <string name="custom_dns_vpn_description">برای درخواست‌های DNS داخل VPN استفاده می‌شود. دامنه‌های تونل تقسیم‌شده از DNS شبکه استفاده می‌کنند که ممکن است توسط ارائه‌دهنده اینترنت فیلتر شود.</string>
+    <string name="custom_dns_vpn_enable">فعال‌سازی DNS سفارشی برای VPN</string>
+    <string name="custom_dns_vpn_hint">آدرس IPv4 DNS (مثلاً 8.8.8.8)</string>
+    <string name="custom_dns_vpn_invalid">آدرس IPv4 نامعتبر است</string>
     <string name="reset_to_default_button">بازنشانی به پیش‌فرض</string>
     <string name="reset_to_default_success">تنظیمات پیشرفته به حالت پیش‌فرض بازنشانی شد</string>
     <string name="speed_notification_title">اعلان:</string>

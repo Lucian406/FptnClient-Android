@@ -211,11 +211,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorites_auto_fallback">自动切换到收藏服务器</string>
     <string name="favorites_auto_fallback_requires_fallback">请在“自动切换到可用服务器”区域开启“连接丢失时切换服务器”</string>
     <string name="searching_for_server">正在搜索服务器...</string>
-    <string name="custom_dns_title">VPN 自定义 DNS:</string>
-    <string name="custom_dns_description">用于 VPN 内的 DNS 查询。分流隧道域名使用网络 DNS，该 DNS 可能被运营商过滤。</string>
-    <string name="custom_dns_enable">启用 VPN 自定义 DNS</string>
-    <string name="custom_dns_hint">DNS IPv4 地址 (例如 8.8.8.8)</string>
-    <string name="custom_dns_invalid">无效的 IPv4 地址</string>
+    <string name="custom_dns_vpn_title">VPN 自定义 DNS:</string>
+    <string name="custom_dns_vpn_description">用于 VPN 内的 DNS 查询。分流隧道域名使用网络 DNS，该 DNS 可能被运营商过滤。</string>
+    <string name="custom_dns_vpn_enable">启用 VPN 自定义 DNS</string>
+    <string name="custom_dns_vpn_hint">DNS IPv4 地址 (例如 8.8.8.8)</string>
+    <string name="custom_dns_vpn_invalid">无效的 IPv4 地址</string>
     <string name="reset_to_default_button">恢复默认</string>
     <string name="reset_to_default_success">高级设置已恢复为默认值</string>
 

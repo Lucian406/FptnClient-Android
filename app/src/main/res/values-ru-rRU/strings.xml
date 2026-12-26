@@ -249,11 +249,11 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="udp_block_split_tunnel_disabled_hint">Доступно при включённом раздельном туннеле</string>
     <string name="udp_block_warning">Строгий режим: WebRTC, игры, голосовые и видеозвонки могут перестать работать. DNS (порт 53) остаётся разрешён.</string>
 
-    <string name="custom_dns_title">Пользовательский DNS для VPN:</string>
-    <string name="custom_dns_description">Используется для DNS-запросов внутри VPN. Домены раздельного туннеля резолвятся через DNS сети, который может фильтроваться провайдером.</string>
-    <string name="custom_dns_enable">Включить пользовательский DNS для VPN</string>
-    <string name="custom_dns_hint">IPv4-адрес DNS (например, 8.8.8.8)</string>
-    <string name="custom_dns_invalid">Неверный IPv4-адрес</string>
+    <string name="custom_dns_vpn_title">Пользовательский DNS для VPN:</string>
+    <string name="custom_dns_vpn_description">Используется для DNS-запросов внутри VPN. Домены раздельного туннеля резолвятся через DNS сети, который может фильтроваться провайдером.</string>
+    <string name="custom_dns_vpn_enable">Включить пользовательский DNS для VPN</string>
+    <string name="custom_dns_vpn_hint">IPv4-адрес DNS (например, 8.8.8.8)</string>
+    <string name="custom_dns_vpn_invalid">Неверный IPv4-адрес</string>
     <string name="reset_to_default_button">Восстановить по умолчанию</string>
     <string name="reset_to_default_success">Дополнительные настройки сброшены по умолчанию</string>
     <string name="speed_notification_title">Уведомления:</string>

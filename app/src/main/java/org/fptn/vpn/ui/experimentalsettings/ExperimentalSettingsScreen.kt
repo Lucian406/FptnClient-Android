@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -320,10 +321,10 @@ fun ExperimentalSettingsScreen(
             }
 
             ExperimentalCard {
-                CardTitle(stringResource(R.string.custom_dns_title))
-                CardDescription(stringResource(R.string.custom_dns_description))
+                CardTitle(stringResource(R.string.custom_dns_vpn_title))
+                CardDescription(stringResource(R.string.custom_dns_vpn_description))
                 SwitchRow(
-                    text = stringResource(R.string.custom_dns_enable),
+                    text = stringResource(R.string.custom_dns_vpn_enable),
                     checked = customDnsEnabled,
                     onCheckedChange = {
                         customDnsEnabled = it
@@ -340,11 +341,19 @@ fun ExperimentalSettingsScreen(
                                 SharedPrefUtils.saveCustomDnsIpv4(context, filtered)
                             }
                         },
-                        placeholder = { Text(stringResource(R.string.custom_dns_hint)) },
+                        placeholder = { Text(stringResource(R.string.custom_dns_vpn_hint)) },
                         isError = customDnsInput.isNotEmpty() && !customDnsValid,
+                        colors = TextFieldDefaults.colors(
+                            errorTextColor = Yellow,
+                            errorCursorColor = Yellow,
+                            errorIndicatorColor = Yellow,
+                            errorLabelColor = Yellow,
+                            errorPlaceholderColor = Yellow,
+                            errorSupportingTextColor = Yellow,
+                        ),
                         supportingText = {
                             if (customDnsInput.isNotEmpty() && !customDnsValid) {
-                                Text(stringResource(R.string.custom_dns_invalid))
+                                Text(stringResource(R.string.custom_dns_vpn_invalid))
                             }
                         },
                         singleLine = true,
