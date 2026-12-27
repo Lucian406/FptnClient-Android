@@ -213,6 +213,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="searching_for_server">正在搜索服务器...</string>
     <string name="custom_dns_vpn_title">VPN 自定义 DNS:</string>
     <string name="custom_dns_vpn_description">用于 VPN 内的 DNS 查询。分流隧道域名使用网络 DNS，该 DNS 可能被运营商过滤。</string>
+    <string name="private_dns_status">系统私有 DNS：%1$s</string>
+    <string name="private_dns_mode_off">关闭</string>
+    <string name="private_dns_mode_automatic">自动</string>
+    <string name="private_dns_mode_on">开启</string>
+    <string name="private_dns_warning_custom_dns">系统私有 DNS 已开启——VPN 自定义 DNS 将不会被使用。\n请关闭私有 DNS。</string>
+    <string name="private_dns_warning_blacklist">系统私有 DNS 已开启。当黑名单域名规则生效时，DoT/DoH 会被阻止，DNS 可能无法工作。\n请关闭私有 DNS。</string>
+    <string name="private_dns_warning_ad_block">系统私有 DNS 已开启——广告拦截将无法工作。\n请关闭私有 DNS。</string>
     <string name="custom_dns_vpn_enable">启用 VPN 自定义 DNS</string>
     <string name="custom_dns_vpn_ipv4_title">VPN 自定义 IPv4 DNS:</string>
     <string name="custom_dns_vpn_ipv4_enable">启用 VPN 自定义 IPv4 DNS</string>
@@ -243,7 +250,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="reset_to_default_success">高级设置已恢复为默认值</string>
 
     <string name="ad_block_title">广告拦截:</string>
-    <string name="ad_block_description">在 DNS 层级为所有应用拦截广告和追踪器。请在系统设置中关闭私有 DNS (DoH),否则过滤会被绕过</string>
+    <string name="ad_block_description">在 DNS 层级为所有应用拦截广告和追踪器</string>
     <string name="ad_block_enable">拦截广告和追踪器</string>
 
     <string name="split_tunnel_title">分流 (Split Tunneling):</string>

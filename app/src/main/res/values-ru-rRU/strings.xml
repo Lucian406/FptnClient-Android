@@ -199,7 +199,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="favorites_auto_fallback_requires_fallback">Включите «Менять сервер при потере связи» в разделе «Авто-переключение на доступные серверы»</string>
     <string name="searching_for_server">Поиск сервера...</string>
     <string name="ad_block_title">Блокировка рекламы:</string>
-    <string name="ad_block_description">Блокирует рекламу и трекеры на уровне DNS для всех приложений. Отключите приватный DNS (DoH) — иначе фильтрация не сработает</string>
+    <string name="ad_block_description">Блокирует рекламу и трекеры на уровне DNS для всех приложений</string>
     <string name="ad_block_enable">Блокировать рекламу и трекеры</string>
 
     <string name="split_tunnel_title">Раздельный туннель:</string>
@@ -251,6 +251,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="custom_dns_vpn_title">Пользовательский DNS для VPN:</string>
     <string name="custom_dns_vpn_description">Используется для DNS-запросов внутри VPN. Домены раздельного туннеля резолвятся через DNS сети, который может фильтроваться провайдером.</string>
+    <string name="private_dns_status">Системный Private DNS: %1$s</string>
+    <string name="private_dns_mode_off">Выкл</string>
+    <string name="private_dns_mode_automatic">Автоматически</string>
+    <string name="private_dns_mode_on">Вкл</string>
+    <string name="private_dns_warning_custom_dns">Системный Private DNS включён — пользовательский DNS VPN не будет использоваться.\nОтключите Private DNS.</string>
+    <string name="private_dns_warning_blacklist">Системный Private DNS включён. При активных правилах чёрного списка DoT/DoH блокируются, DNS может не работать.\nОтключите Private DNS.</string>
+    <string name="private_dns_warning_ad_block">Системный Private DNS включён — блокировка рекламы не будет работать.\nОтключите Private DNS.</string>
     <string name="custom_dns_vpn_enable">Включить пользовательский DNS для VPN</string>
     <string name="custom_dns_vpn_ipv4_title">Пользовательский DNS IPv4 для VPN:</string>
     <string name="custom_dns_vpn_ipv4_enable">Включить пользовательский DNS IPv4 для VPN</string>

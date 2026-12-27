@@ -68,6 +68,7 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.rememberPrivateDnsState
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
@@ -107,6 +108,7 @@ fun ExperimentalSettingsScreen(
 ) {
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
+    val privateDnsState = rememberPrivateDnsState()
     var showShareDialog by remember { mutableStateOf(false) }
 
     var killSwitchEnabled by remember { mutableStateOf(SharedPrefUtils.getKillSwitchEnabled(context)) }
@@ -307,6 +309,22 @@ fun ExperimentalSettingsScreen(
             ExperimentalCard {
                 CardTitle(stringResource(R.string.ad_block_title))
                 CardDescription(stringResource(R.string.ad_block_description))
+                Text(
+                    text = privateDnsState.statusText,
+                    color = if (privateDnsState.strict) Yellow else White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                if (privateDnsState.strict) {
+                    Text(
+                        text = stringResource(R.string.private_dns_warning_ad_block),
+                        color = Yellow,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
                 SwitchRow(
                     text = stringResource(R.string.ad_block_enable),
                     checked = adBlockEnabled,

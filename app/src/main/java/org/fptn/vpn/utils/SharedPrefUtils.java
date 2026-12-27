@@ -397,24 +397,47 @@ public class SharedPrefUtils {
         return defaultValue;
     }
 
-    /* Strict system Private DNS detection (for the domain blacklist hint) */
+    /* System Private DNS detection (for custom DNS and blacklist hints) */
 
-    // Strict Private DNS (DoH/DoT, Android 9+) routes DNS queries through an
-    // encrypted channel instead of plain UDP/53, so the VPN's DNS interception
-    // never sees them and blacklisted domains may resolve anyway. Opportunistic
-    // mode ("auto") falls back to plain DNS and keeps the filter working, so
-    // only the strict mode ("on") triggers the warning.
-    public static boolean isStrictPrivateDnsEnabled(Context context) {
+    // Android 9+ stores the Private DNS mode as "off", "opportunistic" or
+    // "hostname" (some OEMs/older builds used "on" for strict mode). Strict
+    // mode routes DNS through DoT to the configured hostname, bypassing the
+    // VPN's DNS servers; opportunistic mode may fall back to plain DNS.
+    public static String getPrivateDnsMode(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            return false;   // the setting does not exist before Android 9
+            return "off";   // the setting does not exist before Android 9
         }
         try {
             String mode = Settings.Global.getString(context.getContentResolver(), "private_dns_mode");
-            return "on".equals(mode);
+            if (mode == null || mode.isEmpty()) {
+                return "opportunistic";
+            }
+            return mode;
         } catch (Exception e) {
             XLog.tag(TAG).w("Failed to read private DNS mode: %s", e.getMessage());
-            return false;
+            return "off";
         }
+    }
+
+    public static String getPrivateDnsSpecifier(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return null;
+        }
+        try {
+            String specifier = Settings.Global.getString(context.getContentResolver(), "private_dns_specifier");
+            if (specifier == null || specifier.trim().isEmpty()) {
+                return null;
+            }
+            return specifier.trim();
+        } catch (Exception e) {
+            XLog.tag(TAG).w("Failed to read private DNS specifier: %s", e.getMessage());
+            return null;
+        }
+    }
+
+    public static boolean isStrictPrivateDnsEnabled(Context context) {
+        String mode = getPrivateDnsMode(context);
+        return "hostname".equals(mode) || "on".equals(mode);
     }
 
     /* Last selected server (survives screen recreation) */

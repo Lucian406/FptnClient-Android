@@ -84,6 +84,7 @@ import org.fptn.vpn.ui.common.LastFocusedElement
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.rememberPrivateDnsState
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.Gray
 import org.fptn.vpn.ui.theme.White
@@ -106,6 +107,7 @@ fun RoutingSettingsScreen(
 ) {
     val context = LocalContext.current
     var showShareDialog by remember { mutableStateOf(false) }
+    val privateDnsState = rememberPrivateDnsState()
 
     val initialSplitTunnelMode = SharedPrefUtils.getSplitTunnelModeEnabled(context)
     val initialBlacklistMode = SharedPrefUtils.getBlacklistModeEnabled(context)
@@ -523,6 +525,9 @@ fun RoutingSettingsScreen(
                     },
                 )
                 CardDescription(stringResource(R.string.blacklist_description))
+                if (privateDnsState.strict && blacklistDomainRulesActive) {
+                    CardHint(stringResource(R.string.private_dns_warning_blacklist))
+                }
                 ListLink(
                     text = stringResource(R.string.blacklist_list_link),
                     requester = blacklistLinkRequester,
@@ -1065,6 +1070,16 @@ fun RoutingSettingsScreen(
             SettingsCard {
                 CardTitle(stringResource(R.string.custom_dns_vpn_title))
                 CardDescription(stringResource(R.string.custom_dns_vpn_description))
+                Text(
+                    text = privateDnsState.statusText,
+                    color = if (privateDnsState.strict) Yellow else White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                if (privateDnsState.strict) {
+                    CardHint(stringResource(R.string.private_dns_warning_custom_dns))
+                }
                 SwitchRow(
                     text = stringResource(R.string.custom_dns_vpn_enable),
                     checked = customDnsVpnEnabled,

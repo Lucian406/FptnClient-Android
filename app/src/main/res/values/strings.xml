@@ -288,6 +288,13 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="searching_for_server">Searching for server...</string>
     <string name="custom_dns_vpn_title">Custom DNS for VPN:</string>
     <string name="custom_dns_vpn_description">Used for DNS queries inside the VPN. Split-tunnel domains use the network DNS, which may be filtered by your ISP.</string>
+    <string name="private_dns_status">System Private DNS: %1$s</string>
+    <string name="private_dns_mode_off">Off</string>
+    <string name="private_dns_mode_automatic">Automatic</string>
+    <string name="private_dns_mode_on">On</string>
+    <string name="private_dns_warning_custom_dns">System Private DNS is enabled — custom DNS for VPN will not be used.\nDisable Private DNS.</string>
+    <string name="private_dns_warning_blacklist">System Private DNS is enabled. While blacklist domain rules are active, DoT/DoH is blocked and DNS may stop working.\nDisable Private DNS.</string>
+    <string name="private_dns_warning_ad_block">System Private DNS is enabled — ad blocking will not work.\nDisable Private DNS.</string>
     <string name="custom_dns_vpn_enable">Enable custom DNS for VPN</string>
     <string name="custom_dns_vpn_ipv4_title">Custom DNS IPv4 for VPN:</string>
     <string name="custom_dns_vpn_ipv4_enable">Enable custom DNS IPv4 for VPN</string>
@@ -318,7 +325,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="reset_to_default_success">Advanced settings reset to default</string>
 
     <string name="ad_block_title">Ad Blocking:</string>
-    <string name="ad_block_description">Blocks ads and trackers at DNS level for all apps. Disable Private DNS (DoH) in system settings or filtering is bypassed</string>
+    <string name="ad_block_description">Blocks ads and trackers at DNS level for all apps</string>
     <string name="ad_block_enable">Block ads and trackers</string>
 
     <string name="split_tunnel_title">Split Tunneling:</string>
