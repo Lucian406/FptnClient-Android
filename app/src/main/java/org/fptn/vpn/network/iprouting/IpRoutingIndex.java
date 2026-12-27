@@ -25,6 +25,13 @@ import android.content.Context;
 import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.network.IndexBuildListener;
+import org.fptn.vpn.network.geo.GeoDataParser;
+import org.fptn.vpn.network.geo.GeoDataParser.CategoryInfo;
+import org.fptn.vpn.network.geo.GeoDataParser.DataType;
+import org.fptn.vpn.network.geo.GeoDataParser.GeoFileIndex;
+import org.fptn.vpn.network.geo.GeoDataParser.GeoFormatException;
+import org.fptn.vpn.network.geo.GeoDataStore;
+import org.fptn.vpn.network.geo.GeoDirectives;
 import org.fptn.vpn.network.ProgressInputStream;
 
 import java.io.BufferedOutputStream;
@@ -68,8 +75,8 @@ public final class IpRoutingIndex {
     private static final String TAG = IpRoutingIndex.class.getSimpleName();
 
     private static final int MAGIC = 0x46504950;   // "FPIP"
-    private static final int VERSION = 2;
-    private static final int HEADER_SIZE = 64;
+    private static final int VERSION = 3;
+    private static final int HEADER_SIZE = 72;
     private static final int ENTRY_SIZE = 8;
     private static final int IPV6_ENTRY_SIZE = 32;
 
@@ -79,12 +86,14 @@ public final class IpRoutingIndex {
     private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(2);
 
     private static final IpRoutingIndex EMPTY =
-            new IpRoutingIndex(null, null, 0L, 0L, 0, 0, 0, 0, 0, 0);
+            new IpRoutingIndex(null, null, 0L, 0L, 0L, 0, 0, 0, 0, 0, 0, 0);
 
     private final ByteBuffer buf;
     private final String sourceName;
     private final long sourceSize;
     private final long sourceMtime;
+    private final long geoFingerprint;
+    private final int sourceEntryCount;
     private final int ruleCount;
     private final int intervalCount;
     private final int ipv4IntervalCount;
@@ -93,12 +102,15 @@ public final class IpRoutingIndex {
     private final int ipv6Offset;
 
     private IpRoutingIndex(ByteBuffer buf, String sourceName, long sourceSize, long sourceMtime,
+                           long geoFingerprint, int sourceEntryCount,
                            int ruleCount, int intervalCount, int ipv4IntervalCount,
                            int ipv6IntervalCount, int intervalsOffset, int ipv6Offset) {
         this.buf = buf;
         this.sourceName = sourceName;
         this.sourceSize = sourceSize;
         this.sourceMtime = sourceMtime;
+        this.geoFingerprint = geoFingerprint;
+        this.sourceEntryCount = sourceEntryCount;
         this.ruleCount = ruleCount;
         this.intervalCount = intervalCount;
         this.ipv4IntervalCount = ipv4IntervalCount;
@@ -117,6 +129,26 @@ public final class IpRoutingIndex {
         CACHE.set(slot, null);
     }
 
+    /** Drops every cached index and its on-disk file after a geo database change. */
+    public static void invalidateAll(Context context) {
+        for (int slot = 0; slot < CACHE.length(); slot++) {
+            GENERATIONS.incrementAndGet(slot);
+            CACHE.set(slot, null);
+        }
+        for (IpRoutingStore.ListId id : IpRoutingStore.ListId.values()) {
+            File index = IpRoutingStore.indexFile(context, id);
+            if (index.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                index.delete();
+            }
+            File tmp = new File(index.getParentFile(), index.getName() + ".tmp");
+            if (tmp.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        }
+    }
+
     /**
      * Returns the compiled index for the list, reusing the in-memory cache, the
      * on-disk index file or building it from the raw list when either is stale
@@ -133,27 +165,29 @@ public final class IpRoutingIndex {
         if (!raw.exists()) {
             return EMPTY;
         }
-        return loadOrBuildFromFile(slot, raw, IpRoutingStore.indexFile(context, id), listener);
+        return loadOrBuildFromFile(context, slot, raw, IpRoutingStore.indexFile(context, id), listener);
     }
 
-    private static IpRoutingIndex loadOrBuildFromFile(int slot, File raw, File indexFile,
+    private static IpRoutingIndex loadOrBuildFromFile(Context context, int slot, File raw, File indexFile,
                                                       IndexBuildListener listener) {
         long size = raw.length();
         long mtime = raw.lastModified();
         String sourceName = raw.getName();
+        long geoFingerprint = GeoDataStore.fingerprint(context);
         IpRoutingIndex cached = CACHE.get(slot);
-        if (cached != null && cached.matchesSource(size, mtime, sourceName)) {
+        if (cached != null && cached.matchesSource(size, mtime, sourceName, geoFingerprint)) {
             return cached;
         }
         synchronized (LOCKS[slot]) {
             int generation = GENERATIONS.get(slot);
             cached = CACHE.get(slot);
-            if (cached != null && cached.matchesSource(size, mtime, sourceName)) {
+            if (cached != null && cached.matchesSource(size, mtime, sourceName, geoFingerprint)) {
                 return cached;
             }
-            IpRoutingIndex loaded = tryMap(indexFile, size, mtime, sourceName);
+            IpRoutingIndex loaded = tryMap(indexFile, size, mtime, sourceName, geoFingerprint);
             if (loaded == null) {
-                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName, listener);
+                loaded = buildFromFile(context, raw, size, mtime, indexFile, sourceName,
+                        geoFingerprint, listener);
             }
             if (GENERATIONS.get(slot) == generation) {
                 CACHE.set(slot, loaded);
@@ -162,13 +196,17 @@ public final class IpRoutingIndex {
         }
     }
 
-    private boolean matchesSource(long size, long mtime, String name) {
-        return sourceSize == size && sourceMtime == mtime
+    private boolean matchesSource(long size, long mtime, String name, long fingerprint) {
+        return sourceSize == size && sourceMtime == mtime && geoFingerprint == fingerprint
                 && (sourceName == null ? name == null : sourceName.equals(name));
     }
 
     public int ruleCount() {
         return ruleCount;
+    }
+
+    public int sourceEntryCount() {
+        return sourceEntryCount;
     }
 
     public int intervalCount() {
@@ -237,17 +275,21 @@ public final class IpRoutingIndex {
     private static final class Built {
         final long sourceSize;
         final long sourceMtime;
+        final long geoFingerprint;
+        final int sourceEntryCount;
         final int ruleCount;
         final int ipv4IntervalCount;
         final long[] ipv4Intervals;
         final int ipv6IntervalCount;
         final byte[] ipv6Intervals;
 
-        Built(long sourceSize, long sourceMtime, int ruleCount,
-              int ipv4IntervalCount, long[] ipv4Intervals,
+        Built(long sourceSize, long sourceMtime, long geoFingerprint, int sourceEntryCount,
+              int ruleCount, int ipv4IntervalCount, long[] ipv4Intervals,
               int ipv6IntervalCount, byte[] ipv6Intervals) {
             this.sourceSize = sourceSize;
             this.sourceMtime = sourceMtime;
+            this.geoFingerprint = geoFingerprint;
+            this.sourceEntryCount = sourceEntryCount;
             this.ruleCount = ruleCount;
             this.ipv4IntervalCount = ipv4IntervalCount;
             this.ipv4Intervals = ipv4Intervals;
@@ -256,16 +298,120 @@ public final class IpRoutingIndex {
         }
     }
 
-    private static Built readRules(InputStream in, long sourceSize, long sourceMtime) throws IOException {
-        IpIntervalSet.Builder builder = new IpIntervalSet.Builder();
-        Ipv6IntervalSet.Builder builder6 = new Ipv6IntervalSet.Builder();
+    private static final class RuleBuilder {
+        final Context context;
+        final IpIntervalSet.Builder builder = new IpIntervalSet.Builder();
+        final Ipv6IntervalSet.Builder builder6 = new Ipv6IntervalSet.Builder();
+        int sourceEntryCount;
+
+        RuleBuilder(Context context) {
+            this.context = context;
+        }
+
+        void addEntry(String entry) {
+            sourceEntryCount++;
+            GeoDirectives.Parsed directive = GeoDirectives.parse(entry);
+            if (directive != null) {
+                if (!GeoDirectives.isAllowed(GeoDirectives.ListKind.IP, directive.kind)) {
+                    XLog.tag(TAG).w("Ignoring %s in IP list", directive.canonical);
+                    return;
+                }
+                if (directive.kind == GeoDirectives.Kind.IMPORT_GEOIP) {
+                    expandGeoip(directive.value);
+                }
+                return;
+            }
+            IpRule.Range range = IpRule.parse(entry);
+            if (range != null) {
+                builder.add(range.start, range.end);
+                return;
+            }
+            IpRule.Ipv6Range range6 = IpRule.parseIpv6(entry);
+            if (range6 != null) {
+                builder6.add(range6.start, range6.end);
+            }
+        }
+
+        void expandGeoip(String value) {
+            if (context == null) {
+                return;
+            }
+            if (!GeoDataStore.isEnabled(context)) {
+                XLog.tag(TAG).i("Geo data is disabled; ignoring import_geoip:%s", value);
+                return;
+            }
+            GeoDirectives.CategorySpec spec = GeoDirectives.splitCategorySpec(value);
+            if (spec == null) {
+                return;
+            }
+            GeoFileIndex index = GeoDataStore.getIndex(context, DataType.GEOIP);
+            if (index == null) {
+                XLog.tag(TAG).w("GeoIP database is not loaded; cannot expand %s", value);
+                return;
+            }
+            CategoryInfo info = index.find(spec.category);
+            if (info == null) {
+                XLog.tag(TAG).w("GeoIP category not found: %s", spec.category);
+                return;
+            }
+            if (info.reverseMatch) {
+                XLog.tag(TAG).w("Skipping reverse-match GeoIP category: %s", spec.category);
+                return;
+            }
+            try {
+                GeoDataParser.parseGeoIpCategory(GeoDataStore.geoipFile(context), info,
+                        (ip, prefix) -> {
+                            if (ip.length == 4) {
+                                long addr = ((long) (ip[0] & 0xFF) << 24)
+                                        | ((long) (ip[1] & 0xFF) << 16)
+                                        | ((long) (ip[2] & 0xFF) << 8)
+                                        | (ip[3] & 0xFF);
+                                long mask = prefix == 0 ? 0L
+                                        : (0xFFFFFFFFL << (32 - prefix)) & 0xFFFFFFFFL;
+                                long start = addr & mask;
+                                long end = start | (~mask & 0xFFFFFFFFL);
+                                builder.add(start, end);
+                            } else if (ip.length == 16) {
+                                addIpv6Cidr(builder6, ip, prefix);
+                            }
+                        });
+            } catch (IOException | GeoFormatException | RuntimeException e) {
+                XLog.tag(TAG).w("Failed to expand GeoIP %s: %s", value, e.getMessage());
+            }
+        }
+    }
+
+    private static void addIpv6Cidr(Ipv6IntervalSet.Builder builder, byte[] ip, int prefix) {
+        if (ip == null || ip.length != 16 || prefix < 0 || prefix > 128) {
+            return;
+        }
+        byte[] start = ip.clone();
+        byte[] end = ip.clone();
+        int fullBytes = prefix / 8;
+        int remBits = prefix % 8;
+        if (remBits > 0) {
+            int mask = (0xFF << (8 - remBits)) & 0xFF;
+            start[fullBytes] = (byte) (start[fullBytes] & mask);
+            end[fullBytes] = (byte) (end[fullBytes] | (~mask & 0xFF));
+            fullBytes++;
+        }
+        for (int i = fullBytes; i < 16; i++) {
+            start[i] = 0;
+            end[i] = (byte) 0xFF;
+        }
+        builder.add(start, end);
+    }
+
+    private static Built readRules(Context context, InputStream in, long sourceSize, long sourceMtime,
+                                   long geoFingerprint) throws IOException {
+        RuleBuilder b = new RuleBuilder(context);
         BufferedReader reader = new BufferedReader(
                 new InputStreamReader(in, StandardCharsets.UTF_8), 64 * 1024);
         String line;
         boolean first = true;
         while ((line = reader.readLine()) != null) {
             if (first) {
-                if (line.startsWith("\uFEFF")) {
+                if (line.startsWith("﻿")) {
                     line = line.substring(1);
                 }
                 first = false;
@@ -283,24 +429,16 @@ public final class IpRoutingIndex {
                 if (i == line.length() || line.charAt(i) == ',') {
                     String entry = line.substring(start, i).trim();
                     start = i + 1;
-                    if (entry.isEmpty()) {
-                        continue;
-                    }
-                    IpRule.Range range = IpRule.parse(entry);
-                    if (range != null) {
-                        builder.add(range.start, range.end);
-                    } else {
-                        IpRule.Ipv6Range range6 = IpRule.parseIpv6(entry);
-                        if (range6 != null) {
-                            builder6.add(range6.start, range6.end);
-                        }
+                    if (!entry.isEmpty()) {
+                        b.addEntry(entry);
                     }
                 }
             }
         }
-        IpIntervalSet set = builder.build();
-        Ipv6IntervalSet set6 = builder6.build();
-        return new Built(sourceSize, sourceMtime, set.ruleCount() + set6.ruleCount(),
+        IpIntervalSet set = b.builder.build();
+        Ipv6IntervalSet set6 = b.builder6.build();
+        return new Built(sourceSize, sourceMtime, geoFingerprint, b.sourceEntryCount,
+                set.ruleCount() + set6.ruleCount(),
                 set.intervalCount(), set.packedIntervals(),
                 set6.intervalCount(), set6.packedIntervals());
     }
@@ -318,7 +456,8 @@ public final class IpRoutingIndex {
         dos.writeInt(b.ruleCount);
         dos.writeInt(totalIntervals);
         dos.writeInt(b.ipv6IntervalCount);
-        dos.writeInt(0);
+        dos.writeInt(b.sourceEntryCount);
+        dos.writeLong(b.geoFingerprint);
         dos.writeLong(intervalsOffset);
         dos.writeLong(ipv6Offset);
         dos.writeLong(totalSize);
@@ -333,8 +472,9 @@ public final class IpRoutingIndex {
         dos.flush();
     }
 
-    private static IpRoutingIndex buildFromFile(File raw, long size, long mtime, File indexFile,
-                                                String sourceName, IndexBuildListener listener) {
+    private static IpRoutingIndex buildFromFile(Context context, File raw, long size, long mtime,
+                                                File indexFile, String sourceName,
+                                                long geoFingerprint, IndexBuildListener listener) {
         long startedAt = System.currentTimeMillis();
         try {
             if (listener != null) {
@@ -344,7 +484,7 @@ public final class IpRoutingIndex {
             try (InputStream in = new FileInputStream(raw)) {
                 InputStream progressIn = listener != null
                         ? new ProgressInputStream(in, size, listener) : in;
-                built = readRules(progressIn, size, mtime);
+                built = readRules(context, progressIn, size, mtime, geoFingerprint);
             }
             if (listener != null) {
                 listener.onProgress(100);
@@ -360,7 +500,7 @@ public final class IpRoutingIndex {
                     return fromBuiltInMemory(built, sourceName);
                 }
             }
-            IpRoutingIndex mapped = tryMap(indexFile, size, mtime, sourceName);
+            IpRoutingIndex mapped = tryMap(indexFile, size, mtime, sourceName, geoFingerprint);
             if (mapped != null) {
                 XLog.tag(TAG).i("Built %s index [rules=%d, ranges=%d, ipv6Ranges=%d, ms=%d]",
                         raw.getName(), built.ruleCount,
@@ -381,28 +521,29 @@ public final class IpRoutingIndex {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             writeIndex(bos, built);
             IpRoutingIndex index = fromBuffer(ByteBuffer.wrap(bos.toByteArray()),
-                    built.sourceSize, built.sourceMtime, sourceName);
+                    built.sourceSize, built.sourceMtime, built.geoFingerprint, sourceName);
             return index != null ? index : EMPTY;
         } catch (IOException e) {
             return EMPTY;
         }
     }
 
-    private static IpRoutingIndex tryMap(File indexFile, long size, long mtime, String sourceName) {
+    private static IpRoutingIndex tryMap(File indexFile, long size, long mtime, String sourceName,
+                                         long geoFingerprint) {
         if (!indexFile.exists() || indexFile.length() < HEADER_SIZE) {
             return null;
         }
         try (RandomAccessFile raf = new RandomAccessFile(indexFile, "r")) {
             long length = raf.length();
             MappedByteBuffer mapped = raf.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, length);
-            return fromBuffer(mapped, size, mtime, sourceName);
+            return fromBuffer(mapped, size, mtime, geoFingerprint, sourceName);
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
     static IpRoutingIndex fromBuffer(ByteBuffer buf, long expectedSize, long expectedMtime,
-                                     String sourceName) {
+                                     long expectedGeoFingerprint, String sourceName) {
         if (buf.capacity() < HEADER_SIZE) {
             return null;
         }
@@ -417,11 +558,16 @@ public final class IpRoutingIndex {
         int ruleCount = buf.getInt(24);
         int intervalCount = buf.getInt(28);
         int ipv6IntervalCount = buf.getInt(32);
-        long intervalsOffsetL = buf.getLong(40);
-        long ipv6OffsetL = buf.getLong(48);
-        long totalSize = buf.getLong(56);
+        int sourceEntryCount = buf.getInt(36);
+        long geoFingerprint = buf.getLong(40);
+        long intervalsOffsetL = buf.getLong(48);
+        long ipv6OffsetL = buf.getLong(56);
+        long totalSize = buf.getLong(64);
+        if (geoFingerprint != expectedGeoFingerprint) {
+            return null;
+        }
         if (ruleCount < 0 || intervalCount < 0 || ipv6IntervalCount < 0
-                || ipv6IntervalCount > intervalCount) {
+                || ipv6IntervalCount > intervalCount || sourceEntryCount < 0) {
             return null;
         }
         if (intervalsOffsetL != HEADER_SIZE) {
@@ -437,6 +583,7 @@ public final class IpRoutingIndex {
             return null;
         }
         return new IpRoutingIndex(buf, sourceName, sourceSize, sourceMtime,
+                geoFingerprint, sourceEntryCount,
                 ruleCount, intervalCount, ipv4IntervalCount, ipv6IntervalCount,
                 HEADER_SIZE, (int) ipv6OffsetL);
     }

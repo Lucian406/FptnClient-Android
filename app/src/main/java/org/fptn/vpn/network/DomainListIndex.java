@@ -24,6 +24,14 @@ import android.content.Context;
 
 import com.elvishew.xlog.XLog;
 
+import org.fptn.vpn.network.geo.GeoDataParser;
+import org.fptn.vpn.network.geo.GeoDataParser.CategoryInfo;
+import org.fptn.vpn.network.geo.GeoDataParser.DataType;
+import org.fptn.vpn.network.geo.GeoDataParser.GeoFileIndex;
+import org.fptn.vpn.network.geo.GeoDataParser.GeoFormatException;
+import org.fptn.vpn.network.geo.GeoDataStore;
+import org.fptn.vpn.network.geo.GeoDirectives;
+
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -43,7 +51,10 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicIntegerArray;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
@@ -80,8 +91,8 @@ public final class DomainListIndex {
     private static final String TAG = DomainListIndex.class.getSimpleName();
 
     private static final int MAGIC = 0x46504C49;   // "FPLI"
-    private static final int VERSION = 1;
-    private static final int HEADER_SIZE = 88;
+    private static final int VERSION = 2;
+    private static final int HEADER_SIZE = 112;
 
     private static final int KEY_TYPE_MASK = 3;
     private static final int KEY_TYPE_UNBOUNDED = 0;
@@ -96,20 +107,26 @@ public final class DomainListIndex {
     private static final AtomicReferenceArray<DomainListIndex> CACHE = new AtomicReferenceArray<>(3);
     private static final AtomicIntegerArray GENERATIONS = new AtomicIntegerArray(3);
 
-    private static final DomainListIndex EMPTY = new DomainListIndex(null, null, 0L, 0L, 0, 0, 0, 0,
-            false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    private static final DomainListIndex EMPTY = new DomainListIndex(null, null, 0L, 0L, 0L, 0,
+            0, 0, 0, 0, 0, 0, false,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     private final ByteBuffer buf;
     private final String sourceName;
     private final long sourceSize;
     private final long sourceMtime;
+    private final long geoFingerprint;
+    private final int sourceEntryCount;
     private final int exactCount;
+    private final int exactOnlyCount;
     private final int wildcardCount;
     private final int unicodeCount;
     private final int unboundedCount;
+    private final int regexCount;
     private final int keyedCount;
     private final boolean hasUnicode;
     private final int exactOffset;
+    private final int exactOnlyOffset;
     private final int recordsOffset;
     private final int offsetsOffset;
     private final int flagsOffset;
@@ -118,25 +135,35 @@ public final class DomainListIndex {
     private final int unicodePatternIndexOffset;
     private final int unicodeOffsetsOffset;
     private final int unicodeBlobOffset;
+    private final int regexOffset;
+    private volatile Pattern[] regexPatterns;
 
     private DomainListIndex(ByteBuffer buf, String sourceName, long sourceSize, long sourceMtime,
-                            int exactCount, int wildcardCount, int unicodeCount,
-                            int unboundedCount, boolean hasUnicode,
-                            int exactOffset, int recordsOffset, int offsetsOffset,
-                            int flagsOffset, int unboundedOffset, int blobOffset,
-                            int unicodePatternIndexOffset, int unicodeOffsetsOffset,
-                            int unicodeBlobOffset, int keyedCount) {
+                            long geoFingerprint, int sourceEntryCount,
+                            int exactCount, int exactOnlyCount, int wildcardCount,
+                            int unicodeCount, int unboundedCount, int regexCount,
+                            boolean hasUnicode,
+                            int exactOffset, int exactOnlyOffset, int recordsOffset,
+                            int offsetsOffset, int flagsOffset, int unboundedOffset,
+                            int blobOffset, int unicodePatternIndexOffset,
+                            int unicodeOffsetsOffset, int unicodeBlobOffset,
+                            int regexOffset, int keyedCount) {
         this.buf = buf;
         this.sourceName = sourceName;
         this.sourceSize = sourceSize;
         this.sourceMtime = sourceMtime;
+        this.geoFingerprint = geoFingerprint;
+        this.sourceEntryCount = sourceEntryCount;
         this.exactCount = exactCount;
+        this.exactOnlyCount = exactOnlyCount;
         this.wildcardCount = wildcardCount;
         this.unicodeCount = unicodeCount;
         this.unboundedCount = unboundedCount;
+        this.regexCount = regexCount;
         this.keyedCount = keyedCount;
         this.hasUnicode = hasUnicode;
         this.exactOffset = exactOffset;
+        this.exactOnlyOffset = exactOnlyOffset;
         this.recordsOffset = recordsOffset;
         this.offsetsOffset = offsetsOffset;
         this.flagsOffset = flagsOffset;
@@ -145,6 +172,7 @@ public final class DomainListIndex {
         this.unicodePatternIndexOffset = unicodePatternIndexOffset;
         this.unicodeOffsetsOffset = unicodeOffsetsOffset;
         this.unicodeBlobOffset = unicodeBlobOffset;
+        this.regexOffset = regexOffset;
     }
 
     public static DomainListIndex empty() {
@@ -163,6 +191,35 @@ public final class DomainListIndex {
     public static void invalidateDefaultSplitTunnel() {
         GENERATIONS.incrementAndGet(DEFAULT_SPLIT_TUNNEL_SLOT);
         CACHE.set(DEFAULT_SPLIT_TUNNEL_SLOT, null);
+    }
+
+    /** Drops every cached index and its on-disk file after a geo database change. */
+    public static void invalidateAll(Context context) {
+        for (int slot = 0; slot < CACHE.length(); slot++) {
+            GENERATIONS.incrementAndGet(slot);
+            CACHE.set(slot, null);
+        }
+        for (DomainListStore.ListId id : DomainListStore.ListId.values()) {
+            deleteIndexFile(DomainListStore.indexFile(context, id));
+            File defIndex = DomainListStore.defaultIndexFile(context, id);
+            if (defIndex != null) {
+                deleteIndexFile(defIndex);
+            }
+        }
+    }
+
+    private static void deleteIndexFile(File index) {
+        if (index != null && index.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            index.delete();
+        }
+        if (index != null) {
+            File tmp = new File(index.getParentFile(), index.getName() + ".tmp");
+            if (tmp.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        }
     }
 
     /**
@@ -191,17 +248,20 @@ public final class DomainListIndex {
         }
         String def = DomainListStore.defaultText(context, id);
         long fingerprint = ((long) def.length() << 32) | (def.hashCode() & 0xFFFFFFFFL);
+        long geoFingerprint = GeoDataStore.fingerprint(context);
         DomainListIndex cached = CACHE.get(slot);
-        if (cached != null && cached.sourceSize == -1 && cached.sourceMtime == fingerprint) {
+        if (cached != null && cached.sourceSize == -1 && cached.sourceMtime == fingerprint
+                && cached.geoFingerprint == geoFingerprint) {
             return cached;
         }
         synchronized (LOCKS[slot]) {
             int generation = GENERATIONS.get(slot);
             cached = CACHE.get(slot);
-            if (cached != null && cached.sourceSize == -1 && cached.sourceMtime == fingerprint) {
+            if (cached != null && cached.sourceSize == -1 && cached.sourceMtime == fingerprint
+                    && cached.geoFingerprint == geoFingerprint) {
                 return cached;
             }
-            DomainListIndex built = buildFromText(def, fingerprint);
+            DomainListIndex built = buildFromText(context, def, fingerprint, geoFingerprint);
             if (GENERATIONS.get(slot) == generation) {
                 CACHE.set(slot, built);
             }
@@ -224,19 +284,21 @@ public final class DomainListIndex {
         long size = raw.length();
         long mtime = raw.lastModified();
         String sourceName = raw.getName();
+        long geoFingerprint = GeoDataStore.fingerprint(context);
         DomainListIndex cached = CACHE.get(slot);
-        if (cached != null && cached.matchesSource(size, mtime, sourceName)) {
+        if (cached != null && cached.matchesSource(size, mtime, sourceName, geoFingerprint)) {
             return cached;
         }
         synchronized (LOCKS[slot]) {
             int generation = GENERATIONS.get(slot);
             cached = CACHE.get(slot);
-            if (cached != null && cached.matchesSource(size, mtime, sourceName)) {
+            if (cached != null && cached.matchesSource(size, mtime, sourceName, geoFingerprint)) {
                 return cached;
             }
-            DomainListIndex loaded = tryMap(indexFile, size, mtime, sourceName);
+            DomainListIndex loaded = tryMap(indexFile, size, mtime, sourceName, geoFingerprint);
             if (loaded == null) {
-                loaded = buildFromFile(raw, size, mtime, indexFile, sourceName, listener);
+                loaded = buildFromFile(context, raw, size, mtime, indexFile, sourceName,
+                        geoFingerprint, listener);
             }
             if (GENERATIONS.get(slot) == generation) {
                 CACHE.set(slot, loaded);
@@ -245,8 +307,8 @@ public final class DomainListIndex {
         }
     }
 
-    private boolean matchesSource(long size, long mtime, String name) {
-        return sourceSize == size && sourceMtime == mtime
+    private boolean matchesSource(long size, long mtime, String name, long fingerprint) {
+        return sourceSize == size && sourceMtime == mtime && geoFingerprint == fingerprint
                 && (sourceName == null ? name == null : sourceName.equals(name));
     }
 
@@ -254,16 +316,28 @@ public final class DomainListIndex {
         return exactCount;
     }
 
+    public int exactOnlyCount() {
+        return exactOnlyCount;
+    }
+
     public int wildcardCount() {
         return wildcardCount;
     }
 
+    public int regexCount() {
+        return regexCount;
+    }
+
+    public int sourceEntryCount() {
+        return sourceEntryCount;
+    }
+
     public int ruleCount() {
-        return exactCount + wildcardCount;
+        return exactCount + exactOnlyCount + wildcardCount + regexCount;
     }
 
     public boolean isEmpty() {
-        return exactCount == 0 && wildcardCount == 0;
+        return exactCount == 0 && exactOnlyCount == 0 && wildcardCount == 0 && regexCount == 0;
     }
 
     /** True when the normalized domain itself is an exact rule (single level). */
@@ -273,31 +347,45 @@ public final class DomainListIndex {
 
     /** True when the normalized substring domain[start..end) is an exact rule. */
     public boolean containsExact(String domain, int start, int end) {
-        if (buf == null || exactCount == 0 || start >= end) {
+        return containsInTable(exactOffset, exactCount, domain, start, end);
+    }
+
+    /** True when the normalized domain itself is an exact-only ("full:") rule. */
+    public boolean containsExactOnly(String domain) {
+        return containsExactOnly(domain, 0, domain.length());
+    }
+
+    /** True when the normalized substring domain[start..end) is an exact-only rule. */
+    public boolean containsExactOnly(String domain, int start, int end) {
+        return containsInTable(exactOnlyOffset, exactOnlyCount, domain, start, end);
+    }
+
+    private boolean containsInTable(int offset, int count, String domain, int start, int end) {
+        if (buf == null || count == 0 || start >= end) {
             return false;
         }
         long a = hash1(domain, start, end);
         long b = hash2(domain, start, end);
         int lo = 0;
-        int hi = exactCount - 1;
+        int hi = count - 1;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
-            long m = buf.getLong(exactOffset + mid * 16);
+            long m = buf.getLong(offset + mid * 16);
             if (m < a) {
                 lo = mid + 1;
             } else if (m > a) {
                 hi = mid - 1;
             } else {
                 int i = mid;
-                while (i >= 0 && buf.getLong(exactOffset + i * 16) == a) {
-                    if (buf.getLong(exactOffset + i * 16 + 8) == b) {
+                while (i >= 0 && buf.getLong(offset + i * 16) == a) {
+                    if (buf.getLong(offset + i * 16 + 8) == b) {
                         return true;
                     }
                     i--;
                 }
                 i = mid + 1;
-                while (i < exactCount && buf.getLong(exactOffset + i * 16) == a) {
-                    if (buf.getLong(exactOffset + i * 16 + 8) == b) {
+                while (i < count && buf.getLong(offset + i * 16) == a) {
+                    if (buf.getLong(offset + i * 16 + 8) == b) {
                         return true;
                     }
                     i++;
@@ -308,7 +396,7 @@ public final class DomainListIndex {
         return false;
     }
 
-    /** Normalizes the domain and checks exact rules (domain + parents) and wildcards. */
+    /** Normalizes the domain and checks exact rules (domain + parents), exact-only, wildcards and regexes. */
     public boolean matches(String domain) {
         String d = DomainBlocker.normalizeDomain(domain);
         if (d == null) {
@@ -323,6 +411,9 @@ public final class DomainListIndex {
             return false;
         }
         int len = d.length();
+        if (containsExactOnly(d, 0, len)) {
+            return true;
+        }
         int start = 0;
         while (true) {
             if (containsExact(d, start, len)) {
@@ -334,7 +425,59 @@ public final class DomainListIndex {
             }
             start = dot + 1;
         }
-        return matchesWildcard(d);
+        if (matchesWildcard(d)) {
+            return true;
+        }
+        return matchesRegex(d);
+    }
+
+    /** True when any regex rule matches the normalized domain. */
+    public boolean matchesRegex(String domain) {
+        if (buf == null || regexCount == 0 || domain == null || domain.isEmpty()) {
+            return false;
+        }
+        Pattern[] patterns = regexPatterns();
+        for (Pattern pattern : patterns) {
+            if (pattern != null && pattern.matcher(domain).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Pattern[] regexPatterns() {
+        Pattern[] local = regexPatterns;
+        if (local != null) {
+            return local;
+        }
+        synchronized (this) {
+            local = regexPatterns;
+            if (local != null) {
+                return local;
+            }
+            Pattern[] compiled = new Pattern[regexCount];
+            int offsetsStart = regexOffset + 8;
+            int blobStart = offsetsStart + 4 * (regexCount + 1);
+            for (int i = 0; i < regexCount; i++) {
+                int start = buf.getInt(offsetsStart + i * 4);
+                int end = buf.getInt(offsetsStart + (i + 1) * 4);
+                if (start < 0 || end < start) {
+                    continue;
+                }
+                byte[] bytes = new byte[end - start];
+                for (int j = 0; j < bytes.length; j++) {
+                    bytes[j] = buf.get(blobStart + start + j);
+                }
+                String pattern = new String(bytes, StandardCharsets.UTF_8);
+                try {
+                    compiled[i] = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE);
+                } catch (PatternSyntaxException e) {
+                    compiled[i] = null;
+                }
+            }
+            regexPatterns = compiled;
+            return compiled;
+        }
     }
 
     /** True when any wildcard rule matches the normalized domain. */
@@ -755,14 +898,20 @@ public final class DomainListIndex {
     private static final class Built {
         final long sourceSize;
         final long sourceMtime;
+        final long geoFingerprint;
+        final int sourceEntryCount;
         final int exactCount;
+        final int exactOnlyCount;
         final int wildcardCount;
         final int unicodeCount;
         final int unboundedCount;
+        final int regexCount;
         final int keyedCount;
         final boolean hasUnicode;
         final long[] h1;
         final long[] h2;
+        final long[] fullH1;
+        final long[] fullH2;
         final int[] offsets;
         final byte[] flags;
         final int[] unbounded;
@@ -773,22 +922,36 @@ public final class DomainListIndex {
         final int[] unicodeOffsets;
         final byte[] unicodeBlob;
         final int unicodeBlobLength;
+        final int[] regexOffsets;
+        final byte[] regexBlob;
+        final int regexBlobLength;
 
-        Built(long sourceSize, long sourceMtime, int exactCount, int wildcardCount,
-              int unicodeCount, int unboundedCount, int keyedCount, boolean hasUnicode,
-              long[] h1, long[] h2, int[] offsets, byte[] flags, int[] unbounded,
-              byte[] blob, int blobLength, long[] records, int[] unicodePatternIndex,
-              int[] unicodeOffsets, byte[] unicodeBlob, int unicodeBlobLength) {
+        Built(long sourceSize, long sourceMtime, long geoFingerprint, int sourceEntryCount,
+              int exactCount, int exactOnlyCount, int wildcardCount,
+              int unicodeCount, int unboundedCount, int regexCount, int keyedCount,
+              boolean hasUnicode,
+              long[] h1, long[] h2, long[] fullH1, long[] fullH2,
+              int[] offsets, byte[] flags, int[] unbounded,
+              byte[] blob, int blobLength, long[] records,
+              int[] unicodePatternIndex, int[] unicodeOffsets,
+              byte[] unicodeBlob, int unicodeBlobLength,
+              int[] regexOffsets, byte[] regexBlob, int regexBlobLength) {
             this.sourceSize = sourceSize;
             this.sourceMtime = sourceMtime;
+            this.geoFingerprint = geoFingerprint;
+            this.sourceEntryCount = sourceEntryCount;
             this.exactCount = exactCount;
+            this.exactOnlyCount = exactOnlyCount;
             this.wildcardCount = wildcardCount;
             this.unicodeCount = unicodeCount;
             this.unboundedCount = unboundedCount;
+            this.regexCount = regexCount;
             this.keyedCount = keyedCount;
             this.hasUnicode = hasUnicode;
             this.h1 = h1;
             this.h2 = h2;
+            this.fullH1 = fullH1;
+            this.fullH2 = fullH2;
             this.offsets = offsets;
             this.flags = flags;
             this.unbounded = unbounded;
@@ -799,6 +962,9 @@ public final class DomainListIndex {
             this.unicodeOffsets = unicodeOffsets;
             this.unicodeBlob = unicodeBlob;
             this.unicodeBlobLength = unicodeBlobLength;
+            this.regexOffsets = regexOffsets;
+            this.regexBlob = regexBlob;
+            this.regexBlobLength = regexBlobLength;
         }
     }
 
@@ -881,108 +1047,215 @@ public final class DomainListIndex {
         return true;
     }
 
-    private static Built readRules(InputStream in, long sourceSize, long sourceMtime) throws IOException {
-        LongList h1 = new LongList();
-        LongList h2 = new LongList();
-        ByteList blob = new ByteList();
-        IntList offsets = new IntList();
-        offsets.add(0);
-        ByteList flags = new ByteList();
-        IntList unbounded = new IntList();
-        LongList records = new LongList();
-        IntList unicodePatternIndex = new IntList();
-        IntList unicodeOffsets = new IntList();
-        unicodeOffsets.add(0);
-        ByteList unicodeBlob = new ByteList();
-        int patternCount = 0;
-        boolean hasUnicode = false;
+    /** Accumulates every rule kind while reading a raw list and its geo directives. */
+    private static final class RuleBuilder {
+        final Context context;
+        final LongList h1 = new LongList();
+        final LongList h2 = new LongList();
+        final LongList fullH1 = new LongList();
+        final LongList fullH2 = new LongList();
+        final ByteList blob = new ByteList();
+        final IntList offsets = new IntList();
+        final ByteList flags = new ByteList();
+        final IntList unbounded = new IntList();
+        final LongList records = new LongList();
+        final IntList unicodePatternIndex = new IntList();
+        final IntList unicodeOffsets = new IntList();
+        final ByteList unicodeBlob = new ByteList();
+        final java.util.List<String> regexes = new java.util.ArrayList<>();
+        int patternCount;
+        boolean hasUnicode;
+        int sourceEntryCount;
 
-        BufferedReader reader = new BufferedReader(
-                new InputStreamReader(in, StandardCharsets.UTF_8), 64 * 1024);
-        String line;
-        boolean first = true;
-        while ((line = reader.readLine()) != null) {
-            if (first) {
-                if (line.startsWith("\uFEFF")) {
-                    line = line.substring(1);
-                }
-                first = false;
+        RuleBuilder(Context context) {
+            this.context = context;
+            offsets.add(0);
+            unicodeOffsets.add(0);
+        }
+
+        void addEntry(String entry) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) {
+                return;
             }
-            int start = 0;
-            for (int i = 0; i <= line.length(); i++) {
-                if (i == line.length() || line.charAt(i) == ',') {
-                    if (i > start) {
-                        String entry = line.substring(start, i);
-                        String rule = isCanonicalRule(entry)
-                                ? entry : DomainBlocker.normalizeRule(entry, true);
-                        if (rule != null) {
-                            if (rule.indexOf('*') >= 0) {
-                                int lastDot = rule.lastIndexOf('.');
-                                int keyType;
-                                boolean global = false;
-                                int keyHash = 0;
-                                if (lastDot < 0) {
-                                    global = true;
-                                    keyType = KEY_TYPE_UNBOUNDED;
-                                } else {
-                                    int lastLabelStart = lastDot + 1;
-                                    if (rule.indexOf('*', lastLabelStart) >= 0) {
-                                        keyType = KEY_TYPE_UNBOUNDED;
-                                    } else {
-                                        int prevDot = lastDot > 0 ? rule.lastIndexOf('.', lastDot - 1) : -1;
-                                        int secondLastStart = prevDot + 1;
-                                        int starInSecond = rule.indexOf('*', secondLastStart);
-                                        if (starInSecond >= 0 && starInSecond < lastDot) {
-                                            keyType = KEY_TYPE_LAST_LABEL;
-                                            keyHash = hash32(rule, lastLabelStart, rule.length());
-                                        } else {
-                                            keyType = KEY_TYPE_LAST_TWO;
-                                            keyHash = hash32(rule, secondLastStart, rule.length());
-                                        }
-                                    }
-                                }
-                                byte[] utf8 = rule.getBytes(StandardCharsets.UTF_8);
-                                blob.add(utf8, 0, utf8.length);
-                                offsets.add(blob.size);
-                                int flag = keyType;
-                                if (global) {
-                                    flag |= FLAG_GLOBAL;
-                                }
-                                if (rule.contains("xn--")) {
-                                    String unicodePattern = DomainWildcard.toUnicodePattern(rule);
-                                    if (unicodePattern != null && !unicodePattern.equals(rule)) {
-                                        flag |= FLAG_UNICODE;
-                                        hasUnicode = true;
-                                        byte[] uutf8 = unicodePattern.getBytes(StandardCharsets.UTF_8);
-                                        unicodeBlob.add(uutf8, 0, uutf8.length);
-                                        unicodePatternIndex.add(patternCount);
-                                        unicodeOffsets.add(unicodeBlob.size);
-                                    }
-                                }
-                                flags.add((byte) flag);
-                                if (keyType == KEY_TYPE_UNBOUNDED) {
-                                    unbounded.add(patternCount);
-                                } else {
-                                    records.add(((long) (keyHash & 0xFFFFFFFFL)) << 32
-                                            | (patternCount & 0xFFFFFFFFL));
-                                }
-                                patternCount++;
-                            } else {
-                                h1.add(hash1(rule, 0, rule.length()));
-                                h2.add(hash2(rule, 0, rule.length()));
-                            }
-                        }
-                    }
-                    start = i + 1;
+            GeoDirectives.Parsed directive = GeoDirectives.parse(trimmed);
+            if (directive != null) {
+                sourceEntryCount++;
+                if (!GeoDirectives.isAllowed(GeoDirectives.ListKind.DOMAIN, directive.kind)) {
+                    XLog.tag(TAG).w("Ignoring %s in domain list", directive.canonical);
+                    return;
                 }
+                if (directive.kind == GeoDirectives.Kind.IMPORT_GEOSITE) {
+                    expandGeosite(directive.value);
+                }
+                return;
+            }
+            String rule = isCanonicalRule(trimmed)
+                    ? trimmed : DomainBlocker.normalizeRule(trimmed, true);
+            if (rule == null) {
+                return;
+            }
+            sourceEntryCount++;
+            addNormalizedRule(rule);
+        }
+
+        void addNormalizedRule(String rule) {
+            if (rule.indexOf('*') >= 0) {
+                addWildcard(rule);
+                return;
+            }
+            h1.add(hash1(rule, 0, rule.length()));
+            h2.add(hash2(rule, 0, rule.length()));
+        }
+
+        void addSuffixDomain(String raw) {
+            String rule = DomainBlocker.normalizeRule(raw, true);
+            if (rule == null) {
+                return;
+            }
+            if (rule.indexOf('*') >= 0) {
+                addWildcard(rule);
+            } else {
+                h1.add(hash1(rule, 0, rule.length()));
+                h2.add(hash2(rule, 0, rule.length()));
             }
         }
 
-        int exactCount = h1.size;
-        if (exactCount > 1) {
-            sortPairs(h1.data, h2.data, 0, exactCount - 1);
+        void addFullDomain(String raw) {
+            String d = DomainBlocker.normalizeExactDomain(raw);
+            if (d == null || d.isEmpty()) {
+                return;
+            }
+            fullH1.add(hash1(d, 0, d.length()));
+            fullH2.add(hash2(d, 0, d.length()));
+        }
+
+        void addPlainDomain(String raw) {
+            String rule = DomainBlocker.normalizeRule("*" + raw + "*", true);
+            if (rule == null) {
+                return;
+            }
+            if (rule.indexOf('*') >= 0) {
+                addWildcard(rule);
+            }
+        }
+
+        void addRegex(String pattern) {
+            if (pattern == null || pattern.isEmpty()) {
+                return;
+            }
+            try {
+                Pattern.compile(pattern, Pattern.CASE_INSENSITIVE);
+            } catch (PatternSyntaxException e) {
+                return;
+            }
+            regexes.add(pattern);
+        }
+
+        void addWildcard(String rule) {
+            int lastDot = rule.lastIndexOf('.');
+            int keyType;
+            boolean global = false;
+            int keyHash = 0;
+            if (lastDot < 0) {
+                global = true;
+                keyType = KEY_TYPE_UNBOUNDED;
+            } else {
+                int lastLabelStart = lastDot + 1;
+                if (rule.indexOf('*', lastLabelStart) >= 0) {
+                    keyType = KEY_TYPE_UNBOUNDED;
+                } else {
+                    int prevDot = lastDot > 0 ? rule.lastIndexOf('.', lastDot - 1) : -1;
+                    int secondLastStart = prevDot + 1;
+                    int starInSecond = rule.indexOf('*', secondLastStart);
+                    if (starInSecond >= 0 && starInSecond < lastDot) {
+                        keyType = KEY_TYPE_LAST_LABEL;
+                        keyHash = hash32(rule, lastLabelStart, rule.length());
+                    } else {
+                        keyType = KEY_TYPE_LAST_TWO;
+                        keyHash = hash32(rule, secondLastStart, rule.length());
+                    }
+                }
+            }
+            byte[] utf8 = rule.getBytes(StandardCharsets.UTF_8);
+            blob.add(utf8, 0, utf8.length);
+            offsets.add(blob.size);
+            int flag = keyType;
+            if (global) {
+                flag |= FLAG_GLOBAL;
+            }
+            if (rule.contains("xn--")) {
+                String unicodePattern = DomainWildcard.toUnicodePattern(rule);
+                if (unicodePattern != null && !unicodePattern.equals(rule)) {
+                    flag |= FLAG_UNICODE;
+                    hasUnicode = true;
+                    byte[] uutf8 = unicodePattern.getBytes(StandardCharsets.UTF_8);
+                    unicodeBlob.add(uutf8, 0, uutf8.length);
+                    unicodePatternIndex.add(patternCount);
+                    unicodeOffsets.add(unicodeBlob.size);
+                }
+            }
+            flags.add((byte) flag);
+            if (keyType == KEY_TYPE_UNBOUNDED) {
+                unbounded.add(patternCount);
+            } else {
+                records.add(((long) (keyHash & 0xFFFFFFFFL)) << 32
+                        | (patternCount & 0xFFFFFFFFL));
+            }
+            patternCount++;
+        }
+
+        void expandGeosite(String value) {
+            if (context == null) {
+                return;
+            }
+            if (!GeoDataStore.isEnabled(context)) {
+                XLog.tag(TAG).i("Geo data is disabled; ignoring import_geosite:%s", value);
+                return;
+            }
+            GeoDirectives.CategorySpec spec = GeoDirectives.splitCategorySpec(value);
+            if (spec == null) {
+                return;
+            }
+            GeoFileIndex index = GeoDataStore.getIndex(context, DataType.GEOSITE);
+            if (index == null) {
+                XLog.tag(TAG).w("GeoSite database is not loaded; cannot expand %s", value);
+                return;
+            }
+            CategoryInfo info = index.find(spec.category);
+            if (info == null) {
+                XLog.tag(TAG).w("GeoSite category not found: %s", spec.category);
+                return;
+            }
+            if (info.reverseMatch) {
+                XLog.tag(TAG).w("Skipping reverse-match GeoSite category: %s", spec.category);
+                return;
+            }
+            try {
+                GeoDataParser.parseGeoSiteCategory(GeoDataStore.geositeFile(context), info,
+                        spec.attribute, (type, domain, attributes) -> {
+                            switch (type) {
+                                case GeoDataParser.DOMAIN_SUFFIX -> addSuffixDomain(domain);
+                                case GeoDataParser.DOMAIN_FULL -> addFullDomain(domain);
+                                case GeoDataParser.DOMAIN_PLAIN -> addPlainDomain(domain);
+                                case GeoDataParser.DOMAIN_REGEX -> addRegex(domain);
+                                default -> {
+                                }
+                            }
+                        });
+            } catch (IOException | GeoFormatException | RuntimeException e) {
+                XLog.tag(TAG).w("Failed to expand GeoSite %s: %s", value, e.getMessage());
+            }
+        }
+
+    }
+
+    private static int dedupePairs(LongList h1, LongList h2) {
+        int count = h1.size;
+        if (count > 1) {
+            sortPairs(h1.data, h2.data, 0, count - 1);
             int n = 0;
-            for (int i = 0; i < exactCount; i++) {
+            for (int i = 0; i < count; i++) {
                 if (n > 0 && h1.data[n - 1] == h1.data[i] && h2.data[n - 1] == h2.data[i]) {
                     continue;
                 }
@@ -990,31 +1263,84 @@ public final class DomainListIndex {
                 h2.data[n] = h2.data[i];
                 n++;
             }
-            exactCount = n;
+            count = n;
         }
-        int keyedCount = records.size;
+        return count;
+    }
+
+    private static Built readRules(Context context, InputStream in, long sourceSize, long sourceMtime,
+                                   long geoFingerprint) throws IOException {
+        RuleBuilder b = new RuleBuilder(context);
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(in, StandardCharsets.UTF_8), 64 * 1024);
+        String line;
+        boolean first = true;
+        while ((line = reader.readLine()) != null) {
+            if (first) {
+                if (line.startsWith("﻿")) {
+                    line = line.substring(1);
+                }
+                first = false;
+            }
+            String trimmedLine = line.trim();
+            if (trimmedLine.isEmpty()) {
+                continue;
+            }
+            int start = 0;
+            for (int i = 0; i <= line.length(); i++) {
+                if (i == line.length() || line.charAt(i) == ',') {
+                    if (i > start) {
+                        String entry = line.substring(start, i).trim();
+                        if (!entry.isEmpty()) {
+                            b.addEntry(entry);
+                        }
+                    }
+                    start = i + 1;
+                }
+            }
+        }
+
+        int exactCount = dedupePairs(b.h1, b.h2);
+        int exactOnlyCount = dedupePairs(b.fullH1, b.fullH2);
+        int keyedCount = b.records.size;
         if (keyedCount > 1) {
-            Arrays.sort(records.data, 0, keyedCount);
+            Arrays.sort(b.records.data, 0, keyedCount);
+        }
+        java.util.LinkedHashSet<String> uniqueRegexes = new java.util.LinkedHashSet<>(b.regexes);
+        ByteList regexBlob = new ByteList();
+        IntList regexOffsets = new IntList();
+        regexOffsets.add(0);
+        for (String pattern : uniqueRegexes) {
+            byte[] utf8 = pattern.getBytes(StandardCharsets.UTF_8);
+            regexBlob.add(utf8, 0, utf8.length);
+            regexOffsets.add(regexBlob.size);
         }
         return new Built(
-                sourceSize, sourceMtime,
-                exactCount, patternCount, unicodePatternIndex.size, unbounded.size, keyedCount,
-                hasUnicode,
-                h1.data, h2.data, offsets.data, flags.data, unbounded.data,
-                blob.data, blob.size, records.data,
-                unicodePatternIndex.data, unicodeOffsets.data, unicodeBlob.data, unicodeBlob.size);
+                sourceSize, sourceMtime, geoFingerprint, b.sourceEntryCount,
+                exactCount, exactOnlyCount, b.patternCount,
+                b.unicodePatternIndex.size, b.unbounded.size, uniqueRegexes.size(), keyedCount,
+                b.hasUnicode,
+                b.h1.data, b.h2.data, b.fullH1.data, b.fullH2.data,
+                b.offsets.data, b.flags.data, b.unbounded.data,
+                b.blob.data, b.blob.size, b.records.data,
+                b.unicodePatternIndex.data, b.unicodeOffsets.data,
+                b.unicodeBlob.data, b.unicodeBlob.size,
+                regexOffsets.data, regexBlob.data, regexBlob.size);
     }
 
     private static void writeIndex(OutputStream out, Built b) throws IOException {
         DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(out, 64 * 1024));
         int exactOffset = HEADER_SIZE;
-        int wildcardOffset = exactOffset + b.exactCount * 16;
+        int exactOnlyOffset = exactOffset + b.exactCount * 16;
+        int wildcardOffset = exactOnlyOffset + b.exactOnlyCount * 16;
         int wildcardSize = 4 + 4 + 4 * (b.wildcardCount + 1) + b.wildcardCount
                 + 4 * b.unboundedCount + b.blobLength;
         int recordsOffset = wildcardOffset + wildcardSize;
         int unicodeOffset = recordsOffset + b.keyedCount * 8;
         int unicodeSize = 4 + 4 + 4 * b.unicodeCount + 4 * (b.unicodeCount + 1) + b.unicodeBlobLength;
-        int totalSize = unicodeOffset + unicodeSize;
+        int regexOffset = unicodeOffset + unicodeSize;
+        int regexSize = 4 + 4 + 4 * (b.regexCount + 1) + b.regexBlobLength;
+        int totalSize = regexOffset + regexSize;
 
         dos.writeInt(MAGIC);
         dos.writeInt(VERSION);
@@ -1025,16 +1351,24 @@ public final class DomainListIndex {
         dos.writeInt(b.unicodeCount);
         dos.writeInt(b.unboundedCount);
         dos.writeInt(b.hasUnicode ? 1 : 0);
-        dos.writeInt(0);
+        dos.writeInt(b.exactOnlyCount);
+        dos.writeInt(b.regexCount);
+        dos.writeInt(b.sourceEntryCount);
+        dos.writeLong(b.geoFingerprint);
         dos.writeLong(exactOffset);
         dos.writeLong(wildcardOffset);
         dos.writeLong(recordsOffset);
         dos.writeLong(unicodeOffset);
+        dos.writeLong(regexOffset);
         dos.writeLong(totalSize);
 
         for (int i = 0; i < b.exactCount; i++) {
             dos.writeLong(b.h1[i]);
             dos.writeLong(b.h2[i]);
+        }
+        for (int i = 0; i < b.exactOnlyCount; i++) {
+            dos.writeLong(b.fullH1[i]);
+            dos.writeLong(b.fullH2[i]);
         }
 
         dos.writeInt(b.wildcardCount);
@@ -1061,11 +1395,19 @@ public final class DomainListIndex {
             dos.writeInt(b.unicodeOffsets[i]);
         }
         dos.write(b.unicodeBlob, 0, b.unicodeBlobLength);
+
+        dos.writeInt(b.regexCount);
+        dos.writeInt(b.regexBlobLength);
+        for (int i = 0; i <= b.regexCount; i++) {
+            dos.writeInt(b.regexOffsets[i]);
+        }
+        dos.write(b.regexBlob, 0, b.regexBlobLength);
         dos.flush();
     }
 
-    private static DomainListIndex buildFromFile(File raw, long size, long mtime, File indexFile,
-                                                 String sourceName, IndexBuildListener listener) {
+    private static DomainListIndex buildFromFile(Context context, File raw, long size, long mtime,
+                                                 File indexFile, String sourceName,
+                                                 long geoFingerprint, IndexBuildListener listener) {
         long startedAt = System.currentTimeMillis();
         try {
             if (listener != null) {
@@ -1075,7 +1417,7 @@ public final class DomainListIndex {
             try (InputStream in = new FileInputStream(raw)) {
                 InputStream progressIn = listener != null
                         ? new ProgressInputStream(in, size, listener) : in;
-                built = readRules(progressIn, size, mtime);
+                built = readRules(context, progressIn, size, mtime, geoFingerprint);
             }
             if (listener != null) {
                 listener.onProgress(100);
@@ -1091,10 +1433,11 @@ public final class DomainListIndex {
                     return fromBuiltInMemory(built, sourceName);
                 }
             }
-            DomainListIndex mapped = tryMap(indexFile, size, mtime, sourceName);
+            DomainListIndex mapped = tryMap(indexFile, size, mtime, sourceName, geoFingerprint);
             if (mapped != null) {
-                XLog.tag(TAG).i("Built %s index [exact=%d, wildcards=%d, ms=%d]",
-                        raw.getName(), built.exactCount, built.wildcardCount,
+                XLog.tag(TAG).i("Built %s index [exact=%d, exactOnly=%d, wildcards=%d, regex=%d, ms=%d]",
+                        raw.getName(), built.exactCount, built.exactOnlyCount,
+                        built.wildcardCount, built.regexCount,
                         System.currentTimeMillis() - startedAt);
                 return mapped;
             }
@@ -1105,10 +1448,12 @@ public final class DomainListIndex {
         }
     }
 
-    private static DomainListIndex buildFromText(String text, long fingerprint) {
+    private static DomainListIndex buildFromText(Context context, String text, long fingerprint,
+                                                 long geoFingerprint) {
         try {
-            Built built = readRules(
-                    new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), -1, fingerprint);
+            Built built = readRules(context,
+                    new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
+                    -1, fingerprint, geoFingerprint);
             return fromBuiltInMemory(built, null);
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             XLog.tag(TAG).w("Failed to build default index: %s", e.getMessage());
@@ -1121,28 +1466,29 @@ public final class DomainListIndex {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             writeIndex(bos, built);
             DomainListIndex index = fromBuffer(ByteBuffer.wrap(bos.toByteArray()),
-                    built.sourceSize, built.sourceMtime, sourceName);
+                    built.sourceSize, built.sourceMtime, built.geoFingerprint, sourceName);
             return index != null ? index : EMPTY;
         } catch (IOException e) {
             return EMPTY;
         }
     }
 
-    private static DomainListIndex tryMap(File indexFile, long size, long mtime, String sourceName) {
+    private static DomainListIndex tryMap(File indexFile, long size, long mtime, String sourceName,
+                                          long geoFingerprint) {
         if (!indexFile.exists() || indexFile.length() < HEADER_SIZE) {
             return null;
         }
         try (RandomAccessFile raf = new RandomAccessFile(indexFile, "r")) {
             long length = raf.length();
             MappedByteBuffer mapped = raf.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, length);
-            return fromBuffer(mapped, size, mtime, sourceName);
+            return fromBuffer(mapped, size, mtime, geoFingerprint, sourceName);
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
     private static DomainListIndex fromBuffer(ByteBuffer buf, long expectedSize, long expectedMtime,
-                                              String sourceName) {
+                                              long expectedGeoFingerprint, String sourceName) {
         if (buf.capacity() < HEADER_SIZE) {
             return null;
         }
@@ -1159,28 +1505,41 @@ public final class DomainListIndex {
         int unicodeCount = buf.getInt(32);
         int unboundedCount = buf.getInt(36);
         int flags = buf.getInt(40);
-        long exactOffsetL = buf.getLong(48);
-        long wildcardOffsetL = buf.getLong(56);
-        long recordsOffsetL = buf.getLong(64);
-        long unicodeOffsetL = buf.getLong(72);
-        long totalSize = buf.getLong(80);
+        int exactOnlyCount = buf.getInt(44);
+        int regexCount = buf.getInt(48);
+        int sourceEntryCount = buf.getInt(52);
+        long geoFingerprint = buf.getLong(56);
+        long exactOffsetL = buf.getLong(64);
+        long wildcardOffsetL = buf.getLong(72);
+        long recordsOffsetL = buf.getLong(80);
+        long unicodeOffsetL = buf.getLong(88);
+        long regexOffsetL = buf.getLong(96);
+        long totalSize = buf.getLong(104);
+        if (geoFingerprint != expectedGeoFingerprint) {
+            return null;
+        }
         if (totalSize != buf.capacity()) {
             return null;
         }
-        if (exactCount < 0 || wildcardCount < 0 || unicodeCount < 0
-                || unboundedCount < 0 || unboundedCount > wildcardCount) {
+        if (exactCount < 0 || exactOnlyCount < 0 || wildcardCount < 0 || unicodeCount < 0
+                || unboundedCount < 0 || unboundedCount > wildcardCount || regexCount < 0
+                || sourceEntryCount < 0) {
             return null;
         }
+        long exactOnlyOffsetL = exactOffsetL + (long) exactCount * 16;
         if (exactOffsetL < HEADER_SIZE || exactOffsetL > Integer.MAX_VALUE
-                || wildcardOffsetL < exactOffsetL + (long) exactCount * 16
+                || wildcardOffsetL < exactOnlyOffsetL + (long) exactOnlyCount * 16
                 || wildcardOffsetL > Integer.MAX_VALUE
-                || recordsOffsetL > Integer.MAX_VALUE || unicodeOffsetL > Integer.MAX_VALUE) {
+                || recordsOffsetL > Integer.MAX_VALUE || unicodeOffsetL > Integer.MAX_VALUE
+                || regexOffsetL > Integer.MAX_VALUE) {
             return null;
         }
         int exactOffset = (int) exactOffsetL;
+        int exactOnlyOffset = (int) exactOnlyOffsetL;
         int wildcardOffset = (int) wildcardOffsetL;
         int recordsOffset = (int) recordsOffsetL;
         int unicodeOffset = (int) unicodeOffsetL;
+        int regexOffset = (int) regexOffsetL;
         if (buf.getInt(wildcardOffset) != wildcardCount) {
             return null;
         }
@@ -1208,13 +1567,32 @@ public final class DomainListIndex {
         if (unicodeBlobLength < 0 || unicodeBlobOffsetL + unicodeBlobLength > buf.capacity()) {
             return null;
         }
+        if (regexOffsetL < unicodeBlobOffsetL + unicodeBlobLength
+                || regexOffsetL + 8 > buf.capacity()
+                || buf.getInt(regexOffset) != regexCount) {
+            return null;
+        }
+        int regexBlobLength = buf.getInt(regexOffset + 4);
+        long regexOffsetsOffsetL = regexOffset + 8L;
+        long regexBlobOffsetL = regexOffsetsOffsetL + 4L * (regexCount + 1);
+        if (regexBlobLength < 0 || regexBlobOffsetL + regexBlobLength > buf.capacity()
+                || regexBlobOffsetL + regexBlobLength != totalSize) {
+            return null;
+        }
+        if (regexCount > 0) {
+            if (buf.getInt((int) regexOffsetsOffsetL) != 0
+                    || buf.getInt((int) regexOffsetsOffsetL + regexCount * 4) != regexBlobLength) {
+                return null;
+            }
+        }
         return new DomainListIndex(buf, sourceName, sourceSize, sourceMtime,
-                exactCount, wildcardCount, unicodeCount, unboundedCount,
+                geoFingerprint, sourceEntryCount,
+                exactCount, exactOnlyCount, wildcardCount, unicodeCount, unboundedCount, regexCount,
                 (flags & 1) != 0,
-                exactOffset, recordsOffset,
+                exactOffset, exactOnlyOffset, recordsOffset,
                 (int) offsetsOffsetL, (int) flagsOffsetL, (int) unboundedOffsetL, (int) blobOffsetL,
                 (int) unicodePatternIndexOffsetL, (int) unicodeOffsetsOffsetL, (int) unicodeBlobOffsetL,
-                keyedCount);
+                regexOffset, keyedCount);
     }
 
     private static void sortPairs(long[] a, long[] b, int lo, int hi) {

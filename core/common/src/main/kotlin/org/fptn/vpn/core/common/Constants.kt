@@ -46,6 +46,12 @@ object Constants {
     const val SNI_CHECKER_NOTIFICATION_CHANNEL_GROUP_ID = "fptnvpn-notification-sni-group"
     const val SNI_CHECKER_NOTIFICATION_ID = 8999
 
+    const val GEO_UPDATE_NOTIFICATION_CHANNEL_ID = "fptnvpn-notification-geo-update"
+    const val GEO_UPDATE_NOTIFICATION_CHANNEL_VERSION = "fptnvpn-notification-geo-update-channel-version"
+    const val GEO_UPDATE_NOTIFICATION_CHANNEL_VERSION_NUM = 1
+    const val GEO_UPDATE_NOTIFICATION_CHANNEL_GROUP_ID = "fptnvpn-notification-geo-update-group"
+    const val GEO_UPDATE_NOTIFICATION_ID = 8995
+
     // Shares preferences constants
     const val CURRENT_SNI_SHARED_PREF_KEY: String = "CURRENT_SNI"
     const val RESET_SELECTED_SERVER_PREF_KEY: String = "RESET_SELECTED_SERVER_PREF_KEY"
@@ -75,6 +81,15 @@ object Constants {
     const val CUSTOM_DNS_IPV4_PREF_KEY: String = "CUSTOM_DNS_IPV4_V1"
     const val CUSTOM_DNS_IPV6_ENABLED_PREF_KEY: String = "CUSTOM_DNS_IPV6_ENABLED_V1"
     const val CUSTOM_DNS_IPV6_PREF_KEY: String = "CUSTOM_DNS_IPV6_V1"
+    const val GEOIP_URL_PREF_KEY: String = "GEOIP_URL_V1"
+    const val GEOSITE_URL_PREF_KEY: String = "GEOSITE_URL_V1"
+    const val GEO_AUTO_UPDATE_PREF_KEY: String = "GEO_AUTO_UPDATE_V1"
+    const val GEO_ENABLED_PREF_KEY: String = "GEO_ENABLED_V1"
+    const val GEO_LAST_UPDATED_PREF_KEY: String = "GEO_LAST_UPDATED_V1"
+    const val GEOIP_ETAG_PREF_KEY: String = "GEOIP_ETAG_V1"
+    const val GEOIP_LAST_MODIFIED_PREF_KEY: String = "GEOIP_LAST_MODIFIED_V1"
+    const val GEOSITE_ETAG_PREF_KEY: String = "GEOSITE_ETAG_V1"
+    const val GEOSITE_LAST_MODIFIED_PREF_KEY: String = "GEOSITE_LAST_MODIFIED_V1"
     const val SHOW_SPEED_IN_NOTIFICATION_PREF_KEY: String = "SHOW_SPEED_IN_NOTIFICATION_V1"
     const val SHOW_TRAFFIC_IN_NOTIFICATION_PREF_KEY: String = "SHOW_TRAFFIC_IN_NOTIFICATION_V1"
     const val SHOW_TRAFFIC_CHART_PREF_KEY: String = "SHOW_TRAFFIC_CHART_V1"

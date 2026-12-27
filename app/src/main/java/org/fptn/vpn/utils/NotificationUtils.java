@@ -62,6 +62,16 @@ public class NotificationUtils {
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_GROUP_ID,
                 context.getString(R.string.sni_checker_notification_group_name),
                 NotificationManager.IMPORTANCE_LOW, true);
+
+        // add geo data auto-update notification channel
+        createOrUpdateNotificationChannel(context, notificationManager,
+                Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID,
+                context.getString(R.string.geo_update_notification_channel_name),
+                Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_VERSION,
+                Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_VERSION_NUM,
+                Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_GROUP_ID,
+                context.getString(R.string.geo_update_notification_group_name),
+                NotificationManager.IMPORTANCE_DEFAULT, false);
     }
 
     private static void createOrUpdateNotificationChannel(Context context, NotificationManager notificationManager,

@@ -64,9 +64,12 @@ private sealed interface DomainImportResult {
 
 private data class DomainListStats(
     val exactCount: Int,
+    val exactOnlyCount: Int,
     val wildcardCount: Int,
+    val regexCount: Int,
+    val sourceEntryCount: Int,
 ) {
-    val total: Int get() = exactCount + wildcardCount
+    val total: Int get() = exactCount + exactOnlyCount + wildcardCount + regexCount
 }
 
 /**
@@ -117,7 +120,10 @@ fun DomainListDialog(
             }
             DomainListStats(
                 exactCount = index.exactCount(),
+                exactOnlyCount = index.exactOnlyCount(),
                 wildcardCount = index.wildcardCount(),
+                regexCount = index.regexCount(),
+                sourceEntryCount = index.sourceEntryCount(),
             )
         }
         loadingProgress = 0
@@ -305,14 +311,14 @@ fun DomainListDialog(
                         modifier = Modifier.focusRequester(importRowRequester),
                     )
                     Spacer(Modifier.height(8.dp))
-                    val canEdit = current != null && current.total <= EDIT_TEXT_MAX_RULES && !importing
+                    val canEdit = current != null && current.sourceEntryCount <= EDIT_TEXT_MAX_RULES && !importing
                     ListActionButton(
                         text = stringResource(R.string.domain_list_edit_text),
                         enabled = canEdit,
                         onClick = { showTextEditor = true },
                         modifier = Modifier.focusRequester(editRowRequester),
                     )
-                    if (current != null && current.total > EDIT_TEXT_MAX_RULES) {
+                    if (current != null && current.sourceEntryCount > EDIT_TEXT_MAX_RULES) {
                         Text(
                             text = stringResource(R.string.domain_list_edit_too_large),
                             color = White.copy(alpha = 0.7f),
@@ -367,6 +373,7 @@ fun DomainListDialog(
                 refreshKey++
             },
             onDismiss = { showTextEditor = false },
+            directiveKind = ListDirectiveKind.DOMAIN,
         )
     }
 

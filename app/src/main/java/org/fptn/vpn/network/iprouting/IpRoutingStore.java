@@ -26,6 +26,8 @@ import android.util.Base64OutputStream;
 
 import com.elvishew.xlog.XLog;
 
+import org.fptn.vpn.network.geo.GeoDirectives;
+
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -157,6 +159,17 @@ public final class IpRoutingStore {
                         String entry = line.substring(start, i).trim();
                         start = i + 1;
                         if (entry.isEmpty()) {
+                            continue;
+                        }
+                        String directive = GeoDirectives.normalize(entry, GeoDirectives.ListKind.IP);
+                        if (directive != null) {
+                            writer.write(directive);
+                            writer.write('\n');
+                            imported++;
+                            continue;
+                        }
+                        if (GeoDirectives.parse(entry) != null) {
+                            skipped++;
                             continue;
                         }
                         String rule = IpRule.normalize(entry);

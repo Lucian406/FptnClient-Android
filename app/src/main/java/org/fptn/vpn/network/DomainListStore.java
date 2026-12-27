@@ -30,6 +30,7 @@ import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.network.geo.GeoDirectives;
 import org.fptn.vpn.utils.AppVersion;
 
 import java.io.BufferedOutputStream;
@@ -471,6 +472,17 @@ public final class DomainListStore {
                 String entry = candidate.substring(start, i).trim();
                 start = i + 1;
                 if (entry.isEmpty()) {
+                    continue;
+                }
+                String directive = GeoDirectives.normalize(entry, GeoDirectives.ListKind.DOMAIN);
+                if (directive != null) {
+                    writer.write(directive);
+                    writer.write('\n');
+                    counts[0]++;
+                    continue;
+                }
+                if (GeoDirectives.parse(entry) != null) {
+                    counts[1]++;
                     continue;
                 }
                 String rule = DomainListIndex.isCanonicalRule(entry)

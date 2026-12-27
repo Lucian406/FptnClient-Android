@@ -32,6 +32,7 @@ import android.app.PendingIntent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
@@ -54,6 +55,7 @@ import org.fptn.vpn.network.DirectDnsResolver;
 import org.fptn.vpn.network.Splitter;
 import org.fptn.vpn.network.TcpDnsProxy;
 import org.fptn.vpn.network.TrafficPolicy;
+import org.fptn.vpn.network.geo.GeoNetwork;
 import org.fptn.vpn.services.websocket.DnsServers;
 import org.fptn.vpn.services.websocket.WebSocketAlreadyShutdownException;
 import org.fptn.vpn.services.websocket.WebSocketClientWrapper;
@@ -78,6 +80,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -135,6 +138,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
     private volatile boolean tunNeedsRecreate = false;
     private volatile boolean connectedOnce = false;
+    private final AtomicBoolean processBoundToDirectNetwork = new AtomicBoolean(false);
     private volatile String pendingShutdownReason = null;
 
     @Getter
@@ -238,7 +242,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             }
 
             setupTun();
-            webSocketClient.startWebSocket();
+            startWebSocketViaDirectNetwork();
             configureConnectionTimeSpeedScheduler();
 
             byte[] byteBuffer = new byte[MAX_PACKET_SIZE];
@@ -262,6 +266,49 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             pendingShutdownReason = FptnService.DISCONNECT_REASON_UNEXPECTED_ERROR;
         } finally {
             shutdown();
+        }
+    }
+
+    private void startWebSocketViaDirectNetwork()
+            throws PVNClientException, WebSocketAlreadyShutdownException {
+        bindProcessToDirectNetwork();
+        try {
+            webSocketClient.startWebSocket();
+        } catch (PVNClientException | WebSocketAlreadyShutdownException e) {
+            unbindProcessFromDirectNetwork();
+            throw e;
+        }
+    }
+
+    private void bindProcessToDirectNetwork() {
+        if (connectivityManager == null) {
+            return;
+        }
+        Network directNetwork = GeoNetwork.findDirectNetwork(service);
+        if (directNetwork == null) {
+            return;
+        }
+        try {
+            connectivityManager.bindProcessToNetwork(directNetwork);
+            processBoundToDirectNetwork.set(true);
+            XLog.tag(TAG).i("[id=%d] Bound process to direct network for WebSocket setup", connectionId);
+        } catch (RuntimeException e) {
+            XLog.tag(TAG).w("[id=%d] Failed to bind process to direct network: %s", connectionId, e.getMessage());
+        }
+    }
+
+    private void unbindProcessFromDirectNetwork() {
+        if (!processBoundToDirectNetwork.compareAndSet(true, false)) {
+            return;
+        }
+        if (connectivityManager == null) {
+            return;
+        }
+        try {
+            connectivityManager.bindProcessToNetwork(null);
+            XLog.tag(TAG).i("[id=%d] Unbound process from direct network", connectionId);
+        } catch (RuntimeException e) {
+            XLog.tag(TAG).w("[id=%d] Failed to unbind process from direct network: %s", connectionId, e.getMessage());
         }
     }
 
@@ -517,22 +564,31 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private void resolvePerAppLists() {
         allowedPackages = new ArrayList<>();
         disallowedPackages = new ArrayList<>();
-
+        String ownPackage = service.getPackageName();
+        // Geo updates must use the VPN tunnel while it is connected. Android only routes an
+        // app's sockets through VpnService when the app is not excluded from the VPN, so the
+        // client tunnels itself. Its transport socket is protected separately (see
+        // protectSocket), its WebSocket setup is bound to the direct network until the tunnel
+        // opens (see startWebSocketViaDirectNetwork), and the splitter relays its own HTTP(S)
+        // traffic.
         if (perAppVpnMode == PerAppVpnMode.OFF) {
-            disallowedPackages.add(service.getPackageName());
             addAlwaysExcludedApps();
         } else if (perAppVpnMode == PerAppVpnMode.ONLY_ALLOWED) {
             if (appRules == null || !appRules.hasAllowed()) {
-                // No apps selected: disallow every installed app so no user traffic is tunneled
+                // No apps selected: disallow every installed app except this client so no user
+                // traffic is tunneled while geo updates can still use the VPN.
                 for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
+                    if (appInfo.packageName.equalsIgnoreCase(ownPackage)) {
+                        continue;
+                    }
                     disallowedPackages.add(appInfo.packageName);
                 }
             } else {
                 // Implicitly tunnel Google's companion services so Google apps
                 // (YouTube, Gmail, ...) don't break in allowed-only mode.
                 allowedPackages.addAll(Arrays.asList(GOOGLE_SERVICE_PACKAGES));
+                allowedPackages.add(ownPackage);
                 AppExclusion exclusion = serverEntity.isCensured() ? null : new AppExclusion(service);
-                String ownPackage = service.getPackageName();
                 for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
                     String packageName = appInfo.packageName;
                     if (packageName.equalsIgnoreCase(ownPackage)) {
@@ -548,7 +604,6 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 }
             }
         } else if (perAppVpnMode == PerAppVpnMode.EXCEPT_DISALLOWED) {
-            disallowedPackages.add(service.getPackageName());
             if (appRules != null) {
                 for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
                     if ((appRules.getFlags(appInfo.packageName) & AppRuleStore.FLAG_DISALLOWED) != 0) {
@@ -564,8 +619,12 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         if (serverEntity.isCensured()) {
             return;
         }
+        String ownPackage = service.getPackageName();
         AppExclusion exclusion = new AppExclusion(service);
         for (ApplicationInfo appInfo : service.getPackageManager().getInstalledApplications(0)) {
+            if (appInfo.packageName.equalsIgnoreCase(ownPackage)) {
+                continue;
+            }
             if (exclusion.isExcluded(appInfo.packageName)) {
                 disallowedPackages.add(appInfo.packageName);
             }
@@ -573,6 +632,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     }
 
     public void shutdown() {
+        unbindProcessFromDirectNetwork();
         XLog.tag(TAG).i("[id=%d] Shutting down [alreadyInterrupted=%b]",
                 connectionId, currentThread.isInterrupted());
         if (!currentThread.isInterrupted()) {
@@ -716,6 +776,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private void onConnectionOpen() {
         XLog.tag(TAG).i("[id=%d] WebSocket connected [reconnectCount=%d]",
                 connectionId, reconnectCount.get());
+        unbindProcessFromDirectNetwork();
         if (!isTunInterfaceValid(vpnInterface)) {
             XLog.tag(TAG).i("[id=%d] WebSocket opened but TUN is gone — VPN revoked, disconnecting", connectionId);
             webSocketClient.stopWebSocket();
@@ -772,6 +833,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     }
 
     public void onConnectionFailure() {
+        unbindProcessFromDirectNetwork();
         boolean tunValid = isTunInterfaceValid(vpnInterface);
         XLog.tag(TAG).w("[id=%d] Connection failure detected [wsStarted=%b, tunValid=%b, reconnectActive=%b]",
                 connectionId,
@@ -816,7 +878,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     }
                     try {
                         sendConnectionStateToService(ConnectionState.RECONNECTING, currentCount);
-                        webSocketClient.startWebSocket();
+                        startWebSocketViaDirectNetwork();
                         cancelReconnectTask();
                     } catch (PVNClientException e) {
                         if (e.errorCode == ErrorCode.ACCESS_TOKEN_ERROR) {

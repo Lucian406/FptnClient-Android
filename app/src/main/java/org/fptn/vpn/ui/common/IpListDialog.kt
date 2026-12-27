@@ -59,6 +59,7 @@ private sealed interface IpImportResult {
 private data class IpListStats(
     val ruleCount: Int,
     val intervalCount: Int,
+    val sourceEntryCount: Int,
     val fileBytes: Long,
 )
 
@@ -112,10 +113,11 @@ fun IpListDialog(
                 IpListStats(
                     ruleCount = index.ruleCount(),
                     intervalCount = index.intervalCount(),
+                    sourceEntryCount = index.sourceEntryCount(),
                     fileBytes = IpRoutingStore.listFile(context, listId).length(),
                 )
             }.getOrElse {
-                IpListStats(ruleCount = 0, intervalCount = 0, fileBytes = 0)
+                IpListStats(ruleCount = 0, intervalCount = 0, sourceEntryCount = 0, fileBytes = 0)
             }
         }
         loadingProgress = 0
@@ -310,7 +312,7 @@ fun IpListDialog(
                         modifier = Modifier.focusRequester(importRowRequester),
                     )
                     Spacer(Modifier.height(8.dp))
-                    val tooLarge = current != null && (current.ruleCount > IP_EDIT_TEXT_MAX_RULES
+                    val tooLarge = current != null && (current.sourceEntryCount > IP_EDIT_TEXT_MAX_RULES
                             || current.fileBytes > IP_EDIT_TEXT_MAX_BYTES)
                     val canEdit = current != null && !tooLarge && !importing
                     ListActionButton(
@@ -365,6 +367,7 @@ fun IpListDialog(
                 refreshKey++
             },
             onDismiss = { showTextEditor = false },
+            directiveKind = ListDirectiveKind.IP,
         )
     }
 

@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -16,14 +18,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.text.buildAnnotatedString
@@ -53,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,11 +76,13 @@ import org.fptn.vpn.R
 import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.enums.ConnectionState
 import org.fptn.vpn.enums.DomainCheckStrategy
+import org.fptn.vpn.enums.GeoAutoUpdateMode
 import org.fptn.vpn.enums.ModePriority
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.services.vpn.FptnService
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.LinkifiedText
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
@@ -83,6 +92,9 @@ import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DnsLinkResolver
 import org.fptn.vpn.network.DomainListStore
+import org.fptn.vpn.network.IndexPrebuilder
+import org.fptn.vpn.network.geo.GeoDataParser.DataType
+import org.fptn.vpn.network.geo.GeoDataStore
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import org.fptn.vpn.utils.SharedPrefUtils
 import androidx.compose.foundation.Canvas
@@ -150,6 +162,18 @@ fun ExperimentalSettingsScreen(
     var dnsLinkHost by remember { mutableStateOf<String?>(null) }
     var dnsLinkUpdatedAt by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    var geoEnabled by remember { mutableStateOf(GeoDataStore.isEnabled(context)) }
+    var geoipUrlInput by remember { mutableStateOf(GeoDataStore.getGeoipUrl(context)) }
+    var geositeUrlInput by remember { mutableStateOf(GeoDataStore.getGeositeUrl(context)) }
+    var geoAutoUpdateMode by remember { mutableStateOf(GeoDataStore.getAutoUpdateMode(context)) }
+    var geoStatus by remember { mutableStateOf<GeoDataStore.GeoStatus?>(null) }
+    var geoUpdating by remember { mutableStateOf(false) }
+    var geoUpdateProgress by remember { mutableStateOf(-1) }
+    var geoUpdateError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        geoStatus = withContext(Dispatchers.IO) { GeoDataStore.getStatus(context) }
+    }
     var showSpeedInNotification by remember { mutableStateOf(SharedPrefUtils.getShowSpeedInNotification(context)) }
     var showTrafficInNotification by remember { mutableStateOf(SharedPrefUtils.getShowTrafficInNotification(context)) }
     var showTrafficChart by remember { mutableStateOf(SharedPrefUtils.getShowTrafficChart(context)) }
@@ -189,6 +213,11 @@ fun ExperimentalSettingsScreen(
         dnsLinkIpv6 = emptyList()
         dnsLinkHost = null
         dnsLinkUpdatedAt = null
+        geoEnabled = true
+        geoipUrlInput = GeoDataStore.DEFAULT_GEOIP_URL
+        geositeUrlInput = GeoDataStore.DEFAULT_GEOSITE_URL
+        geoAutoUpdateMode = GeoAutoUpdateMode.NEVER
+        geoUpdateError = null
         showSpeedInNotification = false
         showTrafficInNotification = false
         showTrafficChart = true
@@ -216,6 +245,7 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveCustomDnsIpv4(context, "")
         SharedPrefUtils.saveCustomDnsIpv6Enabled(context, false)
         SharedPrefUtils.saveCustomDnsIpv6(context, "")
+        GeoDataStore.resetSettings(context)
         SharedPrefUtils.saveShowSpeedInNotification(context, false)
         SharedPrefUtils.saveShowTrafficInNotification(context, false)
         SharedPrefUtils.saveShowTrafficChart(context, true)
@@ -325,6 +355,55 @@ fun ExperimentalSettingsScreen(
                 DnsLinkResolver.Outcome.EmptyInput -> dnsLinkError = R.string.dns_link_error_empty
                 DnsLinkResolver.Outcome.InvalidLink -> dnsLinkError = R.string.dns_link_error_invalid
                 DnsLinkResolver.Outcome.ResolveFailed -> dnsLinkError = R.string.dns_link_error_resolve
+            }
+        }
+    }
+
+    fun updateGeoData() {
+        if (!geoEnabled || geoUpdating) {
+            return
+        }
+        val geoipUrl = geoipUrlInput.trim().ifEmpty { GeoDataStore.DEFAULT_GEOIP_URL }
+        val geositeUrl = geositeUrlInput.trim().ifEmpty { GeoDataStore.DEFAULT_GEOSITE_URL }
+        if (!GeoDataStore.isValidUrl(geoipUrl) || !GeoDataStore.isValidUrl(geositeUrl)) {
+            geoUpdateError = context.getString(R.string.geo_data_error_invalid_url)
+            return
+        }
+        GeoDataStore.saveGeoipUrl(context, geoipUrl)
+        GeoDataStore.saveGeositeUrl(context, geositeUrl)
+        geoipUrlInput = GeoDataStore.getGeoipUrl(context)
+        geositeUrlInput = GeoDataStore.getGeositeUrl(context)
+        geoUpdating = true
+        geoUpdateProgress = -1
+        geoUpdateError = null
+        scope.launch {
+            val summary = withContext(Dispatchers.IO) {
+                GeoDataStore.updateAll(context) { type, percent ->
+                    val overall = when {
+                        percent < 0 -> -1
+                        type == DataType.GEOIP -> percent / 2
+                        else -> 50 + percent / 2
+                    }
+                    mainHandler.post { geoUpdateProgress = overall }
+                }
+            }
+            geoUpdating = false
+            geoUpdateProgress = -1
+            geoStatus = withContext(Dispatchers.IO) { GeoDataStore.getStatus(context) }
+            if (summary.allSuccess()) {
+                geoUpdateError = null
+                Toast.makeText(context, R.string.geo_data_updated, Toast.LENGTH_SHORT).show()
+            } else {
+                geoUpdateError = context.getString(
+                    when (summary.firstErrorCode()) {
+                        GeoDataStore.ERROR_INVALID_URL -> R.string.geo_data_error_invalid_url
+                        GeoDataStore.ERROR_NETWORK -> R.string.geo_data_error_network
+                        GeoDataStore.ERROR_HTTP -> R.string.geo_data_error_http
+                        GeoDataStore.ERROR_INVALID_FILE -> R.string.geo_data_error_invalid_file
+                        GeoDataStore.ERROR_BUSY -> R.string.geo_data_error_busy
+                        else -> R.string.geo_data_error_io
+                    }
+                )
             }
         }
     }
@@ -526,6 +605,267 @@ fun ExperimentalSettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.custom_dns_vpn_ipv6_note),
+                        color = Yellow,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            ExperimentalCard {
+                CardTitle(stringResource(R.string.geo_data_title))
+                SwitchRow(
+                    text = stringResource(R.string.geo_data_enabled),
+                    checked = geoEnabled,
+                    onCheckedChange = { enabled ->
+                        geoEnabled = enabled
+                        GeoDataStore.saveEnabled(context, enabled)
+                        if (enabled) {
+                            GeoDataStore.maybeAutoUpdateAsync(context)
+                        } else {
+                            geoUpdateError = null
+                        }
+                        IndexPrebuilder.prebuildAsync(context)
+                    },
+                )
+                Text(
+                    text = stringResource(R.string.geo_auto_update_label),
+                    color = if (geoEnabled) White else White.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp),
+                )
+                LegacySpinner(
+                    items = GeoAutoUpdateMode.values().toList(),
+                    selected = geoAutoUpdateMode,
+                    enabled = geoEnabled,
+                    minHeight = 68.dp,
+                    label = { mode ->
+                        stringResource(
+                            when (mode) {
+                                GeoAutoUpdateMode.NEVER -> R.string.geo_auto_update_never
+                                GeoAutoUpdateMode.EVERY_1_HOUR -> R.string.geo_auto_update_1h
+                                GeoAutoUpdateMode.EVERY_6_HOURS -> R.string.geo_auto_update_6h
+                                GeoAutoUpdateMode.EVERY_12_HOURS -> R.string.geo_auto_update_12h
+                                GeoAutoUpdateMode.EVERY_24_HOURS -> R.string.geo_auto_update_24h
+                            }
+                        )
+                    },
+                    onSelect = { mode ->
+                        geoAutoUpdateMode = mode
+                        GeoDataStore.saveAutoUpdateMode(context, mode)
+                        GeoDataStore.maybeAutoUpdateAsync(context)
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+                Text(
+                    text = stringResource(R.string.geoip_url_label),
+                    color = if (geoEnabled) White else White.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp),
+                )
+                TextField(
+                    value = geoipUrlInput,
+                    onValueChange = { value ->
+                        geoipUrlInput = value
+                        if (geoUpdateError != null) {
+                            geoUpdateError = null
+                        }
+                        if (value.isBlank() || GeoDataStore.isValidUrl(value)) {
+                            GeoDataStore.saveGeoipUrl(context, value)
+                        }
+                    },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.geoip_url_hint),
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    },
+                    textStyle = TextStyle(fontSize = 14.sp, lineHeight = 17.sp),
+                    enabled = geoEnabled,
+                    isError = geoEnabled && geoipUrlInput.isNotBlank() && !GeoDataStore.isValidUrl(geoipUrlInput),
+                    colors = yellowErrorTextFieldColors(),
+                    supportingText = {
+                        if (geoEnabled && geoipUrlInput.isNotBlank() && !GeoDataStore.isValidUrl(geoipUrlInput)) {
+                            Text(
+                                text = stringResource(R.string.geo_data_error_invalid_url),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .onFocusChanged { focusState ->
+                            if (!focusState.isFocused && geoipUrlInput.isBlank()) {
+                                geoipUrlInput = GeoDataStore.DEFAULT_GEOIP_URL
+                                GeoDataStore.saveGeoipUrl(context, GeoDataStore.DEFAULT_GEOIP_URL)
+                            }
+                        }
+                        .tvFocusHighlight(cornerRadius = 8.dp),
+                )
+                Text(
+                    text = stringResource(R.string.geosite_url_label),
+                    color = if (geoEnabled) White else White.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp),
+                )
+                TextField(
+                    value = geositeUrlInput,
+                    onValueChange = { value ->
+                        geositeUrlInput = value
+                        if (geoUpdateError != null) {
+                            geoUpdateError = null
+                        }
+                        if (value.isBlank() || GeoDataStore.isValidUrl(value)) {
+                            GeoDataStore.saveGeositeUrl(context, value)
+                        }
+                    },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.geosite_url_hint),
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    },
+                    textStyle = TextStyle(fontSize = 14.sp, lineHeight = 17.sp),
+                    enabled = geoEnabled,
+                    isError = geoEnabled && geositeUrlInput.isNotBlank() && !GeoDataStore.isValidUrl(geositeUrlInput),
+                    colors = yellowErrorTextFieldColors(),
+                    supportingText = {
+                        if (geoEnabled && geositeUrlInput.isNotBlank() && !GeoDataStore.isValidUrl(geositeUrlInput)) {
+                            Text(
+                                text = stringResource(R.string.geo_data_error_invalid_url),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .onFocusChanged { focusState ->
+                            if (!focusState.isFocused && geositeUrlInput.isBlank()) {
+                                geositeUrlInput = GeoDataStore.DEFAULT_GEOSITE_URL
+                                GeoDataStore.saveGeositeUrl(context, GeoDataStore.DEFAULT_GEOSITE_URL)
+                            }
+                        }
+                        .tvFocusHighlight(cornerRadius = 8.dp),
+                )
+                Text(
+                    text = stringResource(R.string.geo_data_description),
+                    color = White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, top = 6.dp, end = 12.dp),
+                ) {
+                    val status = geoStatus
+                    val statusText: String
+                    val statusColor: Color
+                    when {
+                        !geoEnabled -> {
+                            statusText = stringResource(R.string.geo_data_disabled)
+                            statusColor = Yellow
+                        }
+                        status == null -> {
+                            statusText = stringResource(R.string.geo_data_checking)
+                            statusColor = Yellow
+                        }
+                        status.allLoaded() -> {
+                            statusText = stringResource(R.string.geo_data_loaded)
+                            statusColor = Yellow
+                        }
+                        status.anyLoaded() -> {
+                            statusText = stringResource(R.string.geo_data_partially_loaded)
+                            statusColor = Yellow
+                        }
+                        else -> {
+                            statusText = stringResource(R.string.geo_data_not_loaded)
+                            statusColor = Yellow
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val statusIcon = when {
+                            !geoEnabled -> R.drawable.ic_warning_24
+                            status == null -> null
+                            status.allLoaded() -> R.drawable.ic_check_circle_24
+                            else -> R.drawable.ic_warning_24
+                        }
+                        if (statusIcon != null) {
+                            Icon(
+                                painter = painterResource(statusIcon),
+                                contentDescription = null,
+                                tint = statusColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = statusText,
+                            color = statusColor,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                    if (geoUpdating) {
+                        Text(
+                            text = if (geoUpdateProgress >= 0) {
+                                "${stringResource(R.string.geo_data_updating)} $geoUpdateProgress%"
+                            } else {
+                                stringResource(R.string.geo_data_updating)
+                            },
+                            color = White.copy(alpha = 0.4f),
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_refresh_24),
+                            contentDescription = stringResource(R.string.geo_data_update_button),
+                            tint = White.copy(alpha = if (geoEnabled) 0.7f else 0.3f),
+                            modifier = Modifier
+                                .tvFocusHighlight(cornerRadius = 8.dp)
+                                .clickable(enabled = geoEnabled) { updateGeoData() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .size(24.dp),
+                        )
+                    }
+                }
+                val lastUpdated = geoStatus?.lastUpdated ?: 0L
+                if (lastUpdated > 0) {
+                    Text(
+                        text = stringResource(R.string.geo_data_updated_at, formatGeoTime(lastUpdated)),
+                        color = White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    )
+                }
+                geoUpdateError?.let { error ->
+                    Text(
+                        text = error,
                         color = Yellow,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -1318,7 +1658,7 @@ private fun DnsAddressRow(address: String, onCopy: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Icon(
-            painter = painterResource(R.drawable.ic_content_copy_24),
+            painter = painterResource(R.drawable.ic_content_paste_24),
             contentDescription = stringResource(R.string.dns_link_copy),
             tint = White,
             modifier = Modifier
@@ -1338,6 +1678,9 @@ private fun copyDnsAddress(context: Context, address: String) {
 
 private fun formatDnsLinkTime(millis: Long): String =
     SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(millis))
+
+private fun formatGeoTime(millis: Long): String =
+    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(millis))
 
 private fun isValidIpv4Address(value: String): Boolean {
     val trimmed = value.trim()

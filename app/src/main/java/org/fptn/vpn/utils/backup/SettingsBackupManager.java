@@ -28,11 +28,13 @@ import com.google.gson.annotations.SerializedName;
 
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.DomainCheckStrategy;
+import org.fptn.vpn.enums.GeoAutoUpdateMode;
 import org.fptn.vpn.enums.ModePriority;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
 import org.fptn.vpn.network.IndexPrebuilder;
+import org.fptn.vpn.network.geo.GeoDataStore;
 import org.fptn.vpn.network.iprouting.IpRoutingStore;
 import org.fptn.vpn.utils.AppRuleStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
@@ -100,6 +102,10 @@ public final class SettingsBackupManager {
         String customDnsIpv4;
         Boolean customDnsIpv6Enabled;
         String customDnsIpv6;
+        String geoipUrl;
+        String geositeUrl;
+        String geoAutoUpdateMode;
+        Boolean geoEnabled;
         Boolean reconnectOnChangeNetworkType;
         Boolean reconnectOnChangeIp;
         Integer reconnectAttemptsCount;
@@ -191,6 +197,10 @@ public final class SettingsBackupManager {
         settings.customDnsIpv4 = SharedPrefUtils.getCustomDnsIpv4(context);
         settings.customDnsIpv6Enabled = SharedPrefUtils.getCustomDnsIpv6Enabled(context);
         settings.customDnsIpv6 = SharedPrefUtils.getCustomDnsIpv6(context);
+        settings.geoipUrl = GeoDataStore.getGeoipUrl(context);
+        settings.geositeUrl = GeoDataStore.getGeositeUrl(context);
+        settings.geoAutoUpdateMode = GeoDataStore.getAutoUpdateMode(context).name();
+        settings.geoEnabled = GeoDataStore.isEnabled(context);
         settings.reconnectOnChangeNetworkType = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(context);
         settings.reconnectOnChangeIp = SharedPrefUtils.getReconnectOnChangeIPEnabled(context);
         settings.reconnectAttemptsCount = SharedPrefUtils.getReconnectAttemptsCount(context);
@@ -359,6 +369,19 @@ public final class SettingsBackupManager {
         }
         if (settings.customDnsIpv6 != null) {
             SharedPrefUtils.saveCustomDnsIpv6(context, settings.customDnsIpv6);
+        }
+        if (settings.geoipUrl != null) {
+            GeoDataStore.saveGeoipUrl(context, settings.geoipUrl);
+        }
+        if (settings.geositeUrl != null) {
+            GeoDataStore.saveGeositeUrl(context, settings.geositeUrl);
+        }
+        GeoAutoUpdateMode geoAutoUpdateMode = parseEnum(GeoAutoUpdateMode.class, settings.geoAutoUpdateMode);
+        if (geoAutoUpdateMode != null) {
+            GeoDataStore.saveAutoUpdateMode(context, geoAutoUpdateMode);
+        }
+        if (settings.geoEnabled != null) {
+            GeoDataStore.saveEnabled(context, settings.geoEnabled);
         }
         if (settings.reconnectOnChangeNetworkType != null) {
             SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, settings.reconnectOnChangeNetworkType);

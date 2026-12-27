@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -68,11 +69,14 @@ fun <T> LegacySpinner(
     width: Dp? = null,
     minHeight: Dp = 40.dp,
     maxVisibleItems: Int = 5,
+    itemHeight: Dp = DROPDOWN_ITEM_HEIGHT,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var anchorWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val anchorRequester = remember { FocusRequester() }
+    val rowHeight = itemHeight
+    val maxMenuHeight = rowHeight * maxVisibleItems + DROPDOWN_VERTICAL_PADDING
 
     LaunchedEffect(enabled) {
         if (!enabled) {
@@ -122,7 +126,7 @@ fun <T> LegacySpinner(
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
                     .width(with(density) { anchorWidthPx.toDp() })
-                    .heightIn(max = DROPDOWN_ITEM_HEIGHT * maxVisibleItems + DROPDOWN_VERTICAL_PADDING)
+                    .heightIn(max = maxMenuHeight)
                     .trackFocusHighlightNavKeys()
                     .trackFocusHighlightPointer(),
                 shape = RoundedCornerShape(20.dp),
@@ -134,7 +138,9 @@ fun <T> LegacySpinner(
                 ) {
                     items.forEach { item ->
                         DropdownMenuItem(
-                            modifier = Modifier.tvFocusHighlight(cornerRadius = 8.dp),
+                            modifier = Modifier
+                                .height(rowHeight)
+                                .tvFocusHighlight(cornerRadius = 8.dp),
                             text = {
                                 Text(
                                     text = label(item),

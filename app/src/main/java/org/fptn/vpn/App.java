@@ -33,6 +33,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.fptn.vpn.network.IndexPrebuilder;
+import org.fptn.vpn.network.geo.GeoDataStore;
 import org.fptn.vpn.utils.SharedPrefUtils;
 import org.fptn.vpn.utils.XLogInitializer;
 
@@ -50,7 +51,9 @@ public class App extends Application {
         org.fptn.vpn.ui.theme.FontScaleState.INSTANCE.load(this);
         // Same idea: BottomNavBar reads ShareButtonState.hidden reactively in Compose.
         org.fptn.vpn.ui.common.ShareButtonState.INSTANCE.load(this);
-        // Warm the compiled list indexes off the UI/connection path.
+        // Refresh geo databases when the user opted into automatic updates, then
+        // warm the compiled list indexes off the UI/connection path.
+        GeoDataStore.maybeAutoUpdateAsync(this);
         IndexPrebuilder.prebuildAsync(this);
     }
 

@@ -127,7 +127,11 @@ public class DomainBlocker {
         if (raw == null) {
             return null;
         }
-        String d = normalizeDomain(raw);
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        String d = normalizeDomain(trimmed);
         if (d == null) {
             return null;
         }
@@ -152,18 +156,37 @@ public class DomainBlocker {
         if (!advancedMode && d.indexOf('.') < 0) {
             return null;   // bare zones need advanced mode
         }
+        if (!isValidDomainChars(d)) {
+            return null;
+        }
+        return DomainWildcard.idnWithWildcards(d);
+    }
+
+    /** Normalizes an exact-host domain coming from a geosite Full entry. */
+    static String normalizeExactDomain(String raw) {
+        String d = normalizeDomain(raw);
+        if (d == null || d.indexOf('*') >= 0 || d.indexOf("..") >= 0) {
+            return null;
+        }
+        if (!isValidDomainChars(d)) {
+            return null;
+        }
+        return DomainWildcard.idnWithWildcards(d);
+    }
+
+    private static boolean isValidDomainChars(String d) {
         // Reject obvious non-hostnames (URLs, spaces, separators); non-ASCII
-        // passes through and is validated by the IDN conversion below.
+        // passes through and is validated by the IDN conversion.
         for (int i = 0; i < d.length(); i++) {
             char c = d.charAt(i);
             boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
                     || c == '.' || c == '-' || c == '_' || c == '*'
                     || c >= 0x80;
             if (!ok) {
-                return null;
+                return false;
             }
         }
-        return DomainWildcard.idnWithWildcards(d);
+        return true;
     }
 
     // Returns 127.0.0.1 (A) or ::1 (AAAA) so SDK gets a "successful" DNS response,
@@ -194,6 +217,9 @@ public class DomainBlocker {
     public boolean isBlacklisted(String domain) {
         String d = normalizeDomain(domain);
         if (d == null) return false;
+        // Exact-only rules (from geosite Full entries) match the hostname itself, never its subdomains.
+        if (userBlockedIndex != null && userBlockedIndex.containsExactOnly(d)) return true;
+        if (detectorIndex != null && detectorIndex.containsExactOnly(d)) return true;
         // Phase 1: exact walk, most-specific level first
         String suffix = d;
         while (suffix.indexOf('.') >= 0) {
@@ -215,6 +241,10 @@ public class DomainBlocker {
             if (allowedWildcards.matchesAny(d)) return false;
             if (detectorIndex != null && detectorIndex.matchesWildcard(d)) return true;
         }
+        // Phase 3: regex rules (from geosite Regex entries)
+        if (userBlockedIndex != null && userBlockedIndex.matchesRegex(d)) return true;
+        if (allowedWildcards.matchesAny(d)) return false;
+        if (detectorIndex != null && detectorIndex.matchesRegex(d)) return true;
         return false;
     }
 
