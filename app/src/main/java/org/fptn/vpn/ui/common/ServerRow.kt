@@ -68,6 +68,15 @@ fun ServerRow(
 ) {
     // Force LTR for the whole composable to prevent emoji/text overlap in RTL languages
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        val showFlags = CountryFlagsState.showFlags
+        val flag = if (server.IsAuto()) {
+            null
+        } else if (showFlags) {
+            CountryFlags.getCountryFlagByCountryCode(server.countryCode)
+        } else {
+            null
+        }
+        val hasFlag = !flag.isNullOrEmpty()
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -112,8 +121,7 @@ fun ServerRow(
                         .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val flag = CountryFlags.getCountryFlagByCountryCode(server.countryCode)
-                    if (!flag.isNullOrEmpty()) {
+                    if (hasFlag) {
                         Box(modifier = Modifier.size(width = 32.dp, height = 38.dp), contentAlignment = Alignment.Center) {
                             Text(text = flag, fontSize = 20.sp, textAlign = TextAlign.Center)
                         }
@@ -169,8 +177,13 @@ fun ServerRow(
                             )
                         }
                     }
+                    val pingStart = when {
+                        showStar -> 8.dp
+                        hasFlag -> 38.dp
+                        else -> 5.dp
+                    }
                     Row(
-                        modifier = Modifier.padding(start = if (showStar) 8.dp else 38.dp),
+                        modifier = Modifier.padding(start = pingStart),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (ping > 0) {

@@ -80,12 +80,14 @@ import org.fptn.vpn.services.vpn.FptnService
 import org.fptn.vpn.services.vpn.FptnServiceState
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
+import org.fptn.vpn.ui.common.CountryFlagsState
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.theme.Yellow
+import org.fptn.vpn.utils.CountryFlags
 import org.fptn.vpn.utils.PermissionsUtils
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.utils.isTv
@@ -590,7 +592,12 @@ fun HomeScreen(
                                         color = White,
                                         modifier = Modifier.padding(end = 5.dp)
                                     )
-                                    Text(text = connectedServerInfo.orEmpty(), color = White, maxLines = 2)
+                                    val connectedInfo = if (CountryFlagsState.showFlags) {
+                                        connectedServerInfo.orEmpty()
+                                    } else {
+                                        CountryFlags.stripFlag(connectedServerInfo).orEmpty()
+                                    }
+                                    Text(text = connectedInfo, color = White, maxLines = 2)
                                 }
                             } else {
                                 ServerDropdown(

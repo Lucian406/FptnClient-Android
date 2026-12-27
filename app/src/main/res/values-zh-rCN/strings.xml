@@ -310,6 +310,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="home_screen_settings_title">主屏幕:</string>
     <string name="show_traffic_chart_label">显示速度图表</string>
+    <string name="show_country_flags_label">显示国家旗帜</string>
     <string name="orientation_settings_title">屏幕方向:</string>
     <string name="allow_landscape_label">自动旋转屏幕</string>
 

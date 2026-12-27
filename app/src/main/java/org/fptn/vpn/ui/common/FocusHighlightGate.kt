@@ -258,6 +258,21 @@ object DialogFocusRestore {
     }
 }
 
+/** True for hardware keys that move focus between elements. */
+internal fun isFocusMovingKey(keyCode: Int): Boolean = when (keyCode) {
+    android.view.KeyEvent.KEYCODE_DPAD_UP,
+    android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+    android.view.KeyEvent.KEYCODE_TAB,
+    android.view.KeyEvent.KEYCODE_PAGE_UP,
+    android.view.KeyEvent.KEYCODE_PAGE_DOWN,
+    android.view.KeyEvent.KEYCODE_MOVE_HOME,
+    android.view.KeyEvent.KEYCODE_MOVE_END,
+    -> true
+    else -> false
+}
+
 /** Keys that can move focus between elements. */
 private val FocusMovingKeys = setOf(
     Key.DirectionUp,

@@ -45,6 +45,7 @@ import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.CountryFlagsState
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -363,6 +364,7 @@ private fun restoreFromUri(context: android.content.Context, uri: Uri) {
             SettingsBackupManager.importFromJson(context, json)
             XLog.tag(TAG).i("Settings restored from backup [uri=%s]", uri)
             FontScaleState.load(context)
+            CountryFlagsState.load(context)
             ContextCompat.getMainExecutor(context).execute {
                 Toast.makeText(context, R.string.backup_restore_success, Toast.LENGTH_SHORT).show()
             }

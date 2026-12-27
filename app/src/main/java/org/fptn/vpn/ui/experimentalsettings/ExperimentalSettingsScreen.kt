@@ -65,6 +65,7 @@ import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.services.vpn.FptnService
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
+import org.fptn.vpn.ui.common.CountryFlagsState
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -171,6 +172,7 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveShowSpeedInNotification(context, false)
         SharedPrefUtils.saveShowTrafficInNotification(context, false)
         SharedPrefUtils.saveShowTrafficChart(context, true)
+        CountryFlagsState.set(context, true)
         SharedPrefUtils.saveAdBlockEnabled(context, true)
         SharedPrefUtils.saveBlacklistModeEnabled(context, false)
         SharedPrefUtils.saveBlacklistDomainsRulesEnabled(context, false)
@@ -364,6 +366,11 @@ fun ExperimentalSettingsScreen(
                         showTrafficChart = it
                         SharedPrefUtils.saveShowTrafficChart(context, it)
                     },
+                )
+                SwitchRow(
+                    text = stringResource(R.string.show_country_flags_label),
+                    checked = CountryFlagsState.showFlags,
+                    onCheckedChange = { CountryFlagsState.set(context, it) },
                 )
             }
 

@@ -3,12 +3,16 @@ package org.fptn.vpn.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import org.fptn.vpn.ui.common.DialogFocusRestore
+import org.fptn.vpn.ui.common.FocusHighlightGate
+import org.fptn.vpn.ui.common.isFocusMovingKey
 import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 import org.fptn.vpn.ui.navigation.AppNavHost
@@ -88,6 +92,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isFocusMovingKey(event.keyCode)) {
+            // The first hardware key after a touch-closed dialog can be consumed by Android's
+            // touch-mode exit before it reaches the Compose root preview handler. Re-assert the
+            // dialog opener here, at the Activity level, so focus returns to it instead of
+            // staying on the first focusable of the screen. Handling ACTION_UP as well covers
+            // the case where the touch-mode exit swallowed the ACTION_DOWN entirely.
+            DialogFocusRestore.preKeyReassert()
+            FocusHighlightGate.onNavigationKey()
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

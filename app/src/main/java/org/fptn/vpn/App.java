@@ -51,6 +51,8 @@ public class App extends Application {
         org.fptn.vpn.ui.theme.FontScaleState.INSTANCE.load(this);
         // Same idea: BottomNavBar reads ShareButtonState.hidden reactively in Compose.
         org.fptn.vpn.ui.common.ShareButtonState.INSTANCE.load(this);
+        // Server rows read CountryFlagsState.showFlags reactively in Compose.
+        org.fptn.vpn.ui.common.CountryFlagsState.INSTANCE.load(this);
         // Refresh geo databases when the user opted into automatic updates, then
         // warm the compiled list indexes off the UI/connection path.
         GeoDataStore.maybeAutoUpdateAsync(this);

@@ -121,6 +121,7 @@ public final class SettingsBackupManager {
         Integer autoFallbackThreshold;
         Boolean showSpeedInNotification;
         Boolean showTrafficChart;
+        Boolean showCountryFlags;
         Boolean killSwitchEnabled;
         Boolean killSwitchOnNetworkChange;
         Boolean splitTunnelDomainsAdvancedMode;
@@ -224,6 +225,7 @@ public final class SettingsBackupManager {
         settings.autoFallbackThreshold = SharedPrefUtils.getAutoFallbackThreshold(context);
         settings.showSpeedInNotification = SharedPrefUtils.getShowSpeedInNotification(context);
         settings.showTrafficChart = SharedPrefUtils.getShowTrafficChart(context);
+        settings.showCountryFlags = SharedPrefUtils.getShowCountryFlags(context);
         settings.killSwitchEnabled = SharedPrefUtils.getKillSwitchEnabled(context);
         settings.killSwitchOnNetworkChange = SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(context);
         settings.splitTunnelDomainsAdvancedMode = SharedPrefUtils.getSplitTunnelDomainsAdvancedModeEnabled(context);
@@ -446,6 +448,9 @@ public final class SettingsBackupManager {
         }
         if (settings.showTrafficChart != null) {
             SharedPrefUtils.saveShowTrafficChart(context, settings.showTrafficChart);
+        }
+        if (settings.showCountryFlags != null) {
+            SharedPrefUtils.saveShowCountryFlags(context, settings.showCountryFlags);
         }
         if (settings.killSwitchEnabled != null) {
             SharedPrefUtils.saveKillSwitchEnabled(context, settings.killSwitchEnabled);

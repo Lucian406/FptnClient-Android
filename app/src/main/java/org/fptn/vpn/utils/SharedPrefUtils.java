@@ -796,6 +796,18 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.SHOW_TRAFFIC_CHART_PREF_KEY + " = " + show);
     }
 
+    /* Country flags on server rows */
+    public static boolean getShowCountryFlags(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.SHOW_COUNTRY_FLAGS_PREF_KEY, true);
+    }
+
+    public static void saveShowCountryFlags(Context context, boolean show) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.SHOW_COUNTRY_FLAGS_PREF_KEY, show).apply();
+        XLog.tag(TAG).d("Saved " + Constants.SHOW_COUNTRY_FLAGS_PREF_KEY + " = " + show);
+    }
+
     /* Kill-switch */
     public static boolean getKillSwitchEnabled(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
