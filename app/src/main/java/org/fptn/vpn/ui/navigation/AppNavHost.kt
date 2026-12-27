@@ -25,6 +25,7 @@ import org.fptn.vpn.ui.home.HomeScreen
 import org.fptn.vpn.ui.login.LoginScreen
 import org.fptn.vpn.ui.logs.LogsScreen
 import org.fptn.vpn.ui.perappvpn.PerAppVpnModeScreen
+import org.fptn.vpn.ui.routingsettings.RoutingSettingsScreen
 import org.fptn.vpn.ui.settings.SettingsScreen
 import org.fptn.vpn.ui.splash.SplashRoute
 import org.fptn.vpn.ui.splash.SplashScreen
@@ -43,6 +44,7 @@ object AppRoute {
     const val LOGIN = "login"
     const val UPDATE_TOKEN = "update_token"
     const val LOGS = "logs"
+    const val ROUTING_SETTINGS = "routing_settings"
     const val PER_APP_VPN_MODE = "per_app_vpn_mode"
     const val BACKUP = "backup"
     const val BYPASS_METHODS = "bypass_methods"
@@ -188,6 +190,16 @@ fun AppNavHost(
                 },
             )
         }
+        composable(AppRoute.ROUTING_SETTINGS) {
+            RoutingSettingsScreen(
+                onNavigateHome = {
+                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                },
+                onNavigateSettings = {
+                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                },
+            )
+        }
         composable(AppRoute.PER_APP_VPN_MODE) {
             // Only reachable today from SettingsScreen's nav row.
             PerAppVpnModeScreen(
@@ -258,6 +270,9 @@ fun AppNavHost(
                 },
                 onNavigateBypassMethods = {
                     navController.navigate(AppRoute.BYPASS_METHODS) { launchSingleTop = true }
+                },
+                onNavigateRoutingSettings = {
+                    navController.navigate(AppRoute.ROUTING_SETTINGS) { launchSingleTop = true }
                 },
                 onNavigatePerAppVpnMode = {
                     navController.navigate(AppRoute.PER_APP_VPN_MODE) { launchSingleTop = true }

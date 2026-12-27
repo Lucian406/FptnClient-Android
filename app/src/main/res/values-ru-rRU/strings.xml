@@ -334,9 +334,12 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="sni_reality_radio_button_label_additional_info">Требуется реальный существующий домен (иначе возможны ошибки)</string>
 
-    <string name="settings_per_app_russian_notice"><![CDATA[В целях безопасности известные приложения-шпионы всегда работают в обход VPN. Полный список <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">исключённых приложений</a> и <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">их доменов</a> — на GitHub.]]></string>
+    <string name="settings_per_app_russian_notice"><![CDATA[В целях безопасности известные приложения-шпионы всегда работают в обход VPN. Полный список <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">исключённых приложений</a> — на GitHub.]]></string>
     <string name="per_app_vpn_mode_title">Настройки туннелирования для приложений</string>
     <string name="per_app_vpn_mode_info">Только разрешённые приложения или все, кроме выбранных</string>
+    <string name="routing_settings_title">Настройки маршрутизации</string>
+    <string name="routing_settings_info">Домены, IP, раздельный туннель, чёрный список, гео-данные и DNS</string>
+    <string name="routing_domains_github_notice"><![CDATA[Полный список <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">доменов</a> — на GitHub.]]></string>
     <string name="per_app_vpn_settings_title">Настройки туннелирования</string>
     <string name="all_app_mode_radio_button_label">Все приложения разрешены</string>
     <string name="all_app_mode_radio_button_label_additional_info">Все приложения используют VPN</string>

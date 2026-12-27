@@ -78,6 +78,7 @@ fun SettingsScreen(
     onNavigateHome: () -> Unit,
     onNavigateUpdateToken: () -> Unit,
     onNavigateBypassMethods: () -> Unit,
+    onNavigateRoutingSettings: () -> Unit,
     onNavigatePerAppVpnMode: () -> Unit,
     onNavigateExperimentalSettings: () -> Unit,
     onNavigateLogs: () -> Unit,
@@ -194,6 +195,13 @@ fun SettingsScreen(
                 title = stringResource(R.string.bypass_methods_title),
                 description = stringResource(R.string.bypass_methods_info),
                 onClick = onNavigateBypassMethods,
+            )
+
+            SettingsNavRow(
+                icon = R.drawable.ic_routing_settings_24,
+                title = stringResource(R.string.routing_settings_title),
+                description = stringResource(R.string.routing_settings_info),
+                onClick = onNavigateRoutingSettings,
             )
 
             SettingsNavRow(

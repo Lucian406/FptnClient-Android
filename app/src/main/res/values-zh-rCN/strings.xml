@@ -351,9 +351,12 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="sni_reality_radio_button_label_additional_info">需要一个真实存在的域名 (否则可能发生错误)</string>
     <string name="connecting_auto">正在选择最佳服务器...</string>
 
-    <string name="settings_per_app_russian_notice"><![CDATA[为安全起见,已知的间谍应用始终绕过 VPN。完整排除应用列表及域名列表可在 GitHub 上查看。]]></string>
+    <string name="settings_per_app_russian_notice"><![CDATA[为安全起见，已知的间谍应用始终绕过 VPN。完整<a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">排除应用列表</a>可在 GitHub 上查看。]]></string>
     <string name="per_app_vpn_mode_title">分应用 VPN 模式</string>
     <string name="per_app_vpn_mode_info">仅允许的应用,或除所选外的全部</string>
+    <string name="routing_settings_title">路由设置</string>
+    <string name="routing_settings_info">域名、IP、分流、黑名单、地理数据和 DNS</string>
+    <string name="routing_domains_github_notice"><![CDATA[完整<a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">域名列表</a>可在 GitHub 上查看。]]></string>
     <string name="per_app_vpn_settings_title">隧道设置</string>
     <string name="all_app_mode_radio_button_label">已禁用</string>
     <string name="all_app_mode_radio_button_label_additional_info">所有应用都使用 VPN</string>
