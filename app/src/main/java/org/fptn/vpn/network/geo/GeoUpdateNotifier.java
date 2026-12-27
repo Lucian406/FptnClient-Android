@@ -52,8 +52,8 @@ public final class GeoUpdateNotifier {
             return;
         }
         Context app = context.getApplicationContext();
-        if (!GeoDataStore.isEnabled(app)) {
-            XLog.tag(TAG).i("Auto-update notification skipped: geo data is disabled");
+        if (!GeoDataStore.isOnlineMode(app)) {
+            XLog.tag(TAG).i("Auto-update notification skipped: geo data is disabled or offline");
             return;
         }
         boolean success = summary.allSuccess();

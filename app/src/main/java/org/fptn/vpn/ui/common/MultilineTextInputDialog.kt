@@ -372,7 +372,7 @@ private fun computeDirectiveSuggestions(
     categoriesLoaded: Boolean,
     context: Context,
 ): List<DirectiveSuggestion> {
-    if (kind == ListDirectiveKind.NONE || !GeoDataStore.isEnabled(context)) {
+    if (kind == ListDirectiveKind.NONE || !GeoDataStore.isActive(context)) {
         return emptyList()
     }
     val token = currentToken(value) ?: return emptyList()

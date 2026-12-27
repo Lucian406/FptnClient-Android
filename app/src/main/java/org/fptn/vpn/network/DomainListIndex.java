@@ -1209,8 +1209,8 @@ public final class DomainListIndex {
             if (context == null) {
                 return;
             }
-            if (!GeoDataStore.isEnabled(context)) {
-                XLog.tag(TAG).i("Geo data is disabled; ignoring import_geosite:%s", value);
+            if (!GeoDataStore.isActive(context)) {
+                XLog.tag(TAG).i("Geo data is disabled or source not selected; ignoring import_geosite:%s", value);
                 return;
             }
             GeoDirectives.CategorySpec spec = GeoDirectives.splitCategorySpec(value);

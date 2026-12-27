@@ -23,11 +23,13 @@ package org.fptn.vpn.network.geo;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Network;
+import android.net.Uri;
 
 import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.core.common.Constants;
 import org.fptn.vpn.enums.GeoAutoUpdateMode;
+import org.fptn.vpn.enums.GeoSourceMode;
 import org.fptn.vpn.network.DomainListIndex;
 import org.fptn.vpn.network.IndexPrebuilder;
 import org.fptn.vpn.network.geo.GeoDataParser.CategoryInfo;
@@ -253,6 +255,7 @@ public final class GeoDataStore {
     public static long fingerprint(Context context) {
         long h = 1469598103934665603L;
         h = mix(h, isEnabled(context) ? 1L : 0L);
+        h = mix(h, getSourceMode(context).ordinal());
         h = mix(h, fingerprintFile(geoipFile(context)));
         h = mix(h, fingerprintFile(geositeFile(context)));
         return h;
@@ -333,10 +336,66 @@ public final class GeoDataStore {
     }
 
     public static void saveEnabled(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(Constants.GEO_ENABLED_PREF_KEY, enabled).apply();
+        SharedPreferences.Editor editor = prefs(context).edit()
+                .putBoolean(Constants.GEO_ENABLED_PREF_KEY, enabled);
         if (!enabled) {
+            editor.putString(Constants.GEO_SOURCE_MODE_PREF_KEY, GeoSourceMode.NONE.name());
             cancelAutoUpdate();
         }
+        editor.apply();
+    }
+
+    public static GeoSourceMode getSourceMode(Context context) {
+        String value = prefs(context).getString(Constants.GEO_SOURCE_MODE_PREF_KEY, null);
+        if (value == null) {
+            return GeoSourceMode.ONLINE;
+        }
+        try {
+            return GeoSourceMode.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            return GeoSourceMode.ONLINE;
+        }
+    }
+
+    public static void saveSourceMode(Context context, GeoSourceMode mode) {
+        GeoSourceMode value = mode == null ? GeoSourceMode.NONE : mode;
+        prefs(context).edit()
+                .putString(Constants.GEO_SOURCE_MODE_PREF_KEY, value.name())
+                .apply();
+        if (value != GeoSourceMode.ONLINE) {
+            cancelAutoUpdate();
+        }
+    }
+
+    public static boolean isActive(Context context) {
+        return isEnabled(context) && getSourceMode(context) != GeoSourceMode.NONE;
+    }
+
+    public static boolean isOnlineMode(Context context) {
+        return isEnabled(context) && getSourceMode(context) == GeoSourceMode.ONLINE;
+    }
+
+    public static boolean isOfflineMode(Context context) {
+        return isEnabled(context) && getSourceMode(context) == GeoSourceMode.OFFLINE;
+    }
+
+    public static String getLocalFileName(Context context, DataType type) {
+        String value = prefs(context).getString(localNameKey(type), null);
+        return value == null || value.trim().isEmpty() ? null : value.trim();
+    }
+
+    public static void saveLocalFileName(Context context, DataType type, String name) {
+        String value = name == null ? "" : name.trim();
+        if (value.isEmpty()) {
+            prefs(context).edit().remove(localNameKey(type)).apply();
+        } else {
+            prefs(context).edit().putString(localNameKey(type), value).apply();
+        }
+    }
+
+    private static String localNameKey(DataType type) {
+        return type == DataType.GEOIP
+                ? Constants.GEOIP_LOCAL_NAME_PREF_KEY : Constants.GEOSITE_LOCAL_NAME_PREF_KEY;
     }
 
     public static long getLastUpdated(Context context) {
@@ -354,6 +413,9 @@ public final class GeoDataStore {
                 .remove(Constants.GEOSITE_URL_PREF_KEY)
                 .remove(Constants.GEO_AUTO_UPDATE_PREF_KEY)
                 .remove(Constants.GEO_ENABLED_PREF_KEY)
+                .remove(Constants.GEO_SOURCE_MODE_PREF_KEY)
+                .remove(Constants.GEOIP_LOCAL_NAME_PREF_KEY)
+                .remove(Constants.GEOSITE_LOCAL_NAME_PREF_KEY)
                 .remove(Constants.GEOIP_ETAG_PREF_KEY)
                 .remove(Constants.GEOIP_LAST_MODIFIED_PREF_KEY)
                 .remove(Constants.GEOSITE_ETAG_PREF_KEY)
@@ -437,7 +499,7 @@ public final class GeoDataStore {
     }
 
     public static List<CategoryInfo> getCategories(Context context, DataType type) {
-        if (!isEnabled(context)) {
+        if (!isActive(context)) {
             return Collections.emptyList();
         }
         GeoFileIndex index = getIndex(context, type);
@@ -497,6 +559,8 @@ public final class GeoDataStore {
                 setLastUpdated(app, System.currentTimeMillis());
             }
             if (changed) {
+                saveLocalFileName(app, DataType.GEOIP, null);
+                saveLocalFileName(app, DataType.GEOSITE, null);
                 IndexPrebuilder.prebuildAsync(app);
             }
             XLog.tag(TAG).i("Geo update finished [geoip=%s, geosite=%s]",
@@ -512,10 +576,92 @@ public final class GeoDataStore {
         }
     }
 
+    public static FileUpdateResult importLocalFile(Context context, DataType type, Uri uri) {
+        Context app = context.getApplicationContext();
+        if (uri == null) {
+            return FileUpdateResult.error(type, ERROR_IO, "null uri");
+        }
+        if (!UPDATE_IN_PROGRESS.compareAndSet(false, true)) {
+            return FileUpdateResult.error(type, ERROR_BUSY, null);
+        }
+        File dir = geoDir(app);
+        File target = fileFor(app, type);
+        File temp = new File(dir, target.getName() + ".local.tmp");
+        if (temp.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }
+        try {
+            InputStream in;
+            try {
+                in = app.getContentResolver().openInputStream(uri);
+            } catch (SecurityException e) {
+                return FileUpdateResult.error(type, ERROR_IO, e.getMessage());
+            }
+            if (in == null) {
+                return FileUpdateResult.error(type, ERROR_IO, "open failed");
+            }
+            try {
+                copyToFile(in, temp, -1, type, null);
+            } finally {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                }
+            }
+            if (temp.length() == 0L) {
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                return FileUpdateResult.error(type, ERROR_INVALID_FILE, "empty");
+            }
+            if (!decompressIfGzip(temp)) {
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                return FileUpdateResult.error(type, ERROR_INVALID_FILE, "gzip");
+            }
+            try {
+                GeoDataParser.scan(temp, type);
+            } catch (IOException | GeoFormatException | RuntimeException | OutOfMemoryError e) {
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                return FileUpdateResult.error(type, ERROR_INVALID_FILE,
+                        e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+            boolean same = sameContent(target, temp);
+            if (same) {
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                clearValidators(app, type);
+                setLastUpdated(app, System.currentTimeMillis());
+                return FileUpdateResult.ok(type, true);
+            }
+            if (!replaceFile(temp, target)) {
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                return FileUpdateResult.error(type, ERROR_IO, "rename");
+            }
+            clearValidators(app, type);
+            invalidateCache(type);
+            DomainListIndex.invalidateAll(app);
+            IpRoutingIndex.invalidateAll(app);
+            setLastUpdated(app, System.currentTimeMillis());
+            IndexPrebuilder.prebuildAsync(app);
+            XLog.tag(TAG).i("Local geo file imported [type=%s, size=%d]", type, target.length());
+            return FileUpdateResult.ok(type, false);
+        } catch (IOException | RuntimeException e) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            return FileUpdateResult.error(type, ERROR_IO,
+                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        } finally {
+            UPDATE_IN_PROGRESS.set(false);
+        }
+    }
+
     public static void maybeAutoUpdateAsync(Context context) {
         Context app = context.getApplicationContext();
         GeoAutoUpdateMode mode = getAutoUpdateMode(app);
-        if (!isEnabled(app) || mode == GeoAutoUpdateMode.NEVER) {
+        if (!isOnlineMode(app) || mode == GeoAutoUpdateMode.NEVER) {
             cancelAutoUpdate();
             return;
         }
@@ -550,7 +696,7 @@ public final class GeoDataStore {
 
     private static void runAutoUpdate(Context app) {
         GeoAutoUpdateMode mode = getAutoUpdateMode(app);
-        if (!isEnabled(app) || mode == GeoAutoUpdateMode.NEVER) {
+        if (!isOnlineMode(app) || mode == GeoAutoUpdateMode.NEVER) {
             return;
         }
         UpdateSummary summary;
@@ -558,12 +704,12 @@ public final class GeoDataStore {
             summary = updateAll(app, null, true);
         } catch (RuntimeException e) {
             XLog.tag(TAG).w("Auto-update failed: %s", e.getMessage());
-            if (isEnabled(app) && getAutoUpdateMode(app) != GeoAutoUpdateMode.NEVER) {
+            if (isOnlineMode(app) && getAutoUpdateMode(app) != GeoAutoUpdateMode.NEVER) {
                 scheduleAutoUpdate(app, AUTO_UPDATE_RETRY_MS);
             }
             return;
         }
-        if (!isEnabled(app) || getAutoUpdateMode(app) == GeoAutoUpdateMode.NEVER) {
+        if (!isOnlineMode(app) || getAutoUpdateMode(app) == GeoAutoUpdateMode.NEVER) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -905,6 +1051,13 @@ public final class GeoDataStore {
     private static String lastModifiedKey(DataType type) {
         return type == DataType.GEOIP
                 ? Constants.GEOIP_LAST_MODIFIED_PREF_KEY : Constants.GEOSITE_LAST_MODIFIED_PREF_KEY;
+    }
+
+    private static void clearValidators(Context context, DataType type) {
+        prefs(context).edit()
+                .remove(etagKey(type))
+                .remove(lastModifiedKey(type))
+                .apply();
     }
 
     private static void saveValidators(Context context, DataType type, DownloadResult result) {

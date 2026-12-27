@@ -29,11 +29,13 @@ import com.google.gson.annotations.SerializedName;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.DomainCheckStrategy;
 import org.fptn.vpn.enums.GeoAutoUpdateMode;
+import org.fptn.vpn.enums.GeoSourceMode;
 import org.fptn.vpn.enums.ModePriority;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
 import org.fptn.vpn.network.IndexPrebuilder;
+import org.fptn.vpn.network.geo.GeoDataParser.DataType;
 import org.fptn.vpn.network.geo.GeoDataStore;
 import org.fptn.vpn.network.iprouting.IpRoutingStore;
 import org.fptn.vpn.utils.AppRuleStore;
@@ -106,6 +108,9 @@ public final class SettingsBackupManager {
         String geositeUrl;
         String geoAutoUpdateMode;
         Boolean geoEnabled;
+        String geoSourceMode;
+        String geoipLocalName;
+        String geositeLocalName;
         Boolean reconnectOnChangeNetworkType;
         Boolean reconnectOnChangeIp;
         Integer reconnectAttemptsCount;
@@ -200,7 +205,15 @@ public final class SettingsBackupManager {
         settings.geoipUrl = GeoDataStore.getGeoipUrl(context);
         settings.geositeUrl = GeoDataStore.getGeositeUrl(context);
         settings.geoAutoUpdateMode = GeoDataStore.getAutoUpdateMode(context).name();
-        settings.geoEnabled = GeoDataStore.isEnabled(context);
+        boolean geoEnabled = GeoDataStore.isEnabled(context);
+        GeoSourceMode geoSourceMode = geoEnabled
+                ? GeoDataStore.getSourceMode(context) : GeoSourceMode.NONE;
+        settings.geoEnabled = geoEnabled;
+        settings.geoSourceMode = geoSourceMode.name();
+        if (geoSourceMode == GeoSourceMode.OFFLINE) {
+            settings.geoipLocalName = GeoDataStore.getLocalFileName(context, DataType.GEOIP);
+            settings.geositeLocalName = GeoDataStore.getLocalFileName(context, DataType.GEOSITE);
+        }
         settings.reconnectOnChangeNetworkType = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(context);
         settings.reconnectOnChangeIp = SharedPrefUtils.getReconnectOnChangeIPEnabled(context);
         settings.reconnectAttemptsCount = SharedPrefUtils.getReconnectAttemptsCount(context);
@@ -383,6 +396,27 @@ public final class SettingsBackupManager {
         if (settings.geoEnabled != null) {
             GeoDataStore.saveEnabled(context, settings.geoEnabled);
         }
+        GeoSourceMode geoSourceMode = parseEnum(GeoSourceMode.class, settings.geoSourceMode);
+        if (geoSourceMode == null && Boolean.TRUE.equals(settings.geoEnabled)) {
+            geoSourceMode = GeoSourceMode.ONLINE;
+        }
+        if (geoSourceMode != null) {
+            if (Boolean.FALSE.equals(settings.geoEnabled)) {
+                geoSourceMode = GeoSourceMode.NONE;
+            }
+            GeoDataStore.saveSourceMode(context, geoSourceMode);
+        }
+        if (settings.geoipLocalName != null) {
+            GeoDataStore.saveLocalFileName(context, DataType.GEOIP, settings.geoipLocalName);
+        } else if (geoSourceMode == GeoSourceMode.OFFLINE) {
+            GeoDataStore.saveLocalFileName(context, DataType.GEOIP, null);
+        }
+        if (settings.geositeLocalName != null) {
+            GeoDataStore.saveLocalFileName(context, DataType.GEOSITE, settings.geositeLocalName);
+        } else if (geoSourceMode == GeoSourceMode.OFFLINE) {
+            GeoDataStore.saveLocalFileName(context, DataType.GEOSITE, null);
+        }
+        GeoDataStore.maybeAutoUpdateAsync(context);
         if (settings.reconnectOnChangeNetworkType != null) {
             SharedPrefUtils.saveReconnectOnChangeNetworkTypeEnabled(context, settings.reconnectOnChangeNetworkType);
         }

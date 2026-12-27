@@ -139,7 +139,7 @@ fun <T> LegacySpinner(
                     items.forEach { item ->
                         DropdownMenuItem(
                             modifier = Modifier
-                                .height(rowHeight)
+                                .heightIn(min = rowHeight)
                                 .tvFocusHighlight(cornerRadius = 8.dp),
                             text = {
                                 Text(
