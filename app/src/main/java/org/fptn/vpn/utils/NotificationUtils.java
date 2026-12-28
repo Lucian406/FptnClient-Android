@@ -46,7 +46,7 @@ public class NotificationUtils {
         // create error notification channel
         createOrUpdateNotificationChannel(context, notificationManager,
                 Constants.ERROR_NOTIFICATION_CHANNEL_ID,
-                "When errors", // todo: move to strings
+                context.getString(R.string.error_notification_channel_name),
                 Constants.ERROR_NOTIFICATION_CHANNEL_VERSION,
                 Constants.ERROR_NOTIFICATION_CHANNEL_VERSION_NUM,
                 Constants.ERROR_NOTIFICATION_CHANNEL_GROUP_ID,
@@ -56,7 +56,7 @@ public class NotificationUtils {
         // add sni checker notification channel
         createOrUpdateNotificationChannel(context, notificationManager,
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID,
-                "Sni checker", // todo: move to strings
+                context.getString(R.string.sni_checker_notification_channel_name),
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION,
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION_NUM,
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_GROUP_ID,

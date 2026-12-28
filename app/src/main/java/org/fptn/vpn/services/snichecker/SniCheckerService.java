@@ -280,7 +280,7 @@ public class SniCheckerService extends Service {
                     return START_NOT_STICKY;
                 }
 
-                startForegroundWithNotification("Searching the best SNI");
+                startForegroundWithNotification(getString(R.string.sni_searching_title));
                 XLog.tag(TAG).i("SNI check started");
 
                 // read params from intent
@@ -511,8 +511,8 @@ public class SniCheckerService extends Service {
         NotificationManager notificationManager = (NotificationManager) getSystemService(
                 NOTIFICATION_SERVICE);
         Notification.Builder builder = max > 0
-                ? createNotification("Checking SNI: " + sni, "Checking " + progress + "/" + max, false)
-                : createNotification("Searching the best SNI", "", false);
+                ? createNotification(getString(R.string.sni_checking_title, sni), getString(R.string.sni_checking_progress, progress, max), false)
+                : createNotification(getString(R.string.sni_searching_title), "", false);
         if (max > 0) {
             builder.setProgress(max, progress, false);
         }

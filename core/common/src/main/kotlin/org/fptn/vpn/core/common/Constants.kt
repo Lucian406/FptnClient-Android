@@ -36,13 +36,13 @@ object Constants {
 
     const val ERROR_NOTIFICATION_CHANNEL_ID = "fptnvpn-notification-error"
     const val ERROR_NOTIFICATION_CHANNEL_VERSION = "fptnvpn-notification-error-channel-version"
-    const val ERROR_NOTIFICATION_CHANNEL_VERSION_NUM = 1
+    const val ERROR_NOTIFICATION_CHANNEL_VERSION_NUM = 2
     const val ERROR_NOTIFICATION_CHANNEL_GROUP_ID = "fptnvpn-notification-error-group"
     const val ERROR_CONNECTED_NOTIFICATION_ID = 8989
 
     const val SNI_CHECKER_NOTIFICATION_CHANNEL_ID = "fptnvpn-notification-sni"
     const val SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION = "fptnvpn-notification-sni-channel-version"
-    const val SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION_NUM = 1
+    const val SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION_NUM = 2
     const val SNI_CHECKER_NOTIFICATION_CHANNEL_GROUP_ID = "fptnvpn-notification-sni-group"
     const val SNI_CHECKER_NOTIFICATION_ID = 8999
 
