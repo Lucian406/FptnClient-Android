@@ -886,8 +886,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     cancelReconnectTask();
                     return;
                 }
-                if (!NetworkUtils.isOnline(connectivityManager)) {
-                    XLog.tag(TAG).i("[id=%d] No internet — suspending reconnect, entering WAITING_FOR_NETWORK", connectionId);
+                if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
+                    XLog.tag(TAG).i("[id=%d] No internet or unvalidated network — suspending reconnect, entering WAITING_FOR_NETWORK", connectionId);
                     cancelReconnectTask();
                     service.enterWaitingForNetwork(serverEntity.getId());
                     return;

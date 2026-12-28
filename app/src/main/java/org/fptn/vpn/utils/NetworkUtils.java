@@ -21,6 +21,7 @@
 package org.fptn.vpn.utils;
 
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Build;
@@ -122,20 +123,56 @@ public class NetworkUtils {
     }
 
     public static boolean isOnline(ConnectivityManager connectivityManager) {
-        return Optional.ofNullable(connectivityManager.getActiveNetwork())
-                .map(connectivityManager::getNetworkCapabilities)
-                .map(networkCapabilities -> networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
-                .orElse(false);
+        NetworkCapabilities capabilities = getUnderlyingNetworkCapabilities(connectivityManager);
+        return capabilities != null
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
     }
 
     // Link is up but Android hasn't validated it (no real uplink, captive portal, or the
     // validation probe is blocked by censorship). Reconnect paths treat this like offline:
     // probing a dead uplink once per second produced endless "attempt N" notifications.
     public static boolean isNetworkValidated(ConnectivityManager connectivityManager) {
-        return Optional.ofNullable(connectivityManager.getActiveNetwork())
-                .map(connectivityManager::getNetworkCapabilities)
-                .map(networkCapabilities -> networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-                .orElse(false);
+        NetworkCapabilities capabilities = getUnderlyingNetworkCapabilities(connectivityManager);
+        return capabilities != null
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    // While the VPN is up, getActiveNetwork() returns the VPN itself, whose capabilities carry
+    // INTERNET and VALIDATED even when the real uplink is gone or unvalidated. Inspect the
+    // underlying non-VPN network instead so reconnect/wait logic sees the actual link state.
+    @SuppressWarnings("deprecation")
+    private static NetworkCapabilities getUnderlyingNetworkCapabilities(ConnectivityManager connectivityManager) {
+        Network activeNetwork = connectivityManager.getActiveNetwork();
+        if (activeNetwork == null) {
+            return null;
+        }
+        NetworkCapabilities activeCapabilities = connectivityManager.getNetworkCapabilities(activeNetwork);
+        if (activeCapabilities == null) {
+            return null;
+        }
+        if (!activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+            return activeCapabilities;
+        }
+        Network[] networks = connectivityManager.getAllNetworks();
+        if (networks == null) {
+            return null;
+        }
+        NetworkCapabilities fallback = null;
+        for (Network network : networks) {
+            NetworkCapabilities capabilities = connectivityManager.getNetworkCapabilities(network);
+            if (capabilities == null
+                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                continue;
+            }
+            if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                return capabilities;
+            }
+            if (fallback == null) {
+                fallback = capabilities;
+            }
+        }
+        return fallback;
     }
 
 }

@@ -537,16 +537,10 @@ public class FptnService extends VpnService {
 
             startForegroundWithNotification(getString(R.string.connecting));
 
-            if (!NetworkUtils.isOnline(connectivityManager)) {
-                XLog.tag(TAG).i("No internet — entering WAITING_FOR_NETWORK state");
+            if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
+                XLog.tag(TAG).i("No internet or unvalidated network — entering WAITING_FOR_NETWORK state");
                 remainingFallbackBudget.set(SharedPrefUtils.getReconnectAttemptsCount(this));
-                pendingServerId = intent.getIntExtra(SELECTED_SERVER, SELECTED_SERVER_ID_AUTO);
-                updateNotificationWithMessage(getString(R.string.waiting_for_network), "");
-                setConnectionState(ConnectionState.WAITING_FOR_NETWORK, null);
-                // Cold start parked fully offline: nothing matched the network request yet, so
-                // whatever appears later is a fresh network (short grace period, no slow probe).
-                waitEnteredWithUnvalidatedNetwork = false;
-                registerNetworkWaitCallback();
+                enterWaitingForNetwork(intent.getIntExtra(SELECTED_SERVER, SELECTED_SERVER_ID_AUTO));
                 return START_STICKY;
             }
 
