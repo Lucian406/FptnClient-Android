@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -240,7 +239,6 @@ fun LogsScreen(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .background(Color(0xFF202020))
                                 .clipToBounds()
                                 .padding(horizontal = 12.dp, vertical = 28.dp),
                         ) {
