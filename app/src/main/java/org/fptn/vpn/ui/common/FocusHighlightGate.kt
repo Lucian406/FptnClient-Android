@@ -292,12 +292,16 @@ private val FocusMovingKeys = setOf(
  * window. Never consumes the event; install it once on the app root (see `MainActivity`).
  */
 fun Modifier.trackFocusHighlightNavKeys(): Modifier = onPreviewKeyEvent { event ->
-    if (event.type == KeyEventType.KeyDown && event.key in FocusMovingKeys) {
+    if (event.type == KeyEventType.KeyDown) {
         // A dialog may have just closed (see DialogFocusRestore): the touch-mode exit that
         // THIS keypress triggers re-assigns view focus before we get here, so put the
-        // opener back first - the keypress then moves FROM the opener, as intended.
+        // opener back first - the keypress then acts on the opener, as intended. This must
+        // run for Enter/Center too, not only focus-moving keys: otherwise the first key
+        // after a touch-close can land on whatever the framework focused instead.
         DialogFocusRestore.preKeyReassert()
-        FocusHighlightGate.onNavigationKey()
+        if (event.key in FocusMovingKeys) {
+            FocusHighlightGate.onNavigationKey()
+        }
     }
     false
 }

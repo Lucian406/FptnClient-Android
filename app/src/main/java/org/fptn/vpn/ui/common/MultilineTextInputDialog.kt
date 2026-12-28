@@ -5,16 +5,24 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -40,7 +49,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -97,13 +105,19 @@ fun MultilineTextInputDialog(
     directiveKind: ListDirectiveKind = ListDirectiveKind.NONE,
 ) {
     val context = LocalContext.current
-    var textFieldValue by remember { mutableStateOf(TextFieldValue(initialText)) }
-    val text = textFieldValue.text
+    val textFieldState = remember { TextFieldState(initialText) }
+    val textScrollState = rememberScrollState()
+    val text = textFieldState.text.toString()
 
     var geositeCategories by remember { mutableStateOf<List<CategoryInfo>>(emptyList()) }
     var geoipCategories by remember { mutableStateOf<List<CategoryInfo>>(emptyList()) }
     var categoriesLoaded by remember { mutableStateOf(false) }
     var suppressSuggestions by remember { mutableStateOf(false) }
+    val inputTransformation = remember {
+        InputTransformation {
+            suppressSuggestions = false
+        }
+    }
     LaunchedEffect(directiveKind) {
         if (directiveKind == ListDirectiveKind.NONE) {
             categoriesLoaded = true
@@ -134,17 +148,18 @@ fun MultilineTextInputDialog(
     // opens (this composable's body runs in the SCREEN's composition, so LocalFocusManager
     // here is the screen's manager), and auto-focus the text field itself on non-TV so
     // keyboard events stay inside the dialog. On TV the field is not auto-focused — a
-    // focused multiline field would trap the D-pad — the buttons stay reachable instead.
+    // focused multiline field would trap the D-pad — the first button is focused instead.
     val screenFocusManager = LocalFocusManager.current
     val isTv = remember { context.isTv() }
     val fieldFocusRequester = remember { FocusRequester() }
+    val firstButtonFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         screenFocusManager.clearFocus()
     }
 
     LaunchedEffect(importedText) {
         if (importedText != null) {
-            textFieldValue = TextFieldValue(importedText, selection = TextRange(importedText.length))
+            textFieldState.setTextAndPlaceCursorAtEnd(importedText)
         }
     }
 
@@ -157,7 +172,7 @@ fun MultilineTextInputDialog(
             null  // DeadObjectException / SecurityException — silent no-op
         }
         if (clipText != null && TOKEN_CLIPBOARD_PREFIXES.any { clipText.startsWith(it) }) {
-            textFieldValue = TextFieldValue(clipText, selection = TextRange(clipText.length))
+            textFieldState.setTextAndPlaceCursorAtEnd(clipText)
         }
     }
 
@@ -165,7 +180,8 @@ fun MultilineTextInputDialog(
         emptyList()
     } else {
         computeDirectiveSuggestions(
-            value = textFieldValue,
+            text = text,
+            selection = textFieldState.selection,
             kind = directiveKind,
             geositeCategories = geositeCategories,
             geoipCategories = geoipCategories,
@@ -175,6 +191,7 @@ fun MultilineTextInputDialog(
     }
 
     val dialogDensity = LocalDensity.current
+    val maxDialogContentHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
     AlertDialog(
         modifier = Modifier
             .trackFocusHighlightNavKeys()
@@ -187,94 +204,135 @@ fun MultilineTextInputDialog(
         },
         text = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                if (showPasteClearIcons) {
-                    // Token mode: OutlinedTextField + paste/clear buttons below, end-aligned.
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = textFieldValue,
-                            onValueChange = { textFieldValue = it },
-                            placeholder = { Text(hint) },
-                            minLines = 6,
-                            maxLines = 10,
-                            modifier = Modifier.focusRequester(fieldFocusRequester).fillMaxWidth(),
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(onClick = { onPaste() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_content_paste_24),
-                                    contentDescription = stringResource(R.string.paste_button),
-                                    tint = Secondary,
+                ScrollableDialogContent(maxHeight = maxDialogContentHeight) {
+                    if (showPasteClearIcons) {
+                        // Token mode: OutlinedTextField + paste/clear buttons below, end-aligned.
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    state = textFieldState,
+                                    placeholder = { Text(hint) },
+                                    lineLimits = TextFieldLineLimits.MultiLine(
+                                        minHeightInLines = 6,
+                                        maxHeightInLines = 10,
+                                    ),
+                                    scrollState = textScrollState,
+                                    inputTransformation = inputTransformation,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(end = 10.dp)
+                                        .focusRequester(fieldFocusRequester),
                                 )
+                                Box(
+                                    modifier = Modifier.matchParentSize(),
+                                ) {
+                                    VerticalScrollbar(
+                                        scrollState = textScrollState,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .fillMaxHeight()
+                                            .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    )
+                                }
                             }
-                            IconButton(onClick = { textFieldValue = TextFieldValue("") }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_baseline_close_24),
-                                    contentDescription = stringResource(R.string.clear_button),
-                                    tint = Secondary,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    // Default mode: plain OutlinedTextField (domain lists, etc.) plus an
-                    // inline suggestion list while a geo directive is being typed.
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = textFieldValue,
-                            onValueChange = {
-                                textFieldValue = it
-                                suppressSuggestions = false
-                            },
-                            placeholder = { Text(hint) },
-                            minLines = 6,
-                            maxLines = 10,
-                            modifier = Modifier.focusRequester(fieldFocusRequester).fillMaxWidth(),
-                        )
-                        if (suggestions.isNotEmpty()) {
-                            Spacer(Modifier.height(4.dp))
-                            LazyColumn(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 260.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        shape = RoundedCornerShape(8.dp),
-                                    )
-                                    .padding(vertical = 4.dp),
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                items(suggestions) { suggestion ->
-                                    DirectiveSuggestionRow(
-                                        suggestion = suggestion,
-                                        onClick = {
-                                            val replacement = suggestion.replacement
-                                            val token = currentToken(textFieldValue)
-                                            if (replacement != null && token != null) {
-                                                val newText = textFieldValue.text.substring(0, token.start) +
-                                                    replacement +
-                                                    textFieldValue.text.substring(token.end)
-                                                val cursor = token.start + replacement.length
-                                                textFieldValue = TextFieldValue(
-                                                    text = newText,
-                                                    selection = TextRange(cursor),
-                                                )
-                                                suppressSuggestions = true
-                                                runCatching { fieldFocusRequester.requestFocus() }
-                                            }
-                                        },
+                                IconButton(
+                                    onClick = { onPaste() },
+                                    modifier = if (isTv) Modifier.focusRequester(firstButtonFocusRequester) else Modifier,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_content_paste_24),
+                                        contentDescription = stringResource(R.string.paste_button),
+                                        tint = Secondary,
+                                    )
+                                }
+                                IconButton(onClick = { textFieldState.clearText() }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_baseline_close_24),
+                                        contentDescription = stringResource(R.string.clear_button),
+                                        tint = Secondary,
                                     )
                                 }
                             }
                         }
+                    } else {
+                        // Default mode: plain OutlinedTextField (domain lists, etc.) plus an
+                        // inline suggestion list while a geo directive is being typed.
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    state = textFieldState,
+                                    placeholder = { Text(hint) },
+                                    lineLimits = TextFieldLineLimits.MultiLine(
+                                        minHeightInLines = 6,
+                                        maxHeightInLines = 10,
+                                    ),
+                                    scrollState = textScrollState,
+                                    inputTransformation = inputTransformation,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(end = 10.dp)
+                                        .focusRequester(fieldFocusRequester),
+                                )
+                                Box(
+                                    modifier = Modifier.matchParentSize(),
+                                ) {
+                                    VerticalScrollbar(
+                                        scrollState = textScrollState,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .fillMaxHeight()
+                                            .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    )
+                                }
+                            }
+                            if (suggestions.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 260.dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            shape = RoundedCornerShape(8.dp),
+                                        )
+                                        .padding(vertical = 4.dp),
+                                ) {
+                                    items(suggestions) { suggestion ->
+                                        DirectiveSuggestionRow(
+                                            suggestion = suggestion,
+                                            onClick = {
+                                                val replacement = suggestion.replacement
+                                                val token = currentToken(text, textFieldState.selection)
+                                                if (replacement != null && token != null) {
+                                                    val cursor = token.start + replacement.length
+                                                    textFieldState.edit {
+                                                        replace(token.start, token.end, replacement)
+                                                        selection = TextRange(cursor)
+                                                    }
+                                                    suppressSuggestions = true
+                                                    runCatching { fieldFocusRequester.requestFocus() }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-                LaunchedEffect(Unit) {
-                    if (!isTv) fieldFocusRequester.requestFocus()
+                    LaunchedEffect(Unit) {
+                        if (isTv) {
+                            runCatching { firstButtonFocusRequester.requestFocus() }
+                        } else {
+                            fieldFocusRequester.requestFocus()
+                        }
+                    }
                 }
             }
         },
@@ -286,10 +344,13 @@ fun MultilineTextInputDialog(
                             Text(stringResource(R.string.token_import_from_file))
                         }
                     }
-                    TextButton(onClick = {
-                        onSave(text)
-                        onDismiss()
-                    }) {
+                    TextButton(
+                        onClick = {
+                            onSave(text)
+                            onDismiss()
+                        },
+                        modifier = if (isTv && !showPasteClearIcons) Modifier.focusRequester(firstButtonFocusRequester) else Modifier,
+                    ) {
                         Text(stringResource(R.string.save_button))
                     }
                 }
@@ -339,9 +400,8 @@ private fun DirectiveSuggestionRow(
     }
 }
 
-private fun currentToken(value: TextFieldValue): TokenRange? {
-    val text = value.text
-    val cursor = value.selection.start.coerceIn(0, text.length)
+private fun currentToken(text: String, selection: TextRange): TokenRange? {
+    val cursor = selection.start.coerceIn(0, text.length)
     var start = cursor
     while (start > 0 && text[start - 1] != '\n' && text[start - 1] != ',') {
         start--
@@ -365,7 +425,8 @@ private fun currentToken(value: TextFieldValue): TokenRange? {
 }
 
 private fun computeDirectiveSuggestions(
-    value: TextFieldValue,
+    text: String,
+    selection: TextRange,
     kind: ListDirectiveKind,
     geositeCategories: List<CategoryInfo>,
     geoipCategories: List<CategoryInfo>,
@@ -375,7 +436,7 @@ private fun computeDirectiveSuggestions(
     if (kind == ListDirectiveKind.NONE || !GeoDataStore.isActive(context)) {
         return emptyList()
     }
-    val token = currentToken(value) ?: return emptyList()
+    val token = currentToken(text, selection) ?: return emptyList()
     val lower = token.text.lowercase(Locale.ROOT)
     val prefixes = when (kind) {
         ListDirectiveKind.DOMAIN -> listOf("import_geosite:")

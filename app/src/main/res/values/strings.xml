@@ -385,7 +385,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="home_screen_settings_title">Home screen:</string>
     <string name="show_traffic_chart_label">Show speed chart</string>
-    <string name="show_country_flags_label">Show country flags</string>
+    <string name="show_country_flags_label">Show server country flags</string>
     <string name="orientation_settings_title">Screen orientation:</string>
     <string name="allow_landscape_label">Auto-rotate screen</string>
 

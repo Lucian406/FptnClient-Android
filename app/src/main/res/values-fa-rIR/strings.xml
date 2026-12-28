@@ -297,7 +297,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="home_screen_settings_title">صفحه اصلی:</string>
     <string name="show_traffic_chart_label">نمایش نمودار سرعت</string>
-    <string name="show_country_flags_label">نمایش پرچم کشورها</string>
+    <string name="show_country_flags_label">نمایش پرچم کشورهای سرورها</string>
     <string name="orientation_settings_title">جهت صفحه:</string>
     <string name="allow_landscape_label">چرخش خودکار صفحه</string>
 
