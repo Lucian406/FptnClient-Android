@@ -150,7 +150,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private String currentIPAddress;
     @Getter
     @Setter
-    private NetworkType currentNetworkType;
+    private volatile NetworkType currentNetworkType;
 
     private final int maxReconnectCount;
     private final int fallbackThreshold; // 0 = disabled
@@ -794,6 +794,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private void onConnectionOpen() {
         XLog.tag(TAG).i("[id=%d] WebSocket connected [reconnectCount=%d]",
                 connectionId, reconnectCount.get());
+        NetworkType activeNetworkType = NetworkUtils.getActiveNetworkType(connectivityManager);
+        if (activeNetworkType != NetworkType.UNKNOWN) {
+            currentNetworkType = activeNetworkType;
+        }
         unbindProcessFromDirectNetwork();
         if (!isTunInterfaceValid(vpnInterface)) {
             XLog.tag(TAG).i("[id=%d] WebSocket opened but TUN is gone — VPN revoked, disconnecting", connectionId);
