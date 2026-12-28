@@ -3,6 +3,7 @@ package org.fptn.vpn.ui.logs
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,8 +36,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalTextToolbar
@@ -42,6 +47,8 @@ import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -71,6 +78,7 @@ private const val AT_BOTTOM_SCROLL_PX = 150
  * style pager: opens on the newest lines, scrolling up fetches further history a page at a time,
  * and scrolling back down to the end picks up whatever was appended since (see [LogsViewModel]).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LogsScreen(
     onNavigateHome: () -> Unit,
@@ -82,12 +90,40 @@ fun LogsScreen(
     var showShareDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    val textFieldState = remember { TextFieldState() }
+    var previousLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var didInitialScroll by remember { mutableStateOf(false) }
     // Snapshot of scrollState.maxValue taken right before a prepend; used afterwards to keep
     // the viewport anchored at the same lines while older content is inserted above.
     var prePrependMaxValue by remember { mutableStateOf(-1) }
 
     val content = uiState as? LogsUiState.Content
+
+    LaunchedEffect(content?.lines) {
+        val lines = content?.lines ?: return@LaunchedEffect
+        val newText = lines.joinToString("\n")
+        if (textFieldState.text.isEmpty()) {
+            textFieldState.setTextAndPlaceCursorAtEnd(newText)
+        } else if (lines.size > previousLines.size && lines.takeLast(previousLines.size) == previousLines) {
+            val prefix = lines.take(lines.size - previousLines.size).joinToString("\n") + "\n"
+            textFieldState.edit { replace(0, 0, prefix) }
+        } else if (lines.size > previousLines.size && lines.take(previousLines.size) == previousLines) {
+            val suffix = "\n" + lines.takeLast(lines.size - previousLines.size).joinToString("\n")
+            val oldLength = textFieldState.text.length
+            textFieldState.edit { replace(oldLength, oldLength, suffix) }
+        } else if (newText != textFieldState.text.toString()) {
+            val oldSelection = textFieldState.selection
+            val oldLength = textFieldState.text.length
+            textFieldState.edit {
+                replace(0, oldLength, newText)
+                selection = TextRange(
+                    oldSelection.start.coerceIn(0, newText.length),
+                    oldSelection.end.coerceIn(0, newText.length),
+                )
+            }
+        }
+        previousLines = lines
+    }
 
     LaunchedEffect(content?.lines) {
         val lines = content?.lines ?: return@LaunchedEffect
@@ -147,7 +183,7 @@ fun LogsScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_logo_24),
+            painter = painterResource(R.drawable.ic_baseline_note_24),
             contentDescription = null,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -199,41 +235,36 @@ fun LogsScreen(
                         LocalTextToolbar provides toastingToolbar,
                         LocalDensity provides logsDensityFixed,
                     ) {
-                        SelectionContainer(
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .background(Color(0xFF202020)),
+                                .background(Color(0xFF202020))
+                                .clipToBounds()
+                                .padding(horizontal = 12.dp, vertical = 28.dp),
                         ) {
-                            // A plain scrollable Column instead of a LazyColumn: scrolling never
-                            // disposes children, so selection anchors stay valid and tapping the
-                            // system toolbar's "Copy" can't crash on disposed text layouts
-                            // (the field crash: big selection -> scroll -> Copy -> fatal).
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(scrollState),
-                            ) {
-                                if (state.hasMoreBefore) {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (state.loadingOlder) {
-                                            CircularProgressIndicator(color = White, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                                state.lines.forEach { line ->
-                                    Text(
-                                        text = line,
-                                        color = Color(0xFFE0E0E0),
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 1.dp),
-                                    )
-                                }
+                            BasicTextField(
+                                state = textFieldState,
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
+                                textStyle = TextStyle(
+                                    color = Color(0xFFE0E0E0),
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    lineHeight = 16.sp,
+                                ),
+                                cursorBrush = SolidColor(Color.Transparent),
+                                scrollState = scrollState,
+                            )
+                            if (state.loadingOlder) {
+                                CircularProgressIndicator(
+                                    color = White,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 4.dp)
+                                        .size(16.dp),
+                                )
                             }
                         }
                     }
@@ -295,8 +326,8 @@ private class ToastOnCopyTextToolbar(
                     onCopy()
                 }
             },
-            onPasteRequested = onPasteRequested,
-            onCutRequested = onCutRequested,
+            onPasteRequested = null,
+            onCutRequested = null,
             onSelectAllRequested = onSelectAllRequested,
         )
     }

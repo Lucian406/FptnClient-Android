@@ -254,7 +254,7 @@ fun SettingsScreen(
             }
 
             SettingsNavRow(
-                icon = R.drawable.ic_logo_24,
+                icon = R.drawable.ic_baseline_note_24,
                 title = stringResource(R.string.logs),
                 description = stringResource(R.string.view_and_copy_application_logs),
                 onClick = onNavigateLogs,

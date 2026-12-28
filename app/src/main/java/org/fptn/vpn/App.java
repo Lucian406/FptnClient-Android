@@ -43,6 +43,7 @@ public class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        androidx.compose.foundation.ComposeFoundationFlags.isNewContextMenuEnabled = false;
         initXLog();
         applyTvDefaults();
         registerOrientationController();
