@@ -35,6 +35,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.FptnClient"
         tools:targetApi="33">
+        <meta-data
+            android:name="android.telephony.PROPERTY_SATELLITE_DATA_OPTIMIZED"
+            android:value="${applicationId}" />
         <!--
           Single-activity Compose entry point (replaces the old SplashActivity). Also the
           reverse-bridge target legacy screens launch into for any screen already ported to

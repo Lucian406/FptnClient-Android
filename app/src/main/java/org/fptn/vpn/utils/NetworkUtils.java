@@ -23,6 +23,7 @@ package org.fptn.vpn.utils;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.os.Build;
 
 import com.elvishew.xlog.XLog;
 
@@ -72,28 +73,44 @@ public class NetworkUtils {
 
 
     public static NetworkRequest createNetworkRequest() {
-        return new NetworkRequest.Builder()
+        NetworkRequest.Builder builder = new NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
                 .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
                 .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-//                .addTransportType(NetworkCapabilities.TRANSPORT_USB)
-//                .addTransportType(NetworkCapabilities.TRANSPORT_SATELLITE)
-//                .addTransportType(NetworkCapabilities.TRANSPORT_LOWPAN)
-//                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
-                .build();
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            builder.addTransportType(NetworkCapabilities.TRANSPORT_LOWPAN);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.addTransportType(NetworkCapabilities.TRANSPORT_USB);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            builder.addTransportType(NetworkCapabilities.TRANSPORT_SATELLITE);
+        }
+        return builder.build();
     }
 
     public static NetworkType getNetworkType(NetworkCapabilities capabilities) {
         if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             return NetworkType.WIFI;
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)) {
+            return NetworkType.SATELLITE;
         } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
             return NetworkType.CELLULAR;
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_USB)) {
+            return NetworkType.USB;
         } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
             return NetworkType.ETHERNET;
         } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) {
             return NetworkType.BLUETOOTH;
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_LOWPAN)) {
+            return NetworkType.LOWPAN;
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE)) {
+            return NetworkType.WIFI_AWARE;
         } else {
             return NetworkType.UNKNOWN;
         }
