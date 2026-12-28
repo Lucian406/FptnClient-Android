@@ -2,8 +2,10 @@ package org.fptn.vpn.ui.common
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -36,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +55,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -57,6 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
 import org.fptn.vpn.network.geo.GeoDataParser.CategoryInfo
@@ -155,9 +163,12 @@ fun MultilineTextInputDialog(
     // keyboard events stay inside the dialog. On TV the field is not auto-focused — a
     // focused multiline field would trap the D-pad — the first button is focused instead.
     val screenFocusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val coroutineScope = rememberCoroutineScope()
     val isTv = remember { context.isTv() }
     val fieldFocusRequester = remember { FocusRequester() }
     val firstButtonFocusRequester = remember { FocusRequester() }
+    val scrollbarFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         screenFocusManager.clearFocus()
     }
@@ -196,28 +207,30 @@ fun MultilineTextInputDialog(
     }
 
     val dialogDensity = LocalDensity.current
-    val maxDialogContentHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
-    // TV remote: when the multiline field is focused and the IME is closed, D-pad up/down
-    // scrolls the text instead of opening the keyboard. At the bottom, D-pad down moves
-    // focus to the first dialog button so the rest of the dialog stays reachable. While
-    // geo suggestions are visible, D-pad down keeps its normal focus-traversal role.
-    val tvScrollKeyModifier = Modifier.onPreviewKeyEvent { event ->
-        if (!isTv || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        if (event.key != Key.DirectionUp && event.key != Key.DirectionDown) return@onPreviewKeyEvent false
-        if (suggestions.isNotEmpty()) return@onPreviewKeyEvent false
-        val max = textScrollState.maxValue
-        if (max <= 0) return@onPreviewKeyEvent false
+    val configuration = LocalConfiguration.current
+    val maxDialogContentHeight = (configuration.screenHeightDp * 0.6f).dp
+    val hasHardwareKeyboard = configuration.keyboard != Configuration.KEYBOARD_NOKEYS
+    val scrollControlEnabled = isTv || hasHardwareKeyboard
+    var showKeyboardOnFocus by remember { mutableStateOf(!scrollControlEnabled) }
+    val scrollbarKeyModifier = Modifier.onPreviewKeyEvent { event ->
+        if (!scrollControlEnabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         val step = (textScrollState.viewportSize / 3).coerceAtLeast(1)
-        if (event.key == Key.DirectionDown) {
-            if (textScrollState.value >= max) {
-                runCatching { firstButtonFocusRequester.requestFocus() }
-            } else {
-                textScrollState.dispatchRawDelta(step.toFloat())
+        when (event.key) {
+            Key.DirectionUp -> {
+                textScrollState.dispatchRawDelta(-step.toFloat())
+                true
             }
-        } else if (textScrollState.value > 0) {
-            textScrollState.dispatchRawDelta(-step.toFloat())
+            Key.DirectionDown -> {
+                textScrollState.dispatchRawDelta(step.toFloat())
+                true
+            }
+            Key.DirectionLeft -> {
+                runCatching { fieldFocusRequester.requestFocus() }
+                true
+            }
+            Key.DirectionRight -> true
+            else -> false
         }
-        true
     }
     AlertDialog(
         modifier = Modifier
@@ -231,6 +244,32 @@ fun MultilineTextInputDialog(
         },
         text = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                val dialogFocusManager = LocalFocusManager.current
+                // Remote/hardware keyboard: Right at the end of the text enters scroll mode by
+                // moving focus to the scrollbar; Up/Down then scroll the text and Left returns
+                // to the field. The scrollbar is a real focus target so the yellow focus
+                // highlight shows where the remote is, while touch users keep dragging the
+                // thumb directly.
+                val enterScrollModeModifier = Modifier.onPreviewKeyEvent { event ->
+                    if (!scrollControlEnabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                        showKeyboardOnFocus = true
+                        dialogFocusManager.clearFocus()
+                        coroutineScope.launch {
+                            delay(50)
+                            runCatching { fieldFocusRequester.requestFocus() }
+                            delay(300)
+                            showKeyboardOnFocus = false
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                    if (textScrollState.maxValue <= 0) return@onPreviewKeyEvent false
+                    val selection = textFieldState.selection
+                    if (selection.start != selection.end || selection.end != text.length) return@onPreviewKeyEvent false
+                    runCatching { scrollbarFocusRequester.requestFocus() }
+                    true
+                }
                 ScrollableDialogContent(maxHeight = maxDialogContentHeight) {
                     if (showPasteClearIcons) {
                         // Token mode: OutlinedTextField + paste/clear buttons below, end-aligned.
@@ -245,22 +284,36 @@ fun MultilineTextInputDialog(
                                     ),
                                     scrollState = textScrollState,
                                     inputTransformation = inputTransformation,
+                                    keyboardOptions = KeyboardOptions(showKeyboardOnFocus = showKeyboardOnFocus),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(end = 10.dp)
+                                        .padding(end = if (isTv) 14.dp else 10.dp)
                                         .focusRequester(fieldFocusRequester)
-                                        .then(tvScrollKeyModifier),
+                                        .then(enterScrollModeModifier),
                                 )
                                 Box(
                                     modifier = Modifier.matchParentSize(),
                                 ) {
-                                    VerticalScrollbar(
-                                        scrollState = textScrollState,
+                                    Box(
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
                                             .fillMaxHeight()
-                                            .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
-                                    )
+                                            .padding(vertical = 8.dp)
+                                            .width(if (isTv) 14.dp else 10.dp)
+                                            .tvFocusHighlight(
+                                                cornerRadius = 4.dp,
+                                                requester = scrollbarFocusRequester,
+                                            )
+                                            .then(scrollbarKeyModifier)
+                                            .focusable(enabled = scrollControlEnabled),
+                                    ) {
+                                        VerticalScrollbar(
+                                            scrollState = textScrollState,
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .fillMaxHeight(),
+                                        )
+                                    }
                                 }
                             }
                             Row(
@@ -303,22 +356,36 @@ fun MultilineTextInputDialog(
                                     ),
                                     scrollState = textScrollState,
                                     inputTransformation = inputTransformation,
+                                    keyboardOptions = KeyboardOptions(showKeyboardOnFocus = showKeyboardOnFocus),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(end = 10.dp)
+                                        .padding(end = if (isTv) 14.dp else 10.dp)
                                         .focusRequester(fieldFocusRequester)
-                                        .then(tvScrollKeyModifier),
+                                        .then(enterScrollModeModifier),
                                 )
                                 Box(
                                     modifier = Modifier.matchParentSize(),
                                 ) {
-                                    VerticalScrollbar(
-                                        scrollState = textScrollState,
+                                    Box(
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
                                             .fillMaxHeight()
-                                            .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
-                                    )
+                                            .padding(vertical = 8.dp)
+                                            .width(if (isTv) 14.dp else 10.dp)
+                                            .tvFocusHighlight(
+                                                cornerRadius = 4.dp,
+                                                requester = scrollbarFocusRequester,
+                                            )
+                                            .then(scrollbarKeyModifier)
+                                            .focusable(enabled = scrollControlEnabled),
+                                    ) {
+                                        VerticalScrollbar(
+                                            scrollState = textScrollState,
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .fillMaxHeight(),
+                                        )
+                                    }
                                 }
                             }
                             if (suggestions.isNotEmpty()) {

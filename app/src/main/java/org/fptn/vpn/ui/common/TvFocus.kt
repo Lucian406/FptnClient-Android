@@ -3,6 +3,7 @@ package org.fptn.vpn.ui.common
 import android.view.ViewTreeObserver
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -105,6 +107,14 @@ fun Modifier.tvFocusHighlight(
     )
     this
         .focusRequester(actualRequester)
+        .pointerInput(actualRequester) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitFirstDown(requireUnconsumed = false)
+                    LastFocusedElement.requester = actualRequester
+                }
+            }
+        }
         .onFocusEvent { state ->
             isFocused = state.hasFocus
             if (state.hasFocus) {
@@ -161,6 +171,14 @@ fun Modifier.tvFocusHighlight(
     )
     this
         .focusRequester(requester)
+        .pointerInput(requester) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitFirstDown(requireUnconsumed = false)
+                    LastFocusedElement.requester = requester
+                }
+            }
+        }
         .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
 }
 
