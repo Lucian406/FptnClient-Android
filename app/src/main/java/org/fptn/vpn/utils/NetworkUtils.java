@@ -91,6 +91,9 @@ public class NetworkUtils {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             builder.addTransportType(NetworkCapabilities.TRANSPORT_SATELLITE);
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            builder.addTransportType(NetworkCapabilities.TRANSPORT_THREAD);
+        }
         return builder.build();
     }
 
@@ -111,6 +114,8 @@ public class NetworkUtils {
             return NetworkType.LOWPAN;
         } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE)) {
             return NetworkType.WIFI_AWARE;
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_THREAD)) {
+            return NetworkType.THREAD;
         } else {
             return NetworkType.UNKNOWN;
         }
