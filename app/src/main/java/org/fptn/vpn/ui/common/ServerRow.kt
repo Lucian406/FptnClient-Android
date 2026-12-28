@@ -179,7 +179,7 @@ fun ServerRow(
                     }
                     val pingStart = when {
                         showStar -> 8.dp
-                        hasFlag -> 38.dp
+                        showFlags -> 38.dp
                         else -> 5.dp
                     }
                     Row(
