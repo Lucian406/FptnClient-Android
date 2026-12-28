@@ -41,6 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -192,6 +197,28 @@ fun MultilineTextInputDialog(
 
     val dialogDensity = LocalDensity.current
     val maxDialogContentHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+    // TV remote: when the multiline field is focused and the IME is closed, D-pad up/down
+    // scrolls the text instead of opening the keyboard. At the bottom, D-pad down moves
+    // focus to the first dialog button so the rest of the dialog stays reachable. While
+    // geo suggestions are visible, D-pad down keeps its normal focus-traversal role.
+    val tvScrollKeyModifier = Modifier.onPreviewKeyEvent { event ->
+        if (!isTv || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (event.key != Key.DirectionUp && event.key != Key.DirectionDown) return@onPreviewKeyEvent false
+        if (suggestions.isNotEmpty()) return@onPreviewKeyEvent false
+        val max = textScrollState.maxValue
+        if (max <= 0) return@onPreviewKeyEvent false
+        val step = (textScrollState.viewportSize / 3).coerceAtLeast(1)
+        if (event.key == Key.DirectionDown) {
+            if (textScrollState.value >= max) {
+                runCatching { firstButtonFocusRequester.requestFocus() }
+            } else {
+                textScrollState.dispatchRawDelta(step.toFloat())
+            }
+        } else if (textScrollState.value > 0) {
+            textScrollState.dispatchRawDelta(-step.toFloat())
+        }
+        true
+    }
     AlertDialog(
         modifier = Modifier
             .trackFocusHighlightNavKeys()
@@ -221,7 +248,8 @@ fun MultilineTextInputDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(end = 10.dp)
-                                        .focusRequester(fieldFocusRequester),
+                                        .focusRequester(fieldFocusRequester)
+                                        .then(tvScrollKeyModifier),
                                 )
                                 Box(
                                     modifier = Modifier.matchParentSize(),
@@ -278,7 +306,8 @@ fun MultilineTextInputDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(end = 10.dp)
-                                        .focusRequester(fieldFocusRequester),
+                                        .focusRequester(fieldFocusRequester)
+                                        .then(tvScrollKeyModifier),
                                 )
                                 Box(
                                     modifier = Modifier.matchParentSize(),
