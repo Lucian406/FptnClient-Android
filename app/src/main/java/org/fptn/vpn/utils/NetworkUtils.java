@@ -77,9 +77,9 @@ public class NetworkUtils {
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
                 .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH)
 //                .addTransportType(NetworkCapabilities.TRANSPORT_USB)
 //                .addTransportType(NetworkCapabilities.TRANSPORT_SATELLITE)
-//                .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH)
 //                .addTransportType(NetworkCapabilities.TRANSPORT_LOWPAN)
 //                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
                 .build();
@@ -92,6 +92,8 @@ public class NetworkUtils {
             return NetworkType.CELLULAR;
         } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
             return NetworkType.ETHERNET;
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) {
+            return NetworkType.BLUETOOTH;
         } else {
             return NetworkType.UNKNOWN;
         }

@@ -21,5 +21,5 @@
 package org.fptn.vpn.enums;
 
 public enum NetworkType {
-    WIFI, CELLULAR, ETHERNET, UNKNOWN
+    WIFI, CELLULAR, ETHERNET, BLUETOOTH, UNKNOWN
 }

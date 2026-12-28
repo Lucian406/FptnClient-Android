@@ -307,8 +307,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="kill_switch_system_button">Открыть настройки VPN в Android</string>
     <string name="kill_switch_blocked">Сработал kill-switch: трафик заблокирован</string>
     <string name="kill_switch_network_change_enable">Блокировать при переключении между типами сетей</string>
-    <string name="kill_switch_network_change_description">Мгновенно блокирует весь трафик при переключении между сетями: Wi-Fi, мобильный интернет, Ethernet</string>
-    <string name="kill_switch_infinite_warning">Внимание: при бесконечных попытках переподключения Kill-switch не сработает при разрыве — только при переключении между типами сетей: Wi-Fi, мобильный интернет, Ethernet (если включено)</string>
+    <string name="kill_switch_network_change_description">Мгновенно блокирует весь трафик при переключении между сетями: Wi-Fi, мобильный интернет, Ethernet, Bluetooth</string>
+    <string name="kill_switch_infinite_warning">Внимание: при бесконечных попытках переподключения Kill-switch не сработает при разрыве — только при переключении между типами сетей: Wi-Fi, мобильный интернет, Ethernet, Bluetooth (если включено)</string>
     <string name="reconnect_attempts_description">Kill-switch срабатывает, когда эти попытки исчерпаны</string>
     <string name="auto_fallback_title">Авто-переключение на доступные серверы:</string>
     <string name="auto_fallback_enable">Менять сервер при потере связи</string>
@@ -462,7 +462,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="token_error_unknown">Произошла неизвестная ошибка.</string>
     <string name="token_error_title">Ошибка</string>
     <string name="token_error_not_found">Среди сохранённых токенов нет ни одного с таким username. Чтобы добавить новый, используйте раздел Управление токенами.</string>
-    <string name="disconnect_reason_network_change_blocked">Сменён тип сети (с Wi-Fi на мобильный интернет и наоборот)</string>
+    <string name="disconnect_reason_network_change_blocked">Сменён тип сети</string>
 
     <!-- Auto-start on boot -->
     <string name="auto_start_on_boot_title">Автозапуск при загрузке устройства</string>

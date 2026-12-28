@@ -308,8 +308,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="kill_switch_system_button">باز کردن تنظیمات VPN اندروید</string>
     <string name="kill_switch_blocked">Kill-switch فعال شد: ترافیک مسدود است</string>
     <string name="kill_switch_network_change_enable">مسدود کردن هنگام جابجایی بین انواع شبکه</string>
-    <string name="kill_switch_network_change_description">هنگام جابجایی بین شبکه‌ها (Wi-Fi، اینترنت موبایل، اترنت) تمام ترافیک را فورا مسدود می‌کند</string>
-    <string name="kill_switch_infinite_warning">هشدار: با تعداد نامحدود تلاش اتصال مجدد، Kill-switch هنگام قطع اتصال فعال نمی‌شود — فقط هنگام جابجایی بین انواع شبکه: Wi-Fi، اینترنت موبایل، اترنت (در صورت فعال بودن)</string>
+    <string name="kill_switch_network_change_description">هنگام جابجایی بین شبکه‌ها (Wi-Fi، اینترنت موبایل، اترنت، بلوتوث) تمام ترافیک را فورا مسدود می‌کند</string>
+    <string name="kill_switch_infinite_warning">هشدار: با تعداد نامحدود تلاش اتصال مجدد، Kill-switch هنگام قطع اتصال فعال نمی‌شود — فقط هنگام جابجایی بین انواع شبکه: Wi-Fi، اینترنت موبایل، اترنت، بلوتوث (در صورت فعال بودن)</string>
     <string name="reconnect_attempts_description">Kill-switch زمانی فعال می‌شود که این تلاش‌ها به پایان برسند</string>
     <string name="auto_fallback_title">تغییر خودکار به سرورهای موجود:</string>
     <string name="auto_fallback_enable">تغییر سرور در صورت قطع ارتباط</string>
@@ -464,7 +464,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="token_error_unknown">یک خطای ناشناخته رخ داد.</string>
     <string name="token_error_title">خطا</string>
     <string name="token_error_not_found">هیچ توکن ذخیره‌شده‌ای با نام کاربری این توکن مطابقت ندارد. برای افزودن مورد جدید، از مدیریت توکن‌ها استفاده کنید.</string>
-    <string name="disconnect_reason_network_change_blocked">تغییر شبکه (از Wi-Fi به اینترنت موبایل و برعکس)</string>
+    <string name="disconnect_reason_network_change_blocked">نوع شبکه تغییر کرد</string>
 
     <!-- Auto-start on boot -->
     <string name="auto_start_on_boot_title">شروع خودکار هنگام روشن شدن دستگاه</string>

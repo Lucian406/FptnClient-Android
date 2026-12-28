@@ -706,8 +706,9 @@ public class FptnService extends VpnService {
                     Network activeNetwork = connectivityManager.getActiveNetwork();
                     NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(activeNetwork);
                     if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return;
-                    // VPN still the active default => still protecting traffic, nothing to do.
-                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return;
+                    // When VPN is still the active default, its capabilities carry the
+                    // underlying transport, so getNetworkType() still detects a switch
+                    // (e.g. Wi-Fi -> Bluetooth when Bluetooth was already available).
                     NetworkType newType = NetworkUtils.getNetworkType(caps);
                     if (newType != conn.getCurrentNetworkType()) {
                         isNetworkChangeInProgress = true;
