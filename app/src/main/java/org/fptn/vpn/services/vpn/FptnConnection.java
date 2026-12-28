@@ -139,6 +139,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private volatile boolean tunNeedsRecreate = false;
     private volatile boolean connectedOnce = false;
     private final AtomicBoolean processBoundToDirectNetwork = new AtomicBoolean(false);
+    private final AtomicBoolean shutdownStarted = new AtomicBoolean(false);
     private volatile String pendingShutdownReason = null;
 
     @Getter
@@ -228,6 +229,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         XLog.tag(TAG).i("Connection started [id=%d, server=%s, thread=%d]",
                 connectionId, serverEntity.getServerInfo(), Thread.currentThread().getId());
         try {
+            if (currentThread.isInterrupted() || !service.isActiveConnection(this)) {
+                XLog.tag(TAG).i("[id=%d] Connection no longer active before start — aborting", connectionId);
+                return;
+            }
             sendConnectionStateToService(ConnectionState.CONNECTING);
 
             if (trafficPolicy != null
@@ -242,6 +247,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             }
 
             setupTun();
+            if (currentThread.isInterrupted() || !service.isActiveConnection(this) || webSocketClient.isShutdown()) {
+                XLog.tag(TAG).i("[id=%d] Connection no longer active after TUN setup — aborting", connectionId);
+                return;
+            }
             startWebSocketViaDirectNetwork();
             configureConnectionTimeSpeedScheduler();
 
@@ -327,9 +336,15 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         }
         configurePerAppMode(builder);
         configureAddressesAndRoutes(builder);
+        if (currentThread.isInterrupted() || webSocketClient.isShutdown() || !service.isActiveConnection(this)) {
+            throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+        }
 
         ParcelFileDescriptor previous;
         synchronized (service) {
+            if (currentThread.isInterrupted() || webSocketClient.isShutdown() || !service.isActiveConnection(this)) {
+                throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+            }
             previous = vpnInterface;
             vpnInterface = builder.establish();
         }
@@ -632,6 +647,9 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     }
 
     public void shutdown() {
+        if (!shutdownStarted.compareAndSet(false, true)) {
+            return;
+        }
         unbindProcessFromDirectNetwork();
         XLog.tag(TAG).i("[id=%d] Shutting down [alreadyInterrupted=%b]",
                 connectionId, currentThread.isInterrupted());
@@ -779,13 +797,13 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         unbindProcessFromDirectNetwork();
         if (!isTunInterfaceValid(vpnInterface)) {
             XLog.tag(TAG).i("[id=%d] WebSocket opened but TUN is gone — VPN revoked, disconnecting", connectionId);
-            webSocketClient.stopWebSocket();
+            webSocketClient.shutdown();
             service.disconnectSilently(connectionId);
             return;
         }
         reconnectCount.set(0);
         connectedOnce = true;
-        if (!currentThread.isInterrupted()) {
+        if (!currentThread.isInterrupted() && service.isActiveConnection(this)) {
             sendConnectionStateToService(ConnectionState.CONNECTED);
             cancelReconnectTask();
         }
@@ -833,6 +851,10 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     }
 
     public void onConnectionFailure() {
+        if (shutdownStarted.get() || webSocketClient.isShutdown()) {
+            XLog.tag(TAG).i("[id=%d] Ignoring connection failure after shutdown", connectionId);
+            return;
+        }
         unbindProcessFromDirectNetwork();
         boolean tunValid = isTunInterfaceValid(vpnInterface);
         XLog.tag(TAG).w("[id=%d] Connection failure detected [wsStarted=%b, tunValid=%b, reconnectActive=%b]",

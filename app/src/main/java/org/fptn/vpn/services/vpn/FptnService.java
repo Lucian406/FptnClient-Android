@@ -197,6 +197,14 @@ public class FptnService extends VpnService {
 
     @Getter
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
+    private final ExecutorService disconnectExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "fptn-disconnect");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Object disconnectLock = new Object();
+    private final Object connectionLock = new Object();
+    private long connectionEpoch = 0;
     private PowerManager.WakeLock wakeLock;
 
     private Observer<FptnServiceState> serviceStateObserver;
@@ -226,6 +234,10 @@ public class FptnService extends VpnService {
         return binder;
     }
     /* binder part END */
+
+    public boolean isActiveConnection(FptnConnection connection) {
+        return activeConnection.get() == connection;
+    }
 
     public void updateSpeedInfo(String downloadSpeed, String uploadSpeed, long duration, long totalDownload, long totalUpload, long downloadBps, long uploadBps) {
         if (serviceStateMutableLiveData.getValue().getConnectionState() == ConnectionState.CONNECTED) {
@@ -262,7 +274,7 @@ public class FptnService extends VpnService {
             return;
         }
         XLog.tag(TAG).w("DISCONNECT REASON: silent disconnect requested [connectionId=%d] — TUN gone or foreign VPN detected", senderConnectionId);
-        executorService.submit(() -> disconnect(null, getString(R.string.disconnect_reason_vpn_conflict)));
+        disconnectExecutor.submit(() -> disconnect(null, getString(R.string.disconnect_reason_vpn_conflict)));
     }
 
     public void sendExceptionToService(PVNClientException exception, int senderConnectionId) {
@@ -552,7 +564,7 @@ public class FptnService extends VpnService {
                 XLog.tag(TAG).i("Canceled connection attempt");
             }
 
-            executorService.submit(() -> disconnect());
+            disconnectExecutor.submit(() -> disconnect());
         } else if (ACTION_CONNECT.equals(intent.getAction())) {
             XLog.tag(TAG).w("Ignoring CONNECT — already in state [%s]", currentState);
         } else if (ACTION_DISCONNECT.equals(intent.getAction())) {
@@ -578,7 +590,7 @@ public class FptnService extends VpnService {
     public void onRevoke() {
         XLog.tag(TAG).i("VPN permission revoked — another VPN took over, disconnecting");
         pendingRevokeReason = getString(R.string.disconnect_reason_vpn_revoked);
-        executorService.submit(() -> disconnect(null, pendingRevokeReason));
+        disconnectExecutor.submit(() -> disconnect(null, pendingRevokeReason));
     }
 
     @Override
@@ -629,7 +641,7 @@ public class FptnService extends VpnService {
                                 isNetworkChangeInProgress = true;
                                 XLog.tag(TAG).i("Network type changed [%s -> %s] — Network Kill-switch triggering BLOCKED state",
                                         currentConnection.getCurrentNetworkType(), activeNetworkType);
-                                executorService.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
+                                disconnectExecutor.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
                                 return;
                             }
                             // No network change detected — fall through to other checks.
@@ -701,7 +713,7 @@ public class FptnService extends VpnService {
                         isNetworkChangeInProgress = true;
                         XLog.tag(TAG).i("Active network changed after loss [old=%s, new=%s] — Network Kill-switch triggering BLOCKED state",
                                 conn.getCurrentNetworkType(), newType);
-                        executorService.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
+                        disconnectExecutor.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
                     }
                 }, 500L);
             }
@@ -1060,6 +1072,10 @@ public class FptnService extends VpnService {
     }
 
     private void connectInternal(ServerEntity serverEntity, String sniHostname, String preFetchedToken, int maxReconnectCount, int fallbackThreshold) throws UnknownHostException {
+        final long epoch;
+        synchronized (connectionLock) {
+            epoch = connectionEpoch;
+        }
         XLog.tag(TAG).i("Connecting to [%s] at %s:%d via sni=[%s]",
                 serverEntity.getServerInfo(), serverEntity.getHost(), serverEntity.getPort(), sniHostname);
         updateNotificationWithMessage(getString(R.string.connecting_to) + serverEntity.getServerInfo(), "");
@@ -1203,8 +1219,18 @@ public class FptnService extends VpnService {
                 preFetchedDnsServers
         );
         connection.setConfigureVpnIntent(launchMainActivityPendingIntent);
-        setActiveConnection(connection);
-        connection.start();
+        boolean canceled;
+        synchronized (connectionLock) {
+            canceled = Thread.currentThread().isInterrupted() || epoch != connectionEpoch;
+            if (!canceled) {
+                setActiveConnection(connection);
+                connection.start();
+            }
+        }
+        if (canceled) {
+            XLog.tag(TAG).i("Connection attempt canceled before start — discarding connection [id=%d]", connection.getConnectionId());
+            connection.shutdown();
+        }
     }
 
     private IpRoutingIndex loadIpRoutingIndex(boolean enabled, IpRoutingStore.ListId id) {
@@ -1364,14 +1390,16 @@ public class FptnService extends VpnService {
     }
 
     private void setActiveConnection(FptnConnection connection, boolean blockTraffic) {
-        FptnConnection oldConnection = activeConnection.getAndSet(connection);
-        if (oldConnection != null) {
-            XLog.tag(TAG).i("Tearing down previous connection [id=%d, blockTraffic=%b]",
-                    oldConnection.getConnectionId(), blockTraffic);
-            if (blockTraffic) {
-                raiseBlockingTun();
+        synchronized (connectionLock) {
+            FptnConnection oldConnection = activeConnection.getAndSet(connection);
+            if (oldConnection != null) {
+                XLog.tag(TAG).i("Tearing down previous connection [id=%d, blockTraffic=%b]",
+                        oldConnection.getConnectionId(), blockTraffic);
+                if (blockTraffic) {
+                    raiseBlockingTun();
+                }
+                oldConnection.shutdown();
             }
-            oldConnection.shutdown();
         }
     }
 
@@ -1442,6 +1470,15 @@ public class FptnService extends VpnService {
     }
 
     private void disconnect(PVNClientException exception, String disconnectReasonKey) {
+        synchronized (disconnectLock) {
+            disconnectLocked(exception, disconnectReasonKey);
+        }
+    }
+
+    private void disconnectLocked(PVNClientException exception, String disconnectReasonKey) {
+        synchronized (connectionLock) {
+            connectionEpoch++;
+        }
         final boolean hadSession = activeConnection.get() != null
                 || sessionEstablished
                 || restoringSession;
@@ -1525,39 +1562,47 @@ public class FptnService extends VpnService {
         if (needResetServer) {
             XLog.tag(TAG).i("DISCONNECT DEBUG: Resetting server in DB and SharedPreferences");
             try {
-                // WARNING: disconnect() may be called from the service's onDestroy(),
-                // which runs on the MAIN thread. Directly accessing Room on the main
-                // thread throws IllegalStateException: "Cannot access database on the main thread"
-                // on newer Android versions (13+/14+/16), causing a RuntimeException and app crash.
-                // Therefore, execute the database operation on a background thread and wait for it to finish.
-                final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-                final java.util.concurrent.atomic.AtomicReference<Exception> errorRef = new java.util.concurrent.atomic.AtomicReference<>();
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    // WARNING: disconnect() may be called from the service's onDestroy(),
+                    // which runs on the MAIN thread. Directly accessing Room on the main
+                    // thread throws IllegalStateException: "Cannot access database on the main thread"
+                    // on newer Android versions (13+/14+/16), causing a RuntimeException and app crash.
+                    // Therefore, execute the database operation on a background thread and wait for it to finish.
+                    final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+                    final java.util.concurrent.atomic.AtomicReference<Exception> errorRef = new java.util.concurrent.atomic.AtomicReference<>();
 
-                executorService.submit(() -> {
-                    try {
-                        appDatabase.serverDAO().resetSelected();
-                    } catch (Exception e) {
-                        errorRef.set(e);
-                    } finally {
-                        latch.countDown();
+                    executorService.submit(() -> {
+                        try {
+                            appDatabase.serverDAO().resetSelected();
+                        } catch (Exception e) {
+                            errorRef.set(e);
+                        } finally {
+                            latch.countDown();
+                        }
+                    });
+
+                    // Wait for the background database request to complete (with a timeout to avoid waiting indefinitely).
+                    // 300 ms is a good compromise: it is enough for the resetSelected() SQL query to complete on 99% of devices,
+                    // while the delay is barely noticeable to the user. If the database operation hasn't finished in time, that's fine;
+                    // the UI will display the server, which will be reset slightly later in the background.
+                    latch.await(300, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+                    SharedPrefUtils.saveLastSelectedServerId(this, Constants.SELECTED_SERVER_ID_AUTO);
+                    if (errorRef.get() != null) {
+                        XLog.tag(TAG).e("Failed to reset selected server: %s", errorRef.get().getMessage());
+                    } else {
+                        XLog.tag(TAG).i("DISCONNECT DEBUG: Reset completed successfully");
                     }
-                });
-
-                // Wait for the background database request to complete (with a timeout to avoid waiting indefinitely).
-                // 300 ms is a good compromise: it is enough for the resetSelected() SQL query to complete on 99% of devices,
-                // while the delay is barely noticeable to the user. If the database operation hasn't finished in time, that's fine;
-                // the UI will display the server, which will be reset slightly later in the background.
-                latch.await(300, java.util.concurrent.TimeUnit.MILLISECONDS);
-
-                SharedPrefUtils.saveLastSelectedServerId(this, Constants.SELECTED_SERVER_ID_AUTO);
-                if (errorRef.get() != null) {
-                    XLog.tag(TAG).e("Failed to reset selected server: %s", errorRef.get().getMessage());
                 } else {
+                    appDatabase.serverDAO().resetSelected();
+                    SharedPrefUtils.saveLastSelectedServerId(this, Constants.SELECTED_SERVER_ID_AUTO);
                     XLog.tag(TAG).i("DISCONNECT DEBUG: Reset completed successfully");
                 }
-            } catch (InterruptedException e) {
-                XLog.tag(TAG).e("Reset interrupted: %s", e.getMessage());
-                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                XLog.tag(TAG).e("Failed to reset selected server: %s", e.getMessage());
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
             }
         } else {
             XLog.tag(TAG).i("DISCONNECT DEBUG: Skipping server reset (preserving current selection)");

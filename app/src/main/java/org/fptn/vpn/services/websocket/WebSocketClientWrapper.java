@@ -38,10 +38,19 @@ import org.json.JSONObject;
 
 import lombok.Getter;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 public class WebSocketClientWrapper {
     private static final String DNS_URL = "/api/v1/dns";
     private static final String LOGIN_URL = "/api/v1/login";
     private static final int MAX_API_ATTEMPTS = 5;
+    private static final ExecutorService CLEANUP_EXECUTOR = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "fptn-ws-cleanup");
+        t.setDaemon(true);
+        return t;
+    });
 
     private final ServerEntity serverEntity;
 
@@ -58,12 +67,15 @@ public class WebSocketClientWrapper {
     private final SniSpoofingMode sniSpoofingMode;
     private final ConnectionStrategy connectionStrategy;
 
-    private NativeWebSocketClientImpl nativeWebSocketClient;
+    private volatile NativeWebSocketClientImpl nativeWebSocketClient;
     private String cachedAccessToken = null;
     private DnsServers cachedDnsServers = null;
+    private final Object startLock = new Object();
+    private final Object nativeClientLock = new Object();
+    private final AtomicBoolean cleanupScheduled = new AtomicBoolean(false);
 
     @Getter
-    private boolean shutdown = false;
+    private volatile boolean shutdown = false;
 
     public WebSocketClientWrapper(ServerEntity serverEntity,
                                   String tunAddressIPv4,
@@ -106,75 +118,103 @@ public class WebSocketClientWrapper {
     }
 
     public boolean isStarted() {
-        return nativeWebSocketClient != null && nativeWebSocketClient.isStarted();
+        NativeWebSocketClientImpl client = nativeWebSocketClient;
+        return client != null && client.isStarted();
     }
 
     public String getIPv4Address() {
-        return this.nativeWebSocketClient.getIPv4Address();
+        NativeWebSocketClientImpl client = nativeWebSocketClient;
+        return client != null ? client.getIPv4Address() : "";
     }
 
     public String getIPv6Address() {
-        return this.nativeWebSocketClient.getIPv6Address();
+        NativeWebSocketClientImpl client = nativeWebSocketClient;
+        return client != null ? client.getIPv6Address() : "";
     }
 
-    public synchronized void startWebSocket() throws PVNClientException, WebSocketAlreadyShutdownException {
-        if (isShutdown()) {
+    public void startWebSocket() throws PVNClientException, WebSocketAlreadyShutdownException {
+        synchronized (startLock) {
+            startWebSocketLocked();
+        }
+    }
+
+    private void startWebSocketLocked() throws PVNClientException, WebSocketAlreadyShutdownException {
+        if (isShutdown() || Thread.currentThread().isInterrupted()) {
             throw new WebSocketAlreadyShutdownException();
         }
         stopWebSocket();
+        if (isShutdown() || Thread.currentThread().isInterrupted()) {
+            throw new WebSocketAlreadyShutdownException();
+        }
 
         if (cachedAccessToken == null) {
             cachedAccessToken = getAccessToken();
         } else {
             XLog.tag(getTag()).d("Re-using cached access token (skipping login)");
         }
+        if (isShutdown() || Thread.currentThread().isInterrupted()) {
+            throw new WebSocketAlreadyShutdownException();
+        }
 
-        nativeWebSocketClient = new NativeWebSocketClientImpl(
-                serverEntity.getHost(),
-                serverEntity.getPort(),
-                tunAddressIPv4,
-                tunAddressIPv6,
-                cachedAccessToken,
-                serverEntity.getMd5ServerFingerprint(),
-                onOpenCallback,
-                onMessageReceivedCallback,
-                onFailureCallback,
-                onSocketOpenedCallback,
-                sniHostName,
-                censorshipStrategy,
-                sniSpoofingMode,
-                connectionStrategy
-        );
+        synchronized (nativeClientLock) {
+            if (isShutdown() || Thread.currentThread().isInterrupted()) {
+                throw new WebSocketAlreadyShutdownException();
+            }
+            nativeWebSocketClient = new NativeWebSocketClientImpl(
+                    serverEntity.getHost(),
+                    serverEntity.getPort(),
+                    tunAddressIPv4,
+                    tunAddressIPv6,
+                    cachedAccessToken,
+                    serverEntity.getMd5ServerFingerprint(),
+                    onOpenCallback,
+                    onMessageReceivedCallback,
+                    onFailureCallback,
+                    onSocketOpenedCallback,
+                    sniHostName,
+                    censorshipStrategy,
+                    sniSpoofingMode,
+                    connectionStrategy
+            );
 
-        XLog.tag(getTag()).d("WebSocket start dispatched [thread=" + Thread.currentThread().getId() + "]");
-        nativeWebSocketClient.start();
+            XLog.tag(getTag()).d("WebSocket start dispatched [thread=" + Thread.currentThread().getId() + "]");
+            nativeWebSocketClient.start();
+        }
     }
 
-    public synchronized void stopWebSocket() {
-        XLog.tag(getTag()).d("stopWebSocket called [thread=" + Thread.currentThread().getId() + "]");
-        if (nativeWebSocketClient != null) {
-            if (nativeWebSocketClient.isStarted()) {
-                XLog.tag(getTag()).i("Stopping active WebSocket [thread=" + Thread.currentThread().getId() + "]");
-                nativeWebSocketClient.stop();
+    public void stopWebSocket() {
+        synchronized (nativeClientLock) {
+            XLog.tag(getTag()).d("stopWebSocket called [thread=" + Thread.currentThread().getId() + "]");
+            if (nativeWebSocketClient != null) {
+                if (nativeWebSocketClient.isStarted()) {
+                    XLog.tag(getTag()).i("Stopping active WebSocket [thread=" + Thread.currentThread().getId() + "]");
+                    nativeWebSocketClient.stop();
+                }
+                XLog.tag(getTag()).i("Releasing WebSocket resources [thread=" + Thread.currentThread().getId() + "]");
+                nativeWebSocketClient.release();
+                nativeWebSocketClient = null;
             }
-            XLog.tag(getTag()).i("Releasing WebSocket resources [thread=" + Thread.currentThread().getId() + "]");
-            nativeWebSocketClient.release();
-            nativeWebSocketClient = null;
         }
     }
 
     public void send(byte[] bytes, long length) {
-        if (nativeWebSocketClient != null
-                && nativeWebSocketClient.isStarted()
+        NativeWebSocketClientImpl client = nativeWebSocketClient;
+        if (client != null
+                && client.isStarted()
                 && length > 0) {
-            nativeWebSocketClient.send(bytes, length);
+            client.send(bytes, length);
         }
         // silently drop otherwise (reconnecting/not ready) — no exception, no log spam
     }
 
-    public synchronized void shutdown() {
-        stopWebSocket();
+    public void shutdown() {
+        if (shutdown) {
+            return;
+        }
         shutdown = true;
+        if (cleanupScheduled.compareAndSet(false, true)) {
+            CLEANUP_EXECUTOR.execute(this::stopWebSocket);
+        }
     }
 
     public void invalidateAccessToken() {
@@ -193,6 +233,9 @@ public class WebSocketClientWrapper {
                 throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
             }
             NativeResponse response = nativeHttpsClient.Post(LOGIN_URL, requestBody, 6);
+            if (isShutdown() || Thread.currentThread().isInterrupted()) {
+                throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+            }
             if (response != null) {
                 if (response.code == 200) {
                     try {
@@ -222,6 +265,9 @@ public class WebSocketClientWrapper {
     }
 
     public DnsServers getDnsServers() throws PVNClientException {
+        if (isShutdown() || Thread.currentThread().isInterrupted()) {
+            throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+        }
         if (cachedDnsServers != null) {
             XLog.tag(getTag()).d("Re-using cached DNS servers (skipping /api/v1/dns request)");
             return cachedDnsServers;
@@ -231,6 +277,9 @@ public class WebSocketClientWrapper {
                 throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
             }
             NativeResponse response = nativeHttpsClient.Get(DNS_URL, 6);
+            if (isShutdown() || Thread.currentThread().isInterrupted()) {
+                throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+            }
             if (response != null && response.code == 200) {
                 DnsServers dnsServers = new Gson().fromJson(response.body, DnsServers.class);
                 XLog.tag(getTag()).i("DNS servers received: %s", dnsServers.toString());
