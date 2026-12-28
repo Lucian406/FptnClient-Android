@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -49,8 +50,8 @@ data class ServerRowFocusWiring(
  * Compose port of `ServerEntityAdapter`'s row (`home_list_recycler_server_item.xml`): a real
  * server gets a flag emoji, name, an optional censored icon, and (once pinged) a ping line below
  * (colored emoji + "Nms", "---  ---  ---" for unreachable) — two lines tall. The "Auto"
- * pseudo-server has no second line, so its logo and label are enlarged instead, making its single
- * line match a pinged real server's total two-line height rather than leaving dead space below.
+ * pseudo-server has no second line and uses the same compact logo and label sizing as a real
+ * server's first line.
  *
  * `onSelect` and `onFavoriteToggle` turn parts of the row into independent focusables: on TV the
  * D-pad must reach BOTH the name area (select) and the star (favorite toggle), so they are kept
@@ -92,18 +93,18 @@ fun ServerRow(
                             .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(modifier = Modifier.size(width = 40.dp, height = 62.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(width = 32.dp, height = 38.dp), contentAlignment = Alignment.Center) {
                             Image(
                                 painter = painterResource(R.drawable.ic_logo),
                                 contentDescription = null,
                                 colorFilter = ColorFilter.tint(Primary),
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(32.dp),
                             )
                         }
                         Text(
                             text = server.name,
                             color = Primary,
-                            fontSize = 22.sp,
+                            fontSize = 16.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -116,6 +117,7 @@ fun ServerRow(
                 Row(
                     modifier = Modifier
                         .weight(1f)
+                        .then(if (showFlags) Modifier.heightIn(min = 38.dp) else Modifier)
                         .tvFocusHighlight(cornerRadius = 12.dp)
                         .nameFocusWiring(wiring)
                         .then(if (onSelect != null) Modifier.clickable { onSelect() } else Modifier),
@@ -142,8 +144,8 @@ fun ServerRow(
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(Primary),
                             modifier = Modifier
-                                .padding(start = 4.dp, end = 20.dp)
-                                .size(40.dp),
+                                .padding(start = 4.dp)
+                                .size(24.dp),
                         )
                     }
                 }

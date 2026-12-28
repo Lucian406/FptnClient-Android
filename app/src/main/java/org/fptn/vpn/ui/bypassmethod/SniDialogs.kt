@@ -48,12 +48,12 @@ private const val MIN_SNI_SUGGESTION_LENGTH = 3
 
 /**
  * Material3 AlertDialog pads its content by 24dp on every side, so the text slot is 48dp
- * narrower than the dialog surface. The dropdown extends back into that padding and stops
- * 2dp short of the surface edge — the same margin the old screen - 20dp width produced in
- * portrait.
+ * narrower than the dialog surface. The dropdown extends back into that padding but stops
+ * 12dp short of the surface edge, leaving visible breathing room instead of touching the
+ * dialog border.
  */
 private const val DIALOG_CONTENT_PADDING_DP = 24
-private const val DROPDOWN_SURFACE_MARGIN_DP = 2
+private const val DROPDOWN_SURFACE_MARGIN_DP = 12
 private const val DROPDOWN_SURFACE_EXTENSION_DP =
     (DIALOG_CONTENT_PADDING_DP - DROPDOWN_SURFACE_MARGIN_DP) * 2
 
@@ -81,9 +81,9 @@ fun AutoSelectSniDialog(
     AlertDialog(
         // Phones: widen the dialog beyond the platform default width (~280dp), which
         // squeezes the ServerDropdown anchor and truncates server names ("United
-        // Kingdom-Premium" barely fits) — the surface then spans the screen minus 8dp
+        // Kingdom-Premium" barely fits) — the surface then spans the screen minus 4dp
         // per side. TV keeps today's platform width and margins.
-        modifier = if (isTv) Modifier else Modifier.padding(horizontal = 8.dp),
+        modifier = if (isTv) Modifier else Modifier.padding(horizontal = 4.dp),
         properties = DialogProperties(usePlatformDefaultWidth = isTv),
         onDismissRequest = onCancel,
 
@@ -98,8 +98,9 @@ fun AutoSelectSniDialog(
                     // DialogMaxWidth (560dp), so on wide screens (landscape phones, tablets)
                     // a screen-based width overflowed the surface and got clipped. The
                     // requiredWidth extends the anchor into the 24dp content padding on both
-                    // sides, and TopCenter keeps it symmetric inside the surface. The open
-                    // popup mirrors the anchor's width and position (see ServerDropdown).
+                    // sides, leaving a 12dp margin to the surface edge; TopCenter keeps it
+                    // symmetric inside the surface. The open popup mirrors the anchor's width
+                    // and position (see ServerDropdown).
                     // TV: null → the platform-width dialog keeps the plain anchor width.
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
