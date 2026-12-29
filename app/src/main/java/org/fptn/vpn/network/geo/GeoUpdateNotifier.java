@@ -40,6 +40,7 @@ import org.fptn.vpn.network.geo.GeoDataStore.UpdateSummary;
 import org.fptn.vpn.ui.MainActivity;
 import org.fptn.vpn.utils.AppLocaleUtils;
 import org.fptn.vpn.utils.NotificationUtils;
+import org.fptn.vpn.utils.SharedPrefUtils;
 
 /** Posts a notification after an automatic geo database update. */
 public final class GeoUpdateNotifier {
@@ -73,6 +74,7 @@ public final class GeoUpdateNotifier {
             postNotification(app, success, errorCode);
             lastNotificationSuccess = success;
             lastNotificationErrorCode = errorCode;
+            SharedPrefUtils.saveLastGeoUpdateNotification(app, success, errorCode);
             XLog.tag(TAG).i("Auto-update notification posted [success=%b]", success);
         } catch (RuntimeException e) {
             XLog.tag(TAG).w("Failed to post auto-update notification: %s", e.getMessage());
@@ -82,6 +84,11 @@ public final class GeoUpdateNotifier {
     public static void refreshForLanguageChange(Context context) {
         Context app = context.getApplicationContext();
         Boolean success = lastNotificationSuccess;
+        String errorCode = lastNotificationErrorCode;
+        if (success == null && SharedPrefUtils.hasLastGeoUpdateNotification(app)) {
+            success = SharedPrefUtils.getLastGeoUpdateSuccess(app);
+            errorCode = SharedPrefUtils.getLastGeoUpdateErrorCode(app);
+        }
         if (success == null || !canNotify(app)) {
             return;
         }
@@ -89,7 +96,7 @@ public final class GeoUpdateNotifier {
             return;
         }
         try {
-            postNotification(app, success, lastNotificationErrorCode);
+            postNotification(app, success, errorCode);
         } catch (RuntimeException e) {
             XLog.tag(TAG).w("Failed to refresh auto-update notification: %s", e.getMessage());
         }

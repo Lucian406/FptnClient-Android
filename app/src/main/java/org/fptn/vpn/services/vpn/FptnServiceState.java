@@ -35,6 +35,7 @@ public class FptnServiceState {
     private final PVNClientException exception;
     private final String serverInfo;
     private final String disconnectReason;
+    private final String disconnectReasonKey;
 
     // Written out explicitly (instead of relying on Lombok's @Data) for the subset of
     // accessors Compose screens need: Kotlin's Java-interop stub generation runs before the

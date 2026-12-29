@@ -77,12 +77,18 @@ public class NetworkUtils {
         NetworkRequest.Builder builder = new NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
                 .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
                 .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH)
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                builder.removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED);
+            } catch (IllegalArgumentException e) {
+                XLog.tag(TAG).d("NOT_BANDWIDTH_CONSTRAINED unsupported on this platform: %s", e.getMessage());
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             builder.addTransportType(NetworkCapabilities.TRANSPORT_LOWPAN);
         }
@@ -99,26 +105,46 @@ public class NetworkUtils {
     }
 
     public static NetworkType getNetworkType(NetworkCapabilities capabilities) {
-        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+        if (hasTransport(capabilities, NetworkCapabilities.TRANSPORT_WIFI)) {
             return NetworkType.WIFI;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                && hasTransport(capabilities, NetworkCapabilities.TRANSPORT_SATELLITE)) {
             return NetworkType.SATELLITE;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+        }
+        if (hasTransport(capabilities, NetworkCapabilities.TRANSPORT_CELLULAR)) {
             return NetworkType.CELLULAR;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_USB)) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && hasTransport(capabilities, NetworkCapabilities.TRANSPORT_USB)) {
             return NetworkType.USB;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+        }
+        if (hasTransport(capabilities, NetworkCapabilities.TRANSPORT_ETHERNET)) {
             return NetworkType.ETHERNET;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) {
+        }
+        if (hasTransport(capabilities, NetworkCapabilities.TRANSPORT_BLUETOOTH)) {
             return NetworkType.BLUETOOTH;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_LOWPAN)) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+                && hasTransport(capabilities, NetworkCapabilities.TRANSPORT_LOWPAN)) {
             return NetworkType.LOWPAN;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE)) {
+        }
+        if (hasTransport(capabilities, NetworkCapabilities.TRANSPORT_WIFI_AWARE)) {
             return NetworkType.WIFI_AWARE;
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_THREAD)) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                && hasTransport(capabilities, NetworkCapabilities.TRANSPORT_THREAD)) {
             return NetworkType.THREAD;
-        } else {
-            return NetworkType.UNKNOWN;
+        }
+        return NetworkType.UNKNOWN;
+    }
+
+    private static boolean hasTransport(NetworkCapabilities capabilities, int transportType) {
+        try {
+            return capabilities.hasTransport(transportType);
+        } catch (IllegalArgumentException e) {
+            // Older platforms reject transport types introduced in newer API levels.
+            return false;
         }
     }
 

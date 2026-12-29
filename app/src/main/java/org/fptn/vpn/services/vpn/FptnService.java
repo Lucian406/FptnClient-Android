@@ -132,6 +132,8 @@ public class FptnService extends VpnService {
     public static final String DISCONNECT_REASON_CLOSED_UNEXPECTEDLY = "reason:closed_unexpectedly";
     public static final String DISCONNECT_REASON_UNEXPECTED_ERROR = "reason:unexpected_error";
     public static final String DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED = "reason:network_change_blocked";
+    public static final String DISCONNECT_REASON_VPN_CONFLICT = "reason:vpn_conflict";
+    public static final String DISCONNECT_REASON_VPN_REVOKED = "reason:vpn_revoked";
 
     private ParcelFileDescriptor blockingTun;
     private volatile boolean sessionEstablished = false;
@@ -188,6 +190,9 @@ public class FptnService extends VpnService {
     private ConnectivityManager.NetworkCallback networkCallback;
     private ConnectivityManager connectivityManager;
     private volatile String pendingRevokeReason = null;
+    private static volatile NotificationText lastErrorNotificationText;
+    private static final String ERROR_DESCRIPTOR_RESOURCE_PREFIX = "res:";
+    private static final String ERROR_DESCRIPTOR_RAW_PREFIX = "raw:";
     private volatile Context localizedContext;
     private volatile NotificationContent currentNotificationContent;
     private volatile NotificationText currentErrorNotificationText;
@@ -283,7 +288,7 @@ public class FptnService extends VpnService {
             return;
         }
         XLog.tag(TAG).w("DISCONNECT REASON: silent disconnect requested [connectionId=%d] — TUN gone or foreign VPN detected", senderConnectionId);
-        disconnectExecutor.submit(() -> disconnect(null, getString(R.string.disconnect_reason_vpn_conflict)));
+        disconnectExecutor.submit(() -> disconnect(null, DISCONNECT_REASON_VPN_CONFLICT));
     }
 
     public void sendExceptionToService(PVNClientException exception, int senderConnectionId) {
@@ -429,16 +434,67 @@ public class FptnService extends VpnService {
         context.startService(intent);
     }
 
-    public static void refreshForLanguageChange() {
+    public static void refreshForLanguageChange(Context context) {
         FptnService service = instance;
-        if (service == null) {
+        if (service != null) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                service.refreshLocalizedNotification();
+            } else {
+                new Handler(Looper.getMainLooper()).post(service::refreshLocalizedNotification);
+            }
             return;
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            service.refreshLocalizedNotification();
-        } else {
-            new Handler(Looper.getMainLooper()).post(service::refreshLocalizedNotification);
+        Context app = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() -> refreshStaleNotifications(app));
+    }
+
+    private static void refreshStaleNotifications(Context app) {
+        if (NotificationUtils.isNotificationActive(app, Constants.ERROR_CONNECTED_NOTIFICATION_ID)) {
+            NotificationText errorText = lastErrorNotificationText;
+            if (errorText == null) {
+                errorText = loadPersistedErrorNotificationText(app);
+            }
+            if (errorText != null) {
+                notifyErrorNotification(
+                        AppLocaleUtils.localizedContext(app),
+                        errorText,
+                        createReconnectPendingIntent(app));
+            }
         }
+        if (NotificationUtils.isNotificationActive(app, Constants.INFO_NOTIFICATION_NOTIFICATION_ID)) {
+            notifyReconnectionFailedNotification(
+                    AppLocaleUtils.localizedContext(app),
+                    createLaunchMainActivityPendingIntent(app));
+        }
+    }
+
+    private static NotificationText loadPersistedErrorNotificationText(Context app) {
+        String descriptor = SharedPrefUtils.getLastErrorNotificationDescriptor(app);
+        if (descriptor == null) {
+            return null;
+        }
+        if (descriptor.startsWith(ERROR_DESCRIPTOR_RESOURCE_PREFIX)) {
+            String resourceName = descriptor.substring(ERROR_DESCRIPTOR_RESOURCE_PREFIX.length());
+            return context -> getStringResourceByName(context, resourceName);
+        }
+        if (descriptor.startsWith(ERROR_DESCRIPTOR_RAW_PREFIX)) {
+            String rawMessage = descriptor.substring(ERROR_DESCRIPTOR_RAW_PREFIX.length());
+            return context -> rawMessage;
+        }
+        return null;
+    }
+
+    private static PendingIntent createLaunchMainActivityPendingIntent(Context context) {
+        return PendingIntent.getActivity(context, 0,
+                new Intent(context, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent createReconnectPendingIntent(Context context) {
+        return PendingIntent.getService(context, 0,
+                new Intent(context, FptnService.class)
+                        .setAction(FptnService.ACTION_CONNECT),
+                PendingIntent.FLAG_IMMUTABLE);
     }
 
     @Override
@@ -522,9 +578,7 @@ public class FptnService extends VpnService {
         appDatabase = AppDatabase.getInstance(this);
 
         // pending intent for open MainActivity on tap
-        launchMainActivityPendingIntent = PendingIntent.getActivity(this, 0,
-                new Intent(this, MainActivity.class),
-                PendingIntent.FLAG_IMMUTABLE);
+        launchMainActivityPendingIntent = createLaunchMainActivityPendingIntent(this);
 
         // pending intent for disconnect button in connected notification
         disconnectPendingIntent = PendingIntent.getService(this, 0,
@@ -533,10 +587,7 @@ public class FptnService extends VpnService {
                 PendingIntent.FLAG_IMMUTABLE);
 
         // pending intent for reconnect button in error notification
-        reconnectPendingIntent = PendingIntent.getService(this, 0,
-                new Intent(this, FptnService.class)
-                        .setAction(FptnService.ACTION_CONNECT),
-                PendingIntent.FLAG_IMMUTABLE);
+        reconnectPendingIntent = createReconnectPendingIntent(this);
 
         connectivityManager = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
 
@@ -673,7 +724,7 @@ public class FptnService extends VpnService {
     @Override
     public void onRevoke() {
         XLog.tag(TAG).i("VPN permission revoked — another VPN took over, disconnecting");
-        pendingRevokeReason = getString(R.string.disconnect_reason_vpn_revoked);
+        pendingRevokeReason = DISCONNECT_REASON_VPN_REVOKED;
         disconnectExecutor.submit(() -> disconnect(null, pendingRevokeReason));
     }
 
@@ -690,7 +741,8 @@ public class FptnService extends VpnService {
         if (pendingRevokeReason != null) {
             serviceStateMutableLiveData.setValue(FptnServiceState.builder()
                     .connectionState(ConnectionState.DISCONNECTED)
-                    .disconnectReason(pendingRevokeReason)
+                    .disconnectReason(resolveDisconnectReason(this, pendingRevokeReason))
+                    .disconnectReasonKey(pendingRevokeReason)
                     .build());
         }
 
@@ -977,6 +1029,8 @@ public class FptnService extends VpnService {
 
                 NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 notificationManager.cancel(Constants.ERROR_CONNECTED_NOTIFICATION_ID);
+                SharedPrefUtils.clearLastErrorNotificationDescriptor(this);
+                lastErrorNotificationText = null;
 
                 String sniHostname = SharedPrefUtils.getSniHostname(getApplicationContext());
                 BypassCensorshipMethod bypassCensorshipMethod = SharedPrefUtils.getBypassCensorshipMethod(this);
@@ -1134,10 +1188,16 @@ public class FptnService extends VpnService {
     }
 
     private void setConnectionState(ConnectionState connectionState, PVNClientException exception, String disconnectReason) {
+        setConnectionState(connectionState, exception, disconnectReason, null);
+    }
+
+    private void setConnectionState(ConnectionState connectionState, PVNClientException exception,
+                                    String disconnectReason, String disconnectReasonKey) {
         serviceStateMutableLiveData.postValue(FptnServiceState.builder()
                 .connectionState(connectionState)
                 .exception(exception)
                 .disconnectReason(disconnectReason)
+                .disconnectReasonKey(disconnectReasonKey)
                 .build());
     }
 
@@ -1554,13 +1614,15 @@ public class FptnService extends VpnService {
         disconnect(exception, null);
     }
 
-    private static String resolveDisconnectReason(Context context, String key) {
+    public static String resolveDisconnectReason(Context context, String key) {
         if (key == null) return null;
         switch (key) {
             case DISCONNECT_REASON_SYSTEM_REVOKED:    return context.getString(R.string.disconnect_reason_system_revoked);
             case DISCONNECT_REASON_CLOSED_UNEXPECTEDLY: return context.getString(R.string.disconnect_reason_closed_unexpectedly);
             case DISCONNECT_REASON_UNEXPECTED_ERROR:  return context.getString(R.string.disconnect_reason_unexpected_error);
             case DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED: return context.getString(R.string.disconnect_reason_network_change_blocked);
+            case DISCONNECT_REASON_VPN_CONFLICT: return context.getString(R.string.disconnect_reason_vpn_conflict);
+            case DISCONNECT_REASON_VPN_REVOKED: return context.getString(R.string.disconnect_reason_vpn_revoked);
             default: return key;
         }
     }
@@ -1620,10 +1682,13 @@ public class FptnService extends VpnService {
         if (exception != null) {
             if (exception.errorCode != ErrorCode.UNKNOWN_ERROR) {
                 String errorCodeValue = exception.errorCode.getValue();
+                SharedPrefUtils.saveLastErrorNotificationDescriptor(this, ERROR_DESCRIPTOR_RESOURCE_PREFIX + errorCodeValue);
                 errorText = getStringResourceByName(this, errorCodeValue);
                 errorNotificationText = context -> getStringResourceByName(context, errorCodeValue);
             } else {
                 String exceptionMessage = exception.errorMessage;
+                SharedPrefUtils.saveLastErrorNotificationDescriptor(this,
+                        exceptionMessage != null ? ERROR_DESCRIPTOR_RAW_PREFIX + exceptionMessage : null);
                 errorText = exceptionMessage;
                 errorNotificationText = context -> exceptionMessage;
             }
@@ -1730,7 +1795,7 @@ public class FptnService extends VpnService {
         }
 
         // NOW update the UI with the state. The database and SharedPreferences are already cleared!
-        setConnectionState(finalState, exception, disconnectReason);
+        setConnectionState(finalState, exception, disconnectReason, disconnectReasonKey);
 
         // Reset the session flag AT THE VERY END so that raiseBlockingTun() above can complete.
         // This also prevents the server from being reset in the database again if disconnect() is called repeatedly
@@ -1799,24 +1864,31 @@ public class FptnService extends VpnService {
     }
 
     private void showReconnectionFailedNotification() {
-        Context context = getLocalizedContext();
+        notifyReconnectionFailedNotification(getLocalizedContext(), launchMainActivityPendingIntent);
+    }
+
+    private static void notifyReconnectionFailedNotification(Context context, PendingIntent launchIntent) {
         Notification notification = new Notification.Builder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentTitle(context.getString(R.string.reconnecting_failed))
-                .setContentIntent(launchMainActivityPendingIntent)
+                .setContentIntent(launchIntent)
                 .setAutoCancel(true) // if you tap on notification - opens activity and notification dismissed
                 .build();
 
-        NotificationManager notificationManager = (NotificationManager) getSystemService(
+        NotificationManager notificationManager = (NotificationManager) context.getSystemService(
                 NOTIFICATION_SERVICE);
         notificationManager.notify(Constants.INFO_NOTIFICATION_NOTIFICATION_ID, notification);
     }
 
     private void showErrorNotification(NotificationText messageText) {
         currentErrorNotificationText = messageText;
-        Context context = getLocalizedContext();
-        Notification.Action actionDisconnect = new Notification.Action.Builder(null, context.getString(R.string.reconnect_action), reconnectPendingIntent)
+        lastErrorNotificationText = messageText;
+        notifyErrorNotification(getLocalizedContext(), messageText, reconnectPendingIntent);
+    }
+
+    private static void notifyErrorNotification(Context context, NotificationText messageText, PendingIntent reconnectIntent) {
+        Notification.Action actionDisconnect = new Notification.Action.Builder(null, context.getString(R.string.reconnect_action), reconnectIntent)
                 .build();
         Notification notification = new Notification.Builder(context, Constants.ERROR_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
@@ -1824,11 +1896,11 @@ public class FptnService extends VpnService {
                 .setContentTitle(context.getString(R.string.error))
                 .setContentText(messageText.resolve(context))
                 .setAutoCancel(true) // if you tap on notification - opens activity and notification dismissed
-                .setContentIntent(launchMainActivityPendingIntent)
+                .setContentIntent(createLaunchMainActivityPendingIntent(context))
                 .addAction(actionDisconnect)
                 .build();
 
-        NotificationManager notificationManager = (NotificationManager) getSystemService(
+        NotificationManager notificationManager = (NotificationManager) context.getSystemService(
                 NOTIFICATION_SERVICE);
         notificationManager.notify(Constants.ERROR_CONNECTED_NOTIFICATION_ID, notification);
     }

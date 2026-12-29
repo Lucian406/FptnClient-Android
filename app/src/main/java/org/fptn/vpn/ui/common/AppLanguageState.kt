@@ -15,6 +15,7 @@ import androidx.core.os.LocaleListCompat
 import org.fptn.vpn.enums.AppLanguage
 import org.fptn.vpn.utils.NotificationUtils
 import org.fptn.vpn.utils.SharedPrefUtils
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Global app language state, mirroring [org.fptn.vpn.ui.theme.FontScaleState] and
@@ -27,6 +28,16 @@ import org.fptn.vpn.utils.SharedPrefUtils
 object AppLanguageState {
     var language: AppLanguage by mutableStateOf(AppLanguage.SYSTEM)
         private set
+
+    private val languageChangeListeners = CopyOnWriteArraySet<Runnable>()
+
+    fun addLanguageChangeListener(listener: Runnable) {
+        languageChangeListeners.add(listener)
+    }
+
+    fun removeLanguageChangeListener(listener: Runnable) {
+        languageChangeListeners.remove(listener)
+    }
 
     fun load(context: Context) {
         val saved = SharedPrefUtils.getAppLanguage(context)
@@ -59,6 +70,7 @@ object AppLanguageState {
             AppCompatDelegate.setApplicationLocales(value.toLocaleListCompat())
         }
         NotificationUtils.refreshNotificationsForLanguageChange(context)
+        languageChangeListeners.forEach { it.run() }
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)

@@ -141,8 +141,8 @@ public class SniCheckerService extends Service {
 
     private volatile boolean destroyed = false;
     private volatile Context localizedContext;
-    private volatile Boolean lastResultFound;
-    private volatile String lastResultSni;
+    private static volatile Boolean lastResultFound;
+    private static volatile String lastResultSni;
 
     /* Just in case we need to bind! */
     public static void bindService(Context context, ServiceConnection connection) {
@@ -165,16 +165,42 @@ public class SniCheckerService extends Service {
     }
     /* JUST in case END */
 
-    public static void refreshForLanguageChange() {
+    public static void refreshForLanguageChange(Context context) {
         SniCheckerService service = instance;
-        if (service == null) {
+        if (service != null) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                service.refreshLocalizedNotification();
+            } else {
+                new Handler(Looper.getMainLooper()).post(service::refreshLocalizedNotification);
+            }
             return;
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            service.refreshLocalizedNotification();
-        } else {
-            new Handler(Looper.getMainLooper()).post(service::refreshLocalizedNotification);
-        }
+        Context app = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            Boolean found = lastResultFound;
+            String sni = lastResultSni;
+            if (found == null && SharedPrefUtils.hasLastSniResultNotification(app)) {
+                found = SharedPrefUtils.getLastSniResultFound(app);
+                sni = SharedPrefUtils.getLastSniResultSni(app);
+            }
+            if (found == null
+                    || !NotificationUtils.isNotificationActive(app, Constants.SNI_CHECKER_NOTIFICATION_ID)) {
+                return;
+            }
+            Notification notification = buildResultNotification(
+                    AppLocaleUtils.localizedContext(app),
+                    found,
+                    sni,
+                    createLaunchActivityPendingIntent(app));
+            NotificationManager notificationManager = (NotificationManager) app.getSystemService(NOTIFICATION_SERVICE);
+            notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
+        });
+    }
+
+    private static PendingIntent createLaunchActivityPendingIntent(Context context) {
+        return PendingIntent.getActivity(context, 0,
+                MainActivity.intentForRoute(context, AppRoute.BYPASS_METHODS),
+                PendingIntent.FLAG_IMMUTABLE);
     }
 
     @Override
@@ -203,7 +229,8 @@ public class SniCheckerService extends Service {
             updateNotificationPaused();
         } else if (lastResultFound != null
                 && NotificationUtils.isNotificationActive(this, Constants.SNI_CHECKER_NOTIFICATION_ID)) {
-            Notification notification = buildResultNotification(lastResultFound, lastResultSni);
+            Notification notification = buildResultNotification(
+                    getLocalizedContext(), lastResultFound, lastResultSni, launchActivityPendingIntent);
             NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
         }
@@ -219,9 +246,7 @@ public class SniCheckerService extends Service {
         NotificationUtils.configureNotificationChannels(this);
 
         // Pending Intent for launch byPassMethodActivity when notification tapped
-        launchActivityPendingIntent = PendingIntent.getActivity(this, 0,
-                MainActivity.intentForRoute(this, AppRoute.BYPASS_METHODS),
-                PendingIntent.FLAG_IMMUTABLE);
+        launchActivityPendingIntent = createLaunchActivityPendingIntent(this);
 
         // Pending Intent to stop sni checking from notification
         stopPendingIntent = PendingIntent.getService(this, 0,
@@ -336,6 +361,7 @@ public class SniCheckerService extends Service {
 
                 lastResultFound = null;
                 lastResultSni = null;
+                SharedPrefUtils.clearLastSniResultNotification(this);
                 startForegroundWithNotification(getString(R.string.sni_searching_title));
                 XLog.tag(TAG).i("SNI check started");
 
@@ -626,14 +652,16 @@ public class SniCheckerService extends Service {
         String sni = found ? foundedSni : null;
         lastResultFound = found;
         lastResultSni = sni;
-        Notification notification = buildResultNotification(found, sni);
+        SharedPrefUtils.saveLastSniResultNotification(this, found, sni);
+        Notification notification = buildResultNotification(
+                getLocalizedContext(), found, sni, launchActivityPendingIntent);
         NotificationManager notificationManager = (NotificationManager) getSystemService(
                 NOTIFICATION_SERVICE);
         notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
     }
 
-    private Notification buildResultNotification(boolean found, String sni) {
-        Context context = getLocalizedContext();
+    private static Notification buildResultNotification(Context context, boolean found, String sni,
+                                                         PendingIntent launchIntent) {
         String title = context.getString(found ? R.string.sni_found_title : R.string.sni_not_found_title);
         String message = found
                 ? context.getString(R.string.sni_found_message) + sni
@@ -644,7 +672,7 @@ public class SniCheckerService extends Service {
                 .setContentTitle(title)
                 .setContentText(message)
                 .setAutoCancel(true) // if you tap on notification - opens activity and notification dismissed
-                .setContentIntent(launchActivityPendingIntent)
+                .setContentIntent(launchIntent)
                 .setActions()
                 .build();
     }

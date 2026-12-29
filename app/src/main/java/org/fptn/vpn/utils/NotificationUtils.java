@@ -81,8 +81,8 @@ public class NotificationUtils {
 
     public static void refreshNotificationsForLanguageChange(Context context) {
         updateNotificationChannelNames(context);
-        FptnService.refreshForLanguageChange();
-        SniCheckerService.refreshForLanguageChange();
+        FptnService.refreshForLanguageChange(context);
+        SniCheckerService.refreshForLanguageChange(context);
         GeoUpdateNotifier.refreshForLanguageChange(context);
     }
 

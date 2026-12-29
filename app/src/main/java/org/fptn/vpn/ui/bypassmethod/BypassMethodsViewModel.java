@@ -44,6 +44,7 @@ import org.fptn.vpn.services.snichecker.SniCheckerServiceState;
 import org.fptn.vpn.services.snichecker.SniImportError;
 import org.fptn.vpn.services.snichecker.SniStore;
 import org.fptn.vpn.ui.home.HomeActivityViewModel;
+import org.fptn.vpn.utils.AppLocaleUtils;
 import org.fptn.vpn.utils.SharedPrefUtils;
 import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
@@ -173,7 +174,7 @@ public class BypassMethodsViewModel extends AndroidViewModel {
     }
 
     public void resetToDefault() {
-        setNewSni(getApplication().getString(R.string.default_sni));
+        setNewSni(AppLocaleUtils.localizedContext(getApplication()).getString(R.string.default_sni));
     }
 
     public void setBypassMethod(BypassCensorshipMethod bypassMethod) {

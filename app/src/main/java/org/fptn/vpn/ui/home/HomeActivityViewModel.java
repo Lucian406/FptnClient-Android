@@ -42,7 +42,9 @@ import org.fptn.vpn.enums.ConnectionState;
 import org.fptn.vpn.enums.NetworkType;
 import org.fptn.vpn.services.vpn.FptnService;
 import org.fptn.vpn.services.vpn.FptnServiceState;
+import org.fptn.vpn.ui.common.AppLanguageState;
 
+import org.fptn.vpn.utils.AppLocaleUtils;
 import org.fptn.vpn.utils.NetworkUtils;
 import org.fptn.vpn.utils.SharedPrefUtils;
 import org.fptn.vpn.utils.TimeUtils;
@@ -80,7 +82,7 @@ public class HomeActivityViewModel extends AndroidViewModel {
     @Getter
     private final MutableLiveData<String> errorTextLiveData = new MutableLiveData<>("");
     @Getter
-    private final MutableLiveData<String> statusTextLiveData = new MutableLiveData<>(getApplication().getString(R.string.disconnected));
+    private final MutableLiveData<String> statusTextLiveData = new MutableLiveData<>();
     @Getter
     private final MutableLiveData<List<ServerEntity>> serverDtoListLiveData = new MutableLiveData<>(List.of());
     @Getter
@@ -143,6 +145,9 @@ public class HomeActivityViewModel extends AndroidViewModel {
 
     // observers
     private final Observer<FptnServiceState> serviceStateObserver;
+    private volatile FptnServiceState lastServiceState = FptnServiceState.INITIAL;
+    private volatile PVNClientException lastException;
+    private final Runnable languageChangeListener = this::refreshLocalizedTexts;
 
     // Observers registered on the currently bound FptnService's LiveData by subscribeService();
     // kept here so unsubscribe() can remove them instead of leaking a new set on every rebind.
@@ -173,6 +178,7 @@ public class HomeActivityViewModel extends AndroidViewModel {
     public HomeActivityViewModel(@NonNull Application application) {
         super(application);
 
+        statusTextLiveData.setValue(localizedContext().getString(R.string.disconnected));
         connectivityManager = (ConnectivityManager) application.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (connectivityManager != null) {
             lastDefaultNetwork = connectivityManager.getActiveNetwork();
@@ -184,26 +190,16 @@ public class HomeActivityViewModel extends AndroidViewModel {
 
         serviceStateObserver = fptnServiceState -> {
             if (fptnServiceState != null) {
+                lastServiceState = fptnServiceState;
+                lastException = fptnServiceState.getException();
                 ConnectionState connectionState = fptnServiceState.getConnectionState();
-                switch (connectionState) {
-                    case DISCONNECTED -> {
-                        String reason = fptnServiceState.getDisconnectReason();
-                        String label = (reason != null && !reason.isEmpty())
-                                ? reason
-                                : getApplication().getString(R.string.disconnected);
-                        statusTextLiveData.postValue(label);
-                        resetErrorMessage();
-                        refreshServerListFromDB();
-                    }
-                    case WAITING_FOR_NETWORK ->
-                            statusTextLiveData.postValue(getApplication().getString(R.string.waiting_for_network));
-                    case CONNECTING ->
-                            statusTextLiveData.postValue(getApplication().getString(R.string.connecting));
-                    case CONNECTED ->
-                            statusTextLiveData.postValue(getApplication().getString(R.string.connected));
-                    case BLOCKED ->
-                            statusTextLiveData.postValue(getApplication().getString(R.string.kill_switch_blocked));
-                    case RECONNECTING -> {} // text comes from exception below
+                String label = resolveStatusText(fptnServiceState);
+                if (label != null) {
+                    statusTextLiveData.postValue(label);
+                }
+                if (connectionState == ConnectionState.DISCONNECTED) {
+                    resetErrorMessage();
+                    refreshServerListFromDB();
                 }
 
                 PVNClientException exception = fptnServiceState.getException();
@@ -213,6 +209,51 @@ public class HomeActivityViewModel extends AndroidViewModel {
             }
         };
         serviceStateMutableLiveData.observeForever(serviceStateObserver);
+        AppLanguageState.INSTANCE.addLanguageChangeListener(languageChangeListener);
+    }
+
+    private Context localizedContext() {
+        return AppLocaleUtils.localizedContext(getApplication());
+    }
+
+    private String resolveStatusText(FptnServiceState state) {
+        Context context = localizedContext();
+        return switch (state.getConnectionState()) {
+            case DISCONNECTED -> {
+                String reason = resolveDisconnectReasonText(state);
+                yield (reason != null && !reason.isEmpty())
+                        ? reason
+                        : context.getString(R.string.disconnected);
+            }
+            case WAITING_FOR_NETWORK -> context.getString(R.string.waiting_for_network);
+            case CONNECTING -> context.getString(R.string.connecting);
+            case CONNECTED -> context.getString(R.string.connected);
+            case BLOCKED -> context.getString(R.string.kill_switch_blocked);
+            case RECONNECTING -> null;
+        };
+    }
+
+    private String resolveDisconnectReasonText(FptnServiceState state) {
+        String key = state.getDisconnectReasonKey();
+        if (key != null && !key.isEmpty()) {
+            return FptnService.resolveDisconnectReason(localizedContext(), key);
+        }
+        return state.getDisconnectReason();
+    }
+
+    private void refreshLocalizedTexts() {
+        FptnServiceState state = lastServiceState;
+        if (state == null) {
+            return;
+        }
+        String label = resolveStatusText(state);
+        PVNClientException exception = lastException;
+        if (exception != null && state.getConnectionState() != ConnectionState.BLOCKED) {
+            label = localizedExceptionMessage(exception);
+        }
+        if (label != null) {
+            statusTextLiveData.postValue(label);
+        }
     }
 
     private void registerNetworkCallback() {
@@ -513,10 +554,18 @@ public class HomeActivityViewModel extends AndroidViewModel {
         });
     }
 
+    private String localizedExceptionMessage(PVNClientException exception) {
+        ErrorCode errorCode = exception.errorCode;
+        if (errorCode != ErrorCode.UNKNOWN_ERROR) {
+            return getStringResourceByName(localizedContext(), errorCode.getValue());
+        }
+        return exception.errorMessage;
+    }
+
     private void handlePVNClientException(PVNClientException exception) {
         ErrorCode errorCode = exception.errorCode;
         if (errorCode != ErrorCode.UNKNOWN_ERROR) {
-            String msg = getStringResourceByName(getApplication(), errorCode.getValue());
+            String msg = localizedExceptionMessage(exception);
             XLog.tag(TAG).e("VPN error [code=%s]: %s", errorCode, msg);
             statusTextLiveData.postValue(msg);
         } else {
@@ -531,6 +580,7 @@ public class HomeActivityViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         super.onCleared();
+        AppLanguageState.INSTANCE.removeLanguageChangeListener(languageChangeListener);
 
         // Stop the ping loop first and interrupt the thread.
         isPingCheckingActive = false;

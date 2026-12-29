@@ -43,11 +43,17 @@ import java.util.Objects;
 
 public class SharedPrefUtils {
     private static final String TAG = SharedPrefUtils.class.getSimpleName();
+    private static final String LAST_ERROR_NOTIFICATION_DESCRIPTOR_PREF_KEY = "last_error_notification_descriptor";
+    private static final String LAST_SNI_RESULT_FOUND_PREF_KEY = "last_sni_result_found";
+    private static final String LAST_SNI_RESULT_SNI_PREF_KEY = "last_sni_result_sni";
+    private static final String LAST_GEO_UPDATE_SUCCESS_PREF_KEY = "last_geo_update_success";
+    private static final String LAST_GEO_UPDATE_ERROR_CODE_PREF_KEY = "last_geo_update_error_code";
 
     /* SNI */
     public static String getSniHostname(Context context) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        return sharedPreferences.getString(Constants.CURRENT_SNI_SHARED_PREF_KEY, context.getString(R.string.default_sni));
+        return sharedPreferences.getString(Constants.CURRENT_SNI_SHARED_PREF_KEY,
+                AppLocaleUtils.localizedContext(context).getString(R.string.default_sni));
     }
 
     public static void saveSniHostname(Context context, String newSni) {
@@ -59,6 +65,86 @@ public class SharedPrefUtils {
     }
 
     /* NOTIFICATIONS */
+    public static void saveLastErrorNotificationDescriptor(Context context, String descriptor) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        if (descriptor == null) {
+            sharedPreferences.edit().remove(LAST_ERROR_NOTIFICATION_DESCRIPTOR_PREF_KEY).apply();
+        } else {
+            sharedPreferences.edit().putString(LAST_ERROR_NOTIFICATION_DESCRIPTOR_PREF_KEY, descriptor).apply();
+        }
+    }
+
+    public static String getLastErrorNotificationDescriptor(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getString(LAST_ERROR_NOTIFICATION_DESCRIPTOR_PREF_KEY, null);
+    }
+
+    public static void clearLastErrorNotificationDescriptor(Context context) {
+        saveLastErrorNotificationDescriptor(context, null);
+    }
+
+    public static void saveLastSniResultNotification(Context context, boolean found, String sni) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = sharedPreferences.edit()
+                .putBoolean(LAST_SNI_RESULT_FOUND_PREF_KEY, found);
+        if (sni != null) {
+            editor.putString(LAST_SNI_RESULT_SNI_PREF_KEY, sni);
+        } else {
+            editor.remove(LAST_SNI_RESULT_SNI_PREF_KEY);
+        }
+        editor.apply();
+    }
+
+    public static void clearLastSniResultNotification(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit()
+                .remove(LAST_SNI_RESULT_FOUND_PREF_KEY)
+                .remove(LAST_SNI_RESULT_SNI_PREF_KEY)
+                .apply();
+    }
+
+    public static boolean hasLastSniResultNotification(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.contains(LAST_SNI_RESULT_FOUND_PREF_KEY);
+    }
+
+    public static boolean getLastSniResultFound(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(LAST_SNI_RESULT_FOUND_PREF_KEY, false);
+    }
+
+    public static String getLastSniResultSni(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getString(LAST_SNI_RESULT_SNI_PREF_KEY, null);
+    }
+
+    public static void saveLastGeoUpdateNotification(Context context, boolean success, String errorCode) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = sharedPreferences.edit()
+                .putBoolean(LAST_GEO_UPDATE_SUCCESS_PREF_KEY, success);
+        if (errorCode != null) {
+            editor.putString(LAST_GEO_UPDATE_ERROR_CODE_PREF_KEY, errorCode);
+        } else {
+            editor.remove(LAST_GEO_UPDATE_ERROR_CODE_PREF_KEY);
+        }
+        editor.apply();
+    }
+
+    public static boolean hasLastGeoUpdateNotification(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.contains(LAST_GEO_UPDATE_SUCCESS_PREF_KEY);
+    }
+
+    public static boolean getLastGeoUpdateSuccess(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(LAST_GEO_UPDATE_SUCCESS_PREF_KEY, false);
+    }
+
+    public static String getLastGeoUpdateErrorCode(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getString(LAST_GEO_UPDATE_ERROR_CODE_PREF_KEY, null);
+    }
+
     public static int getNotificationChannelVersion(Context context, String channelVersionTag) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         return sharedPreferences.getInt(channelVersionTag, 0);
