@@ -791,8 +791,7 @@ public class FptnService extends VpnService {
                 ConnectionState connectionState = Optional.ofNullable(serviceStateMutableLiveData.getValue())
                         .map(FptnServiceState::getConnectionState).orElse(null);
                 if (currentConnection != null && connectionState == ConnectionState.CONNECTED) {
-                    Network activeNetwork = connectivityManager.getActiveNetwork();
-                    NetworkCapabilities activeNetworkCapabilities = connectivityManager.getNetworkCapabilities(activeNetwork);
+                    NetworkCapabilities activeNetworkCapabilities = NetworkUtils.getUnderlyingNetworkCapabilities(connectivityManager);
                     if (activeNetworkCapabilities != null && activeNetworkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
                         // Variant A: Network Kill-switch takes PRIORITY over "Reconnect on network change".
                         // Triggers on network type change even if the reconnect setting is disabled,
@@ -865,8 +864,7 @@ public class FptnService extends VpnService {
                     ConnectionState st = Optional.ofNullable(serviceStateMutableLiveData.getValue())
                             .map(FptnServiceState::getConnectionState).orElse(null);
                     if (st != ConnectionState.CONNECTED) return;
-                    Network activeNetwork = connectivityManager.getActiveNetwork();
-                    NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(activeNetwork);
+                    NetworkCapabilities caps = NetworkUtils.getUnderlyingNetworkCapabilities(connectivityManager);
                     if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return;
                     // When VPN is still the active default, its capabilities carry the
                     // underlying transport, so getNetworkType() still detects a switch

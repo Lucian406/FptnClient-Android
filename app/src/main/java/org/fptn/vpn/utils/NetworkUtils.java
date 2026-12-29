@@ -167,7 +167,7 @@ public class NetworkUtils {
     // INTERNET and VALIDATED even when the real uplink is gone or unvalidated. Inspect the
     // underlying non-VPN network instead so reconnect/wait logic sees the actual link state.
     @SuppressWarnings("deprecation")
-    private static NetworkCapabilities getUnderlyingNetworkCapabilities(ConnectivityManager connectivityManager) {
+    public static NetworkCapabilities getUnderlyingNetworkCapabilities(ConnectivityManager connectivityManager) {
         Network activeNetwork = connectivityManager.getActiveNetwork();
         if (activeNetwork == null) {
             return null;
