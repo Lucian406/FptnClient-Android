@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavHostController
@@ -46,7 +46,7 @@ import org.fptn.vpn.ui.theme.FontScaleState
  *   usually delivered to [onNewIntent] instead of a fresh `onCreate`, and is forwarded into the
  *   existing `NavController`.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var navController: NavHostController
 

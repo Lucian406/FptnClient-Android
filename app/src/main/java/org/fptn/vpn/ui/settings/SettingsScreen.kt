@@ -50,9 +50,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.common.AppLanguageState
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.HtmlLinkText
+import org.fptn.vpn.ui.common.LanguageDialog
 import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
@@ -89,8 +91,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val language = AppLanguageState.language
 
     var showShareDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showClearLogsConfirm by remember { mutableStateOf(false) }
     var sponsorsExpanded by remember { mutableStateOf(false) }
@@ -216,6 +220,16 @@ fun SettingsScreen(
                 title = stringResource(R.string.experimental_features_label),
                 description = stringResource(R.string.experimental_features_info),
                 onClick = onNavigateExperimentalSettings,
+            )
+
+            SettingsNavRow(
+                icon = R.drawable.ic_language_24,
+                title = stringResource(R.string.change_language),
+                description = stringResource(
+                    R.string.language_settings_description,
+                    stringResource(language.labelRes),
+                ),
+                onClick = { showLanguageDialog = true },
             )
 
             if (!isTv) {
@@ -467,10 +481,22 @@ fun SettingsScreen(
         )
     }
 
+    if (showLanguageDialog) {
+        LanguageDialog(
+            selectedLanguage = language,
+            onSelect = { selected ->
+                showLanguageDialog = false
+                AppLanguageState.set(context, selected)
+            },
+            onDismiss = { showLanguageDialog = false },
+        )
+    }
+
     // Same as in HomeScreen / BypassMethodsScreen: closing any dialog must not reveal the
     // screen's stale focus as a yellow highlight (phones with a hardware keyboard).
     ClearFocusAfterDialog(
         dialogOpen = showShareDialog ||
+            showLanguageDialog ||
             showLogoutConfirm ||
             showBatteryOptimizationDialog ||
             showBackgroundDataDialog ||

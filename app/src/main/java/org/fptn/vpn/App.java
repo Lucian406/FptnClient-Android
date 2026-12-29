@@ -47,8 +47,9 @@ public class App extends Application {
         initXLog();
         applyTvDefaults();
         registerOrientationController();
-        // Load the font size state before MainActivity starts composition.
-        // FontScaleState is a Compose state singleton; reading it in MainActivity is reactive.
+        // Apply the saved app language before any Activity is created, then load the other
+        // Compose state singletons. Reading them in MainActivity is reactive.
+        org.fptn.vpn.ui.common.AppLanguageState.INSTANCE.load(this);
         org.fptn.vpn.ui.theme.FontScaleState.INSTANCE.load(this);
         // Same idea: BottomNavBar reads ShareButtonState.hidden reactively in Compose.
         org.fptn.vpn.ui.common.ShareButtonState.INSTANCE.load(this);

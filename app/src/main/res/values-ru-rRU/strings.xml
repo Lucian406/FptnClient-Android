@@ -419,6 +419,10 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="search_apps_hint">Поиск приложений…</string>
     <string name="show_system_apps_label">Системные приложения</string>
+    <string name="change_language">Сменить язык</string>
+    <string name="language_settings_description">Язык приложения: %1$s</string>
+    <string name="language_dialog_title">Выберите язык</string>
+    <string name="language_system_default">Системный</string>
     <string name="per_app_sort_mode_title">Сортировка приложений</string>
     <string name="per_app_sort_alphabetical">По алфавиту</string>
     <string name="per_app_sort_enabled_first">По включённым приложениям</string>

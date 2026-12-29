@@ -43,6 +43,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.common.AppLanguageState
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.CountryFlagsState
@@ -363,6 +364,7 @@ private fun restoreFromUri(context: android.content.Context, uri: Uri) {
                 .use { it.lineSequence().joinToString("\n") }
             SettingsBackupManager.importFromJson(context, json)
             XLog.tag(TAG).i("Settings restored from backup [uri=%s]", uri)
+            AppLanguageState.load(context)
             FontScaleState.load(context)
             CountryFlagsState.load(context)
             ContextCompat.getMainExecutor(context).execute {

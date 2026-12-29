@@ -26,6 +26,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.SerializedName;
 
+import org.fptn.vpn.enums.AppLanguage;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.DomainCheckStrategy;
 import org.fptn.vpn.enums.GeoAutoUpdateMode;
@@ -74,6 +75,7 @@ public final class SettingsBackupManager {
         String sniHostname;
         String bypassCensorshipMethod;
         String sniSpoofingMode;
+        String language;
         String perAppVpnMode;
         Boolean showSystemApps;
         Boolean adBlockEnabled;
@@ -155,6 +157,7 @@ public final class SettingsBackupManager {
         settings.sniHostname = SharedPrefUtils.getSniHostname(context);
         settings.bypassCensorshipMethod = SharedPrefUtils.getBypassCensorshipMethod(context).name();
         settings.sniSpoofingMode = SharedPrefUtils.getSniSpoofingMode(context).name();
+        settings.language = SharedPrefUtils.getAppLanguage(context).name();
         settings.perAppVpnMode = SharedPrefUtils.getPerAppVPNMode(context).name();
         settings.showSystemApps = SharedPrefUtils.getShowSystemApps(context);
         settings.adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(context);
@@ -282,6 +285,10 @@ public final class SettingsBackupManager {
         SniSpoofingMode sniSpoofingMode = parseEnum(SniSpoofingMode.class, settings.sniSpoofingMode);
         if (sniSpoofingMode != null) {
             SharedPrefUtils.saveSniSpoofingMode(context, sniSpoofingMode);
+        }
+        AppLanguage appLanguage = parseEnum(AppLanguage.class, settings.language);
+        if (appLanguage != null) {
+            SharedPrefUtils.saveAppLanguage(context, appLanguage);
         }
         PerAppVpnMode perAppVpnMode = parseEnum(PerAppVpnMode.class, settings.perAppVpnMode);
         if (perAppVpnMode != null) {

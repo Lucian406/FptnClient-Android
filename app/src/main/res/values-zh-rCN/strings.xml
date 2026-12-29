@@ -432,6 +432,10 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="search_apps_hint">搜索应用…</string>
     <string name="show_system_apps_label">显示系统应用</string>
+    <string name="change_language">更改语言</string>
+    <string name="language_settings_description">应用语言：%1$s</string>
+    <string name="language_dialog_title">选择语言</string>
+    <string name="language_system_default">系统默认</string>
     <string name="per_app_sort_mode_title">应用排序</string>
     <string name="per_app_sort_alphabetical">按字母顺序</string>
     <string name="per_app_sort_enabled_first">已启用的应用优先</string>

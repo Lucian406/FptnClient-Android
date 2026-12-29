@@ -41,7 +41,6 @@ import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.isTv
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.util.Locale
 
 private const val TAG = "SniDialogs"
 private const val MIN_SNI_SUGGESTION_LENGTH = 3
@@ -233,7 +232,8 @@ fun EditSniDialog(
 
 fun loadSniSuggestions(context: Context): List<String> {
     val result = mutableListOf<String>()
-    if (Locale.getDefault().language == "ru") {
+    val language = context.resources.configuration.locales[0].language
+    if (language == "ru") {
         result.addAll(readSniRawFile(context, R.raw.russia))
     }
     result.addAll(readSniRawFile(context, R.raw.global))

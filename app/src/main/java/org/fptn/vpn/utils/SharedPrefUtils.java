@@ -29,6 +29,7 @@ import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.enums.AppLanguage;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.DomainCheckStrategy;
@@ -325,6 +326,24 @@ public class SharedPrefUtils {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putString(Constants.PER_APP_SORT_MODE_SHARED_PREF_KEY, sortMode.name()).apply();
         XLog.tag(TAG).d("Saved " + Constants.PER_APP_SORT_MODE_SHARED_PREF_KEY + " = " + sortMode);
+    }
+
+    /* App language */
+    public static AppLanguage getAppLanguage(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        String languageName = sharedPreferences.getString(Constants.APP_LANGUAGE_SHARED_PREF_KEY, null);
+        for (AppLanguage value : AppLanguage.values()) {
+            if (Objects.equals(languageName, value.name())) {
+                return value;
+            }
+        }
+        return AppLanguage.SYSTEM;
+    }
+
+    public static void saveAppLanguage(Context context, AppLanguage appLanguage) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putString(Constants.APP_LANGUAGE_SHARED_PREF_KEY, appLanguage.name()).apply();
+        XLog.tag(TAG).d("Saved " + Constants.APP_LANGUAGE_SHARED_PREF_KEY + " = " + appLanguage);
     }
 
     /* Share button visibility (bottom navigation bar) */

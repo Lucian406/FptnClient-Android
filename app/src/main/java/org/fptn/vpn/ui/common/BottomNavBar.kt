@@ -3,6 +3,7 @@ package org.fptn.vpn.ui.common
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -49,6 +50,12 @@ fun BottomNavBar(
     // it, so flipping the switch in Additional settings recomposes the bar live on this
     // screen, and every other screen picks the fresh value up on navigation.
     val hideShareButton = ShareButtonState.hidden
+    // AndroidView keeps the same BottomNavigationView instance across configuration changes,
+    // so the menu titles inflated from XML would stay in the old language after an in-app
+    // language switch. Reading the strings here makes the bar recompose and update them.
+    val homeTitle = stringResource(R.string.menu_home)
+    val settingsTitle = stringResource(R.string.menu_settings)
+    val shareTitle = stringResource(R.string.menu_share)
 
     AndroidView(
         modifier = modifier.fillMaxWidth(),
@@ -83,9 +90,18 @@ fun BottomNavBar(
             if (view.selectedItemId != selectedItemId) {
                 view.selectedItemId = selectedItemId
             }
-            view.menu.findItem(R.id.menuHome)?.isEnabled = homeEnabled
-            view.menu.findItem(R.id.menuSettings)?.isEnabled = settingsEnabled
-            view.menu.findItem(R.id.menuShare)?.isVisible = !hideShareButton
+            view.menu.findItem(R.id.menuHome)?.apply {
+                title = homeTitle
+                isEnabled = homeEnabled
+            }
+            view.menu.findItem(R.id.menuSettings)?.apply {
+                title = settingsTitle
+                isEnabled = settingsEnabled
+            }
+            view.menu.findItem(R.id.menuShare)?.apply {
+                title = shareTitle
+                isVisible = !hideShareButton
+            }
 
             view.setOnItemSelectedListener { item ->
                 when (item.itemId) {

@@ -48,8 +48,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import kotlinx.coroutines.launch
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.common.AppLanguageState
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.HtmlLinkText
+import org.fptn.vpn.ui.common.LanguageDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
@@ -81,6 +83,8 @@ fun LoginScreen(
     val isTv = remember { context.isTv() }
     val coroutineScope = rememberCoroutineScope()
     val errorText by viewModel.errorTextLiveData.observeAsState("")
+    val language = AppLanguageState.language
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var tokenText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(""))
     }
@@ -227,6 +231,13 @@ fun LoginScreen(
             onClick = ::onLogin,
             modifier = Modifier.padding(top = 32.dp),
         )
+        LegacyPillButton(
+            text = stringResource(R.string.change_language),
+            backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
+            textColor = Primary,
+            onClick = { showLanguageDialog = true },
+            modifier = Modifier.padding(top = 16.dp),
+        )
         // TV-only: import token from .txt file
         if (isTv && launchFilePicker != null) {
             LegacyPillButton(
@@ -244,9 +255,20 @@ fun LoginScreen(
         )
     }
 
+    if (showLanguageDialog) {
+        LanguageDialog(
+            selectedLanguage = language,
+            onSelect = { selected ->
+                showLanguageDialog = false
+                AppLanguageState.set(context, selected)
+            },
+            onDismiss = { showLanguageDialog = false },
+        )
+    }
+
     // Same as in HomeScreen / BypassMethodsScreen: closing the dialog must not reveal the
     // screen's stale focus as a yellow highlight (phones with a hardware keyboard).
-    ClearFocusAfterDialog(dialogOpen = importError != null)
+    ClearFocusAfterDialog(dialogOpen = importError != null || showLanguageDialog)
 
     // TV-only: file import error dialog
     if (importError != null) {

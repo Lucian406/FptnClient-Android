@@ -420,6 +420,10 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="search_apps_hint">جستجوی برنامه‌ها…</string>
     <string name="show_system_apps_label">برنامه‌های سیستمی</string>
+    <string name="change_language">تغییر زبان</string>
+    <string name="language_settings_description">زبان برنامه: %1$s</string>
+    <string name="language_dialog_title">انتخاب زبان</string>
+    <string name="language_system_default">پیش‌فرض سیستم</string>
     <string name="per_app_sort_mode_title">مرتب‌سازی برنامه‌ها</string>
     <string name="per_app_sort_alphabetical">بر اساس حروف الفبا</string>
     <string name="per_app_sort_enabled_first">برنامه‌های فعال ابتدا</string>
