@@ -1,6 +1,7 @@
 package org.fptn.vpn.ui.common
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +21,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -189,7 +192,12 @@ fun ServerRow(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (ping > 0) {
-                            Text(text = pingEmoji(ping), fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .size(10.dp)
+                                    .background(pingColor(ping), CircleShape),
+                            )
                             Text(text = "${ping}ms", color = colors.inputText, fontSize = 12.sp)
                         } else if (ping < 0) {
                             Text(text = "---  ---  ---", color = colors.inputText, fontSize = 12.sp)
@@ -234,9 +242,9 @@ private fun Modifier.starFocusWiring(wiring: ServerRowFocusWiring?): Modifier {
 
 
 
-private fun pingEmoji(ping: Long): String = when {
-    ping < 150 -> "🟢"
-    ping < 200 -> "🟡"
-    ping < 300 -> "🟠"
-    else -> "🔴"
+private fun pingColor(ping: Long): Color = when {
+    ping < 150 -> Color(0xFF4CAF50)
+    ping < 200 -> Color(0xFFFFC107)
+    ping < 300 -> Color(0xFFFF9800)
+    else -> Color(0xFFF44336)
 }

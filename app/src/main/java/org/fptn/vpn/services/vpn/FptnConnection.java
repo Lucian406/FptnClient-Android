@@ -32,6 +32,7 @@ import android.app.PendingIntent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.net.IpPrefix;
 import android.net.Network;
 import android.net.VpnService;
 import android.os.Build;
@@ -68,6 +69,7 @@ import org.fptn.vpn.vpnclient.exception.PVNClientException;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.Instant;
@@ -298,9 +300,13 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             return;
         }
         try {
-            connectivityManager.bindProcessToNetwork(directNetwork);
-            processBoundToDirectNetwork.set(true);
-            XLog.tag(TAG).i("[id=%d] Bound process to direct network for WebSocket setup", connectionId);
+            boolean bound = connectivityManager.bindProcessToNetwork(directNetwork);
+            if (bound) {
+                processBoundToDirectNetwork.set(true);
+                XLog.tag(TAG).i("[id=%d] Bound process to direct network for WebSocket setup", connectionId);
+            } else {
+                XLog.tag(TAG).w("[id=%d] Could not bind process to direct network — relying on excluded server route", connectionId);
+            }
         } catch (RuntimeException e) {
             XLog.tag(TAG).w("[id=%d] Failed to bind process to direct network: %s", connectionId, e.getMessage());
         }
@@ -708,11 +714,37 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
     private void configureAddressesAndRoutes(VpnService.Builder builder) throws UnknownHostException, PVNClientException {
         configureDns(builder);
+        IPAddress serverAddress = getServerIpAddress();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            addRoutesWithExclusions(builder);
+            addRoutesWithExclusions(builder, serverAddress);
         } else {
-            addComplementRoutes(builder);
+            addComplementRoutes(builder, serverAddress);
         }
+    }
+
+    private IPAddress getServerIpAddress() {
+        String host = serverEntity.getHost();
+        if (host == null || host.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return new IPAddressString(host.trim()).getAddress();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private boolean isAlreadyReserved(IPAddress address) {
+        for (ConnectionSubnets subnet : RESERVED_SUBNETS) {
+            String prefix = address.isIPv4()
+                    ? subnet.getAsIpV4PrefixAsString()
+                    : subnet.getAsIpV6PrefixAsString();
+            IPAddress reserved = new IPAddressString(prefix).getAddress();
+            if (reserved != null && reserved.contains(address)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void configureDns(VpnService.Builder builder) throws PVNClientException {
@@ -749,25 +781,36 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     }
 
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    private void addRoutesWithExclusions(VpnService.Builder builder) throws UnknownHostException {
+    private void addRoutesWithExclusions(VpnService.Builder builder, IPAddress serverAddress) throws UnknownHostException {
         for (ConnectionSubnets subnet : RESERVED_SUBNETS) {
             builder.excludeRoute(subnet.getAsIpV4Prefix());
             builder.excludeRoute(subnet.getAsIpV6Prefix());
+        }
+        if (serverAddress != null && !isAlreadyReserved(serverAddress)) {
+            InetAddress inetAddress = InetAddress.getByName(serverAddress.toCanonicalString());
+            int prefixLength = serverAddress.isIPv4() ? IP_V4_PREFIX_LENGTH : IP_V6_PREFIX_LENGTH;
+            builder.excludeRoute(new IpPrefix(inetAddress, prefixLength));
         }
         builder.addRoute(ALL_SUBNET.getIpV4Address(), ALL_SUBNET.getV4prefix());
         builder.addRoute(ALL_SUBNET.getIpV6Address(), ALL_SUBNET.getV6prefix());
     }
 
-    private void addComplementRoutes(VpnService.Builder builder) {
+    private void addComplementRoutes(VpnService.Builder builder, IPAddress serverAddress) {
         List<String> excludedV4 = new ArrayList<>();
         for (ConnectionSubnets subnet : RESERVED_SUBNETS) {
             excludedV4.add(subnet.getAsIpV4PrefixAsString());
+        }
+        if (serverAddress != null && serverAddress.isIPv4() && !isAlreadyReserved(serverAddress)) {
+            excludedV4.add(serverAddress.toCanonicalString() + "/" + IP_V4_PREFIX_LENGTH);
         }
         addComplement(builder, ALL_SUBNET.getAsIpV4PrefixAsString(), excludedV4, IP_V4_PREFIX_LENGTH);
 
         List<String> excludedV6 = new ArrayList<>();
         for (ConnectionSubnets subnet : RESERVED_SUBNETS) {
             excludedV6.add(subnet.getAsIpV6PrefixAsString());
+        }
+        if (serverAddress != null && !serverAddress.isIPv4() && !isAlreadyReserved(serverAddress)) {
+            excludedV6.add(serverAddress.toCanonicalString() + "/" + IP_V6_PREFIX_LENGTH);
         }
         addComplement(builder, ALL_SUBNET.getAsIpV6PrefixAsString(), excludedV6, IP_V6_PREFIX_LENGTH);
     }
