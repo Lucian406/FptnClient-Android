@@ -35,6 +35,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import org.fptn.vpn.utils.isTv
+import org.fptn.vpn.utils.isTvLike
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.input.key.Key
@@ -159,13 +160,14 @@ fun ExperimentalSettingsScreen(
         fallbackThresholdProgress = 3f
         useSystemFontSize = true
         fontScaleProgress = Constants.FONT_SCALE_DEFAULT_INDEX.toFloat()
-        val defaultAllowLandscape = context.resources.getBoolean(R.bool.allow_landscape_default)
+        val tvLike = context.isTvLike()
+        val defaultAllowLandscape = if (tvLike) true else context.resources.getBoolean(R.bool.allow_landscape_default)
         allowLandscape = defaultAllowLandscape
         SharedPrefUtils.saveAllowLandscape(context, defaultAllowLandscape)
-        context.findActivity()?.requestedOrientation = if (defaultAllowLandscape) {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        context.findActivity()?.requestedOrientation = when {
+            tvLike -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            defaultAllowLandscape -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         // Synchronize global state — instant re-render
         FontScaleState.setUseSystem(context, true)
@@ -324,21 +326,23 @@ fun ExperimentalSettingsScreen(
             ExperimentalCard {
                 CardTitle(stringResource(R.string.ad_block_title))
                 CardDescription(stringResource(R.string.ad_block_description))
-                Text(
-                    text = privateDnsState.statusText,
-                    color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-                if (privateDnsState.strict) {
+                if (privateDnsState.available) {
                     Text(
-                        text = stringResource(R.string.private_dns_warning_ad_block),
-                        color = AppTheme.colors.hint,
+                        text = privateDnsState.statusText,
+                        color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        modifier = Modifier.padding(bottom = 6.dp),
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
+                    if (privateDnsState.strict) {
+                        Text(
+                            text = stringResource(R.string.private_dns_warning_ad_block),
+                            color = AppTheme.colors.hint,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
                 }
                 SwitchRow(
                     text = stringResource(R.string.ad_block_enable),

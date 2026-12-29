@@ -525,7 +525,7 @@ fun RoutingSettingsScreen(
                     },
                 )
                 CardDescription(stringResource(R.string.blacklist_description))
-                if (privateDnsState.strict && blacklistDomainRulesActive) {
+                if (privateDnsState.available && privateDnsState.strict && blacklistDomainRulesActive) {
                     CardHint(stringResource(R.string.private_dns_warning_blacklist))
                 }
                 ListLink(
@@ -1070,15 +1070,17 @@ fun RoutingSettingsScreen(
             SettingsCard {
                 CardTitle(stringResource(R.string.custom_dns_vpn_title))
                 CardDescription(stringResource(R.string.custom_dns_vpn_description))
-                Text(
-                    text = privateDnsState.statusText,
-                    color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-                if (privateDnsState.strict) {
-                    CardHint(stringResource(R.string.private_dns_warning_custom_dns))
+                if (privateDnsState.available) {
+                    Text(
+                        text = privateDnsState.statusText,
+                        color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                    if (privateDnsState.strict) {
+                        CardHint(stringResource(R.string.private_dns_warning_custom_dns))
+                    }
                 }
                 SwitchRow(
                     text = stringResource(R.string.custom_dns_vpn_enable),

@@ -1,5 +1,6 @@
 package org.fptn.vpn.ui.common
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import org.fptn.vpn.utils.SharedPrefUtils
 data class PrivateDnsState(
     val strict: Boolean,
     val statusText: String,
+    val available: Boolean,
 )
 
 @Composable
@@ -45,5 +47,9 @@ fun rememberPrivateDnsState(): PrivateDnsState {
     )
     val statusText = stringResource(R.string.private_dns_status, modeLabel) +
         if (strict && !specifier.isNullOrBlank()) " ($specifier)" else ""
-    return PrivateDnsState(strict = strict, statusText = statusText)
+    return PrivateDnsState(
+        strict = strict,
+        statusText = statusText,
+        available = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
+    )
 }

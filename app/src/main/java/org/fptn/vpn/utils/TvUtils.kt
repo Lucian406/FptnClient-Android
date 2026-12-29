@@ -20,8 +20,10 @@
 
 package org.fptn.vpn.utils
 
+import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 
 /**
  * True on Android TV hardware only.
@@ -36,3 +38,21 @@ import android.content.pm.PackageManager
  */
 fun Context.isTv(): Boolean =
     packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
+/**
+ * Broader TV detection used by orientation/theme defaults: certified Android TV,
+ * TV-type hardware, touch-less set-top boxes, and TV-UI boxes without leanback.
+ */
+fun Context.isTvLike(): Boolean {
+    val pm = packageManager
+    if (pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+    ) {
+        return true
+    }
+    if (!pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+        return true
+    }
+    val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+    return uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+}
