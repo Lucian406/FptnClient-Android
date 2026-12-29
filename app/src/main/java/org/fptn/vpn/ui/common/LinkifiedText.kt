@@ -10,6 +10,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
+import org.fptn.vpn.ui.theme.LocalThemeColors
 
 /**
  * Port of `ViewUtils.linkifySubstring`: renders [text] as plain text except for the first
@@ -25,14 +26,15 @@ fun LinkifiedText(
     color: Color = Color.Unspecified,
     fontSize: TextUnit = TextUnit.Unspecified,
 ) {
+    val linkColor = LocalThemeColors.current.textPrimary.copy(alpha = 0.7f)
     val linkStart = text.indexOf(linkText)
     val linkEnd = linkStart + linkText.length
-    val annotated = remember(text, linkText) {
+    val annotated = remember(text, linkText, linkColor) {
         buildAnnotatedString {
             append(text)
             if (linkStart >= 0) {
                 addStyle(
-                    SpanStyle(color = Color(0xB3FFFFFFL), textDecoration = TextDecoration.Underline),
+                    SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
                     linkStart,
                     linkEnd,
                 )

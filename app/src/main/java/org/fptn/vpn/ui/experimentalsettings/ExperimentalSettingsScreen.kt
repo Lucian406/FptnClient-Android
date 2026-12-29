@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +72,6 @@ import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.rememberPrivateDnsState
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.network.DomainListStore
 import org.fptn.vpn.network.geo.GeoDataStore
 import org.fptn.vpn.network.iprouting.IpRoutingStore
@@ -91,6 +90,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.alpha
 import org.fptn.vpn.ui.common.ShareButtonState
 import org.fptn.vpn.ui.theme.FontScaleState
+import org.fptn.vpn.ui.theme.AppTheme
 private const val TAG = "ExperimentalSettingsScreen"
 private val ATTEMPTS_COUNT_VALUES = intArrayOf(5, 15, 35, Int.MAX_VALUE)
 private val FALLBACK_THRESHOLD_VALUES = intArrayOf(3, 6, 10, 15)
@@ -276,13 +276,14 @@ fun ExperimentalSettingsScreen(
             Image(
                 painter = painterResource(R.drawable.ic_logo_24),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                 modifier = Modifier
                     .padding(top = 30.dp)
                     .size(80.dp),
             )
             Text(
                 text = stringResource(R.string.experimental_features_label),
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 16.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Bold,
@@ -313,7 +314,7 @@ fun ExperimentalSettingsScreen(
                 CardDescription(stringResource(R.string.ad_block_description))
                 Text(
                     text = privateDnsState.statusText,
-                    color = if (privateDnsState.strict) Yellow else White.copy(alpha = 0.7f),
+                    color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -321,7 +322,7 @@ fun ExperimentalSettingsScreen(
                 if (privateDnsState.strict) {
                     Text(
                         text = stringResource(R.string.private_dns_warning_ad_block),
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -409,7 +410,7 @@ fun ExperimentalSettingsScreen(
                 if (autoFallbackEnabled && autoFallbackFavoritesEnabled) {
                     Text(
                         text = stringResource(R.string.auto_fallback_favorites_note),
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -460,7 +461,7 @@ fun ExperimentalSettingsScreen(
                 if (attemptsValue == Int.MAX_VALUE) {
                     Text(
                         text = stringResource(R.string.kill_switch_infinite_warning),
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -545,7 +546,7 @@ fun ExperimentalSettingsScreen(
                 )
                 Text(
                     text = stringResource(R.string.kill_switch_network_change_description),
-                    color = White.copy(alpha = 0.7f),
+                    color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                 )
@@ -556,14 +557,14 @@ fun ExperimentalSettingsScreen(
                 if (!isTv) {
                     Text(
                         text = stringResource(R.string.kill_switch_system_hint),
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 10.dp),
                     )
                     Text(
                         text = stringResource(R.string.kill_switch_system_button),
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         textDecoration = TextDecoration.Underline,
@@ -582,14 +583,14 @@ fun ExperimentalSettingsScreen(
                     CardTitle(stringResource(R.string.quick_settings_tile_title))
                     Text(
                         text = stringResource(R.string.quick_settings_tile_description),
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(bottom = 3.dp),
                     )
                     Text(
                         text = stringResource(R.string.quick_settings_tile_button),
-                        color = White.copy(alpha = if (tileButtonUsedUp) 0.5f * 0.7f else 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = if (tileButtonUsedUp) 0.5f * 0.7f else 0.7f),
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         textDecoration = TextDecoration.Underline,
@@ -666,7 +667,7 @@ fun ExperimentalSettingsScreen(
                 if (!autoFallbackEnabled) {
                     Text(
                         text = stringResource(R.string.favorites_auto_fallback_requires_fallback),
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -685,7 +686,7 @@ fun ExperimentalSettingsScreen(
                         SharedPrefUtils.saveAutoStartOnBoot(context, it)
                     },
                 )
-                // Hint with bold OEM names — single line spacing (lineHeight = 17.sp)
+                // AppTheme.colors.placeholder with bold OEM names — single line spacing (lineHeight = 17.sp)
                 Text(
                     text = buildAnnotatedString {
                         append(stringResource(R.string.auto_start_on_boot_hint_before))
@@ -694,7 +695,7 @@ fun ExperimentalSettingsScreen(
                         }
                         append(stringResource(R.string.auto_start_on_boot_hint_after))
                     },
-                    color = White.copy(alpha = 0.7f),
+                    color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 6.dp),
@@ -713,7 +714,7 @@ fun ExperimentalSettingsScreen(
 
             Text(
                 text = stringResource(R.string.reset_to_default_button),
-                color = White.copy(alpha = 0.7f),
+                color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                 fontSize = 14.sp,
                 lineHeight = 17.sp,
                 textDecoration = TextDecoration.Underline,
@@ -764,7 +765,7 @@ private fun ExperimentalCard(paddingBottom: Dp = 16.dp, content: @Composable Col
 private fun CardTitle(text: String) {
     Text(
         text = text,
-        color = White,
+        color = AppTheme.colors.textPrimary,
         fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
         lineHeight = 22.sp,
@@ -776,7 +777,7 @@ private fun CardTitle(text: String) {
 private fun CardDescription(text: String) {
     Text(
         text = text,
-        color = White.copy(alpha = 0.7f),
+        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
         fontSize = 12.sp,
         lineHeight = 17.sp,
         modifier = Modifier.padding(bottom = 6.dp),
@@ -798,7 +799,7 @@ private fun SwitchRow(text: String, checked: Boolean, enabled: Boolean = true, o
     ) {
         Text(
             text = text,
-            color = if (enabled) White else White.copy(alpha = 0.5f),
+            color = if (enabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
             fontSize = 14.sp,
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f)
@@ -824,23 +825,23 @@ private fun DiscreteSeekBar(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
             Text(
                 text = label,
-                color = if (enabled) White else White.copy(alpha = 0.5f),
+                color = if (enabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
                 fontSize = 14.sp,
                 lineHeight = 17.sp,
             )
             Text(
                 text = valueText,
-                color = if (enabled) White else White.copy(alpha = 0.5f),
+                color = if (enabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
                 fontSize = 14.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
 
-        val trackColor = Color(0xFF959292)
-        val activeColor = Color(0xFF03DAC5)
-        val tickColor = Color(0xFF03DAC5).copy(alpha = 0.7f)
-        val thumbColor = Color(0xFFFFFFFF)
+        val trackColor = AppTheme.colors.secondaryButton
+        val activeColor = AppTheme.colors.accent
+        val tickColor = AppTheme.colors.accent.copy(alpha = 0.7f)
+        val thumbColor = AppTheme.colors.textPrimary
 
         val maxStep = 3
         val tickFractions = (1 until maxStep).map { it.toFloat() / maxStep }
@@ -936,7 +937,7 @@ private fun DiscreteSeekBar(
                 tickFractions.forEach { fraction ->
                     val cx = trackStart + trackWidth * fraction
                     drawCircle(
-                        color = Color.White,
+                        color = thumbColor,
                         radius = 5.dp.toPx(),
                         center = Offset(cx, trackY),
                     )

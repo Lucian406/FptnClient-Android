@@ -1,13 +1,18 @@
 package org.fptn.vpn.ui.common
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -18,16 +23,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
+import org.fptn.vpn.ui.theme.LocalThemeColors
 import org.fptn.vpn.utils.isTv
 import androidx.compose.foundation.layout.height
 
@@ -44,6 +52,7 @@ fun ServerDropdown(
     var expanded by remember { mutableStateOf(false) }
     var anchorWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val colors = LocalThemeColors.current
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
 
@@ -65,15 +74,26 @@ fun ServerDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { anchorWidthPx = it.size.width }
-                .legacyDrawableBackground(
-                    if (expanded) R.drawable.spinner_background_down else R.drawable.spinner_background_up,
-                )
+                .background(colors.inputBackground, RoundedCornerShape(20.dp))
+                .border(1.dp, colors.inputText.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
                 .tvFocusHighlight()
                 .clickable(enabled = enabled) { expanded = true },
         ) {
             val selectedPing = servers.firstOrNull { it.id == selected.id }?.pingMs
                 ?: selected.pingMs
-            ServerRow(server = selected, pingValue = selectedPing, showFavorite = showFavorite, onFavoriteToggle = null)
+            Box(modifier = Modifier.fillMaxWidth().padding(end = 28.dp)) {
+                ServerRow(server = selected, pingValue = selectedPing, showFavorite = showFavorite, onFavoriteToggle = null)
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_outline_arrow_forward_ios_16),
+                contentDescription = null,
+                tint = colors.inputText,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 12.dp)
+                    .size(16.dp)
+                    .rotate(if (expanded) 90f else -90f),
+            )
         }
         DropdownMenu(
             expanded = expanded,
@@ -82,7 +102,7 @@ fun ServerDropdown(
                 .width(with(density) { anchorWidthPx.toDp() })
                 .heightIn(max = 400.dp),
             shape = RoundedCornerShape(20.dp),
-            containerColor = Color.White,
+            containerColor = colors.inputBackground,
         ) {
             CompositionLocalProvider(LocalDensity provides density) {
                 // One FocusRequester per focusable area per row: focusProperties wires the D-pad

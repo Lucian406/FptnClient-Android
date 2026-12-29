@@ -27,6 +27,7 @@ import org.fptn.vpn.ui.logs.LogsScreen
 import org.fptn.vpn.ui.perappvpn.PerAppVpnModeScreen
 import org.fptn.vpn.ui.routingsettings.RoutingSettingsScreen
 import org.fptn.vpn.ui.settings.SettingsScreen
+import org.fptn.vpn.ui.theme.ThemeScreen
 import org.fptn.vpn.ui.splash.SplashRoute
 import org.fptn.vpn.ui.splash.SplashScreen
 import org.fptn.vpn.ui.updatetoken.UpdateTokenScreen
@@ -52,6 +53,7 @@ object AppRoute {
     const val SETTINGS = "settings"
     const val HOME = "home"
     const val TOKEN_MANAGEMENT = "token_management"
+    const val THEME_SETTINGS = "theme_settings"
 }
 
 @Composable
@@ -145,6 +147,9 @@ fun AppNavHost(
                     navController.navigate(AppRoute.HOME) {
                         popUpTo(0) { inclusive = true }
                     }
+                },
+                onNavigateThemes = {
+                    navController.navigate(AppRoute.THEME_SETTINGS) { launchSingleTop = true }
                 },
             )
         }
@@ -245,6 +250,12 @@ fun AppNavHost(
                 },
             )
         }
+        composable(AppRoute.THEME_SETTINGS) {
+            ThemeScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+
         composable(AppRoute.TOKEN_MANAGEMENT) {
             TokenManagementScreen(
                 onNavigateBack = { navController.popBackStack() },
@@ -288,6 +299,9 @@ fun AppNavHost(
                 },
                 onNavigateTokenManagement = {
                     navController.navigate(AppRoute.TOKEN_MANAGEMENT) { launchSingleTop = true }
+                },
+                onNavigateThemes = {
+                    navController.navigate(AppRoute.THEME_SETTINGS) { launchSingleTop = true }
                 },
             )
         }

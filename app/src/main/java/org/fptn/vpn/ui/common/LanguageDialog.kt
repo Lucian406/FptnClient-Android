@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
 import org.fptn.vpn.enums.AppLanguage
-import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.ui.theme.AppTheme
 
 @Composable
 fun LanguageDialog(
@@ -47,7 +47,7 @@ fun LanguageDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(R.string.language_dialog_title),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
@@ -104,7 +104,7 @@ private fun LanguageOptionRow(
         RadioButton(selected = selected, onClick = onSelect)
         Text(
             text = label,
-            color = White,
+            color = AppTheme.colors.textPrimary,
             fontSize = 16.sp,
             lineHeight = 22.sp,
             maxLines = 1,

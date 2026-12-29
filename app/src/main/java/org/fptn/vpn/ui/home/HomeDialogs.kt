@@ -22,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import org.fptn.vpn.ui.theme.AppTheme
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -215,7 +217,12 @@ private fun SetupChecklistRow(icon: Int, title: String, description: String? = n
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+        Image(
+            painter = painterResource(icon),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
+            modifier = Modifier.size(22.dp),
+        )
         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
             Text(text = title, fontSize = 14.sp)
             if (description != null) {
@@ -225,6 +232,7 @@ private fun SetupChecklistRow(icon: Int, title: String, description: String? = n
         Image(
             painter = painterResource(if (done) R.drawable.ic_check_16 else R.drawable.ic_outline_arrow_forward_ios_16),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
             modifier = Modifier.size(16.dp),
         )
     }
@@ -285,6 +293,7 @@ private fun ConnectFailedHelpRow(text: String, onClick: () -> Unit) {
         Image(
             painter = painterResource(R.drawable.ic_outline_arrow_forward_ios_16),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
             modifier = Modifier.size(16.dp),
         )
     }

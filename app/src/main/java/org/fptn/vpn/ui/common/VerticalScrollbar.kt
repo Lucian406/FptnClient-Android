@@ -29,8 +29,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.fptn.vpn.ui.theme.Secondary
-import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.ui.theme.LocalThemeColors
 import org.fptn.vpn.utils.isTv
 
 /**
@@ -45,9 +44,12 @@ import org.fptn.vpn.utils.isTv
 fun VerticalScrollbar(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
-    thumbColor: Color = Secondary,
-    trackColor: Color = White.copy(alpha = 0.14f),
+    thumbColor: Color? = null,
+    trackColor: Color? = null,
 ) {
+    val colors = LocalThemeColors.current
+    val effectiveThumbColor = thumbColor ?: colors.accent
+    val effectiveTrackColor = trackColor ?: colors.textPrimary.copy(alpha = 0.14f)
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
     val barWidth = if (isTv) 8.dp else 5.dp
@@ -94,13 +96,13 @@ fun VerticalScrollbar(
                 }
                 val radius = CornerRadius(size.width / 2f)
                 drawRoundRect(
-                    color = trackColor,
+                    color = effectiveTrackColor,
                     topLeft = Offset.Zero,
                     size = Size(size.width, trackHeightPx),
                     cornerRadius = radius,
                 )
                 drawRoundRect(
-                    color = thumbColor,
+                    color = effectiveThumbColor,
                     topLeft = Offset(0f, thumbTop),
                     size = Size(size.width, thumbHeight),
                     cornerRadius = radius,

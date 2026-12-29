@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +53,6 @@ import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightPointer
-import org.fptn.vpn.ui.theme.Primary
-import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.utils.backup.SettingsBackupManager
 import java.io.BufferedReader
 import java.io.File
@@ -64,6 +63,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.fptn.vpn.ui.theme.FontScaleState
+import org.fptn.vpn.ui.theme.ThemeState
+import org.fptn.vpn.ui.theme.AppTheme
 
 private const val TAG = "BackupSettingsScreen"
 
@@ -119,6 +120,7 @@ fun BackupSettingsScreen(
             Image(
                 painter = painterResource(R.drawable.ic_logo_24),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 30.dp)
@@ -126,7 +128,7 @@ fun BackupSettingsScreen(
             )
             Text(
                 text = stringResource(R.string.backups_title),
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 22.sp,
@@ -145,7 +147,7 @@ fun BackupSettingsScreen(
             ) {
                 Text(
                     text = stringResource(R.string.backup_save_title),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 22.sp,
@@ -153,7 +155,7 @@ fun BackupSettingsScreen(
                 )
                 Text(
                     text = stringResource(R.string.backup_save_description),
-                    color = White.copy(alpha = 0.7f),
+                    color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(bottom = 6.dp),
@@ -165,7 +167,7 @@ fun BackupSettingsScreen(
                     LegacyPillButton(
                         text = stringResource(R.string.backup_save_button),
                         backgroundDrawable = R.drawable.round_back_secondary_100,
-                        textColor = Primary,
+                        textColor = AppTheme.colors.onAccent,
                         bold = true,
                         contentPadding = 12.dp,
                         onClick = { onSaveToFile(createFileLauncher) },
@@ -176,7 +178,7 @@ fun BackupSettingsScreen(
                     LegacyPillButton(
                         text = stringResource(R.string.backup_share_button),
                         backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
-                        textColor = Primary,
+                        textColor = AppTheme.colors.onAccent,
                         bold = true,
                         contentPadding = 12.dp,
                         onClick = { onShare(context) },
@@ -197,7 +199,7 @@ fun BackupSettingsScreen(
             ) {
                 Text(
                     text = stringResource(R.string.backup_restore_title),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 22.sp,
@@ -205,7 +207,7 @@ fun BackupSettingsScreen(
                 )
                 Text(
                     text = stringResource(R.string.backup_restore_description),
-                    color = White.copy(alpha = 0.7f),
+                    color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(bottom = 6.dp),
@@ -213,7 +215,7 @@ fun BackupSettingsScreen(
                 LegacyPillButton(
                     text = stringResource(R.string.backup_restore_button),
                     backgroundDrawable = R.drawable.round_back_secondary_100,
-                    textColor = Primary,
+                    textColor = AppTheme.colors.onAccent,
                     bold = true,
                     contentPadding = 12.dp,
                     onClick = { onLoadFromFile(openFileLauncher) },
@@ -366,6 +368,7 @@ private fun restoreFromUri(context: android.content.Context, uri: Uri) {
             XLog.tag(TAG).i("Settings restored from backup [uri=%s]", uri)
             AppLanguageState.load(context)
             FontScaleState.load(context)
+            ThemeState.load(context)
             CountryFlagsState.load(context)
             ContextCompat.getMainExecutor(context).execute {
                 Toast.makeText(context, R.string.backup_restore_success, Toast.LENGTH_SHORT).show()

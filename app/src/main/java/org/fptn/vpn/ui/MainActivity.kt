@@ -3,6 +3,7 @@ package org.fptn.vpn.ui
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.LocaleList
 import android.view.KeyEvent
@@ -22,12 +23,16 @@ import org.fptn.vpn.ui.navigation.AppNavHost
 import org.fptn.vpn.ui.navigation.AppRoute
 import org.fptn.vpn.ui.theme.FptnTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +42,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.database.AppDatabase
 import org.fptn.vpn.ui.common.AppLanguageState
+import org.fptn.vpn.ui.common.findActivity
+import org.fptn.vpn.ui.theme.AppTheme
 import org.fptn.vpn.utils.AppLocaleUtils
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.ui.theme.FontScaleState
@@ -97,6 +104,24 @@ class MainActivity : AppCompatActivity() {
                     LayoutDirection.Rtl
                 } else {
                     LayoutDirection.Ltr
+                }
+
+                val themeColors = AppTheme.colors
+                val currentView = LocalView.current
+                SideEffect {
+                    val activity = currentView.context.findActivity() ?: return@SideEffect
+                    val window = activity.window
+                    val backgroundArgb = themeColors.background.toArgb()
+                    @Suppress("DEPRECATION")
+                    run {
+                        window.statusBarColor = backgroundArgb
+                        window.navigationBarColor = backgroundArgb
+                    }
+                    window.setBackgroundDrawable(ColorDrawable(backgroundArgb))
+                    val controller = androidx.core.view.WindowCompat.getInsetsController(window, currentView)
+                    val lightBars = themeColors.background.luminance() > 0.5f
+                    controller.isAppearanceLightStatusBars = lightBars
+                    controller.isAppearanceLightNavigationBars = lightBars
                 }
 
                 CompositionLocalProvider(

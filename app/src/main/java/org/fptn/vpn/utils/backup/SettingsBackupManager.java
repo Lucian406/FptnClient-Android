@@ -76,6 +76,8 @@ public final class SettingsBackupManager {
         String bypassCensorshipMethod;
         String sniSpoofingMode;
         String language;
+        String selectedThemeId;
+        String customThemesJson;
         String perAppVpnMode;
         Boolean showSystemApps;
         Boolean adBlockEnabled;
@@ -158,6 +160,8 @@ public final class SettingsBackupManager {
         settings.bypassCensorshipMethod = SharedPrefUtils.getBypassCensorshipMethod(context).name();
         settings.sniSpoofingMode = SharedPrefUtils.getSniSpoofingMode(context).name();
         settings.language = SharedPrefUtils.getAppLanguage(context).name();
+        settings.selectedThemeId = SharedPrefUtils.getSelectedThemeId(context);
+        settings.customThemesJson = SharedPrefUtils.getCustomThemesJson(context);
         settings.perAppVpnMode = SharedPrefUtils.getPerAppVPNMode(context).name();
         settings.showSystemApps = SharedPrefUtils.getShowSystemApps(context);
         settings.adBlockEnabled = SharedPrefUtils.getAdBlockEnabled(context);
@@ -289,6 +293,12 @@ public final class SettingsBackupManager {
         AppLanguage appLanguage = parseEnum(AppLanguage.class, settings.language);
         if (appLanguage != null) {
             SharedPrefUtils.saveAppLanguage(context, appLanguage);
+        }
+        if (settings.selectedThemeId != null) {
+            SharedPrefUtils.saveSelectedThemeId(context, settings.selectedThemeId);
+        }
+        if (settings.customThemesJson != null) {
+            SharedPrefUtils.saveCustomThemesJson(context, settings.customThemesJson);
         }
         PerAppVpnMode perAppVpnMode = parseEnum(PerAppVpnMode.class, settings.perAppVpnMode);
         if (perAppVpnMode != null) {

@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,10 +77,7 @@ import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.rememberSniFilePicker
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.ui.home.HomeActivityViewModel
-import org.fptn.vpn.ui.theme.Gray
-import org.fptn.vpn.ui.theme.Primary
-import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.ui.theme.Yellow
+import org.fptn.vpn.ui.theme.AppTheme
 
 private const val TAG = "BypassMethodsScreen"
 
@@ -282,13 +280,14 @@ fun BypassMethodsScreen(
             Image(
                 painter = painterResource(R.drawable.ic_logo_24),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                 modifier = Modifier
                     .padding(top = 30.dp)
                     .size(80.dp),
             )
             Text(
                 text = stringResource(R.string.bypass_methods_title),
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 22.sp,
@@ -364,14 +363,15 @@ fun BypassMethodsScreen(
                         Image(
                             painter = painterResource(R.drawable.ic_baseline_your_servers_24),
                             contentDescription = null,
+                            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                             modifier = Modifier
                                 .padding(horizontal = 12.dp)
                                 .size(32.dp),
                         )
-                        Text(text = stringResource(R.string.your_current_sni), color = White)
+                        Text(text = stringResource(R.string.your_current_sni), color = AppTheme.colors.textPrimary)
                         Text(
                             text = currentSni,
-                            color = White,
+                            color = AppTheme.colors.textPrimary,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 12.dp),
@@ -379,11 +379,12 @@ fun BypassMethodsScreen(
                         Icon(
                             painter = painterResource(R.drawable.ic_outline_arrow_forward_ios_16),
                             contentDescription = null,
+                            tint = AppTheme.colors.textPrimary,
                         )
                     }
                     Text(
                         text = stringResource(R.string.sni_text_description),
-                        color = Gray,
+                        color = AppTheme.colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(start = 10.dp, top = 4.dp, end = 10.dp, bottom = 5.dp),
@@ -405,11 +406,12 @@ fun BypassMethodsScreen(
                         Image(
                             painter = painterResource(R.drawable.ic_sql_server_24),
                             contentDescription = null,
+                            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                             modifier = Modifier
                                 .padding(end = 8.dp)
                                 .size(28.dp),
                         )
-                        Text(text = stringResource(R.string.auto_sni_label), color = White)
+                        Text(text = stringResource(R.string.auto_sni_label), color = AppTheme.colors.textPrimary)
                     }
                     Row(
                         modifier = Modifier
@@ -418,11 +420,11 @@ fun BypassMethodsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.loaded_sni_label),
-                            color = White,
+                            color = AppTheme.colors.textPrimary,
                             lineHeight = 22.sp,
                             modifier = Modifier.padding(end = 5.dp),
                         )
-                        Text(text = sniCount.toString(), color = White, lineHeight = 22.sp)
+                        Text(text = sniCount.toString(), color = AppTheme.colors.textPrimary, lineHeight = 22.sp)
                     }
 
                     // Load the SNI list from a .txt/.sni file (one site per line) or reset it
@@ -435,7 +437,7 @@ fun BypassMethodsScreen(
                         LegacyPillButton(
                             text = stringResource(R.string.load_sni_from_file),
                             backgroundDrawable = R.drawable.round_back_secondary_100,
-                            textColor = Primary,
+                            textColor = AppTheme.colors.onAccent,
                             bold = true,
                             contentPadding = 10.dp,
                             enabled = !sniCheckingInProgress && !sniImporting,
@@ -446,7 +448,7 @@ fun BypassMethodsScreen(
                         LegacyPillButton(
                             text = stringResource(R.string.delete_loaded_sni),
                             backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
-                            textColor = Primary,
+                            textColor = AppTheme.colors.onAccent,
                             bold = true,
                             contentPadding = 10.dp,
                             enabled = !sniCheckingInProgress && !sniImporting,
@@ -458,7 +460,7 @@ fun BypassMethodsScreen(
                         text = stringResource(
                             if (sniImporting) R.string.sni_importing else R.string.sni_file_format_hint,
                         ),
-                        color = Gray,
+                        color = AppTheme.colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
@@ -471,10 +473,10 @@ fun BypassMethodsScreen(
                                     .fillMaxWidth()
                                     .padding(top = 6.dp),
                             ) {
-                                Text(text = stringResource(R.string.server_label), color = White, lineHeight = 22.sp)
+                                Text(text = stringResource(R.string.server_label), color = AppTheme.colors.textPrimary, lineHeight = 22.sp)
                                 Text(
                                     text = selectedCheckingServer.serverInfo,
-                                    color = White,
+                                    color = AppTheme.colors.textPrimary,
                                     lineHeight = 22.sp,
                                     modifier = Modifier.weight(1f),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
@@ -485,10 +487,10 @@ fun BypassMethodsScreen(
                                     .fillMaxWidth()
                                     .padding(top = 6.dp),
                             ) {
-                                Text(text = stringResource(R.string.checking_current_sni), color = White, lineHeight = 22.sp)
+                                Text(text = stringResource(R.string.checking_current_sni), color = AppTheme.colors.textPrimary, lineHeight = 22.sp)
                                 Text(
                                     text = currentCheckingSni,
-                                    color = White,
+                                    color = AppTheme.colors.textPrimary,
                                     lineHeight = 22.sp,
                                     modifier = Modifier.weight(1f),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
@@ -514,14 +516,14 @@ fun BypassMethodsScreen(
                                 )
                                 Text(
                                     text = "${currentProgress.first}/${currentProgress.second}",
-                                    color = White,
+                                    color = AppTheme.colors.textPrimary,
                                     lineHeight = 22.sp,
                                 )
                             }
                             if (sniCheckingPaused) {
                                 Text(
                                     text = stringResource(R.string.sni_checking_paused_label),
-                                    color = Yellow,
+                                    color = AppTheme.colors.hint,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,
                                     modifier = Modifier.padding(top = 6.dp),
@@ -545,7 +547,7 @@ fun BypassMethodsScreen(
                                     },
                                 ),
                                 backgroundDrawable = R.drawable.round_back_secondary_100,
-                                textColor = Primary,
+                                textColor = AppTheme.colors.onAccent,
                                 bold = true,
                                 contentPadding = 10.dp,
                                 onClick = {
@@ -561,7 +563,7 @@ fun BypassMethodsScreen(
                             LegacyPillButton(
                                 text = stringResource(R.string.stop_sni_checking_short_button_label),
                                 backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
-                                textColor = Primary,
+                                textColor = AppTheme.colors.onAccent,
                                 bold = true,
                                 contentPadding = 10.dp,
                                 onClick = { SniCheckerService.stopChecking(context) },
@@ -586,7 +588,7 @@ fun BypassMethodsScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.auto_select_sni),
-                                color = Primary,
+                                color = AppTheme.colors.onAccent,
                                 fontSize = 16.sp,
                                 lineHeight = 22.sp,
                                 modifier = Modifier
@@ -700,11 +702,12 @@ private fun CardHeader(title: String) {
         Image(
             painter = painterResource(R.drawable.ic_logo_24),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
             modifier = Modifier
                 .padding(start = 4.dp, end = 12.dp)
                 .size(32.dp),
         )
-        Text(text = title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
+        Text(text = title, color = AppTheme.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
     }
 }
 
@@ -719,7 +722,7 @@ private fun BypassMethodRadioRow(label: String, selected: Boolean, onSelect: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = onSelect, enabled = enabled)
-        Text(text = label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = White)
+        Text(text = label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.textPrimary)
     }
 }
 

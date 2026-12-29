@@ -29,8 +29,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-private val TvFocusYellow = Color(0xFFFFEB3B) // Material Yellow 500 — the D-pad highlight color
+import org.fptn.vpn.ui.theme.LocalThemeColors
 private const val TV_FOCUS_FILL_ALPHA = 0.45f // "semi-transparent": fill opacity of the highlight
 private val TV_FOCUS_BORDER_WIDTH = 2.dp
 
@@ -97,6 +96,7 @@ fun Modifier.tvFocusHighlight(
     requester: FocusRequester? = null,
 ): Modifier = composed {
     var isFocused by remember { mutableStateOf(false) }
+    val focusColor = LocalThemeColors.current.focus
     val fallbackRequester = remember { FocusRequester() }
     val actualRequester = requester ?: fallbackRequester
     val windowFocused = rememberWindowFocused()
@@ -128,7 +128,7 @@ fun Modifier.tvFocusHighlight(
                 DialogFocusRestore.onLoss(actualRequester)
             }
         }
-        .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
+        .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle, focusColor) }
 }
 
 /**
@@ -144,6 +144,7 @@ fun Modifier.tvFocusHighlight(
     circle: Boolean = false,
 ): Modifier = composed {
     var isFocused by remember { mutableStateOf(false) }
+    val focusColor = LocalThemeColors.current.focus
     val requester = remember { FocusRequester() }
     val windowFocused = rememberWindowFocused()
     LaunchedEffect(interactionSource) {
@@ -179,7 +180,7 @@ fun Modifier.tvFocusHighlight(
                 }
             }
         }
-        .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle) }
+        .drawBehind { drawTvFocusHighlight(focusAlpha, cornerRadius, circle, focusColor) }
 }
 
 /**
@@ -212,12 +213,12 @@ private fun rememberWindowFocused(): Boolean {
     return windowFocused
 }
 
-private fun DrawScope.drawTvFocusHighlight(focusAlpha: Float, cornerRadius: Dp, circle: Boolean) {
+private fun DrawScope.drawTvFocusHighlight(focusAlpha: Float, cornerRadius: Dp, circle: Boolean, focusColor: Color) {
     // Hard gate in the draw phase as well: the highlight disappears the moment the gate flips
     // OFF, with no leftover animation frames from a focus change nobody navigated into.
     if (focusAlpha > 0f && FocusHighlightGate.enabled) {
-        val fill = TvFocusYellow.copy(alpha = TV_FOCUS_FILL_ALPHA * focusAlpha)
-        val border = TvFocusYellow.copy(alpha = focusAlpha)
+        val fill = focusColor.copy(alpha = TV_FOCUS_FILL_ALPHA * focusAlpha)
+        val border = focusColor.copy(alpha = focusAlpha)
         if (circle) {
             val radius = minOf(size.width, size.height) / 2f
             val center = Offset(size.width / 2f, size.height / 2f)

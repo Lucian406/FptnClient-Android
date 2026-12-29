@@ -16,9 +16,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
-import org.fptn.vpn.ui.theme.White
 import java.io.FileNotFoundException
 import java.io.IOException
+import org.fptn.vpn.ui.theme.AppTheme
 
 /**
  * File-level errors during token import from a .txt file.
@@ -159,7 +159,7 @@ fun TokenImportErrorDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(R.string.token_error_title),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -168,7 +168,7 @@ fun TokenImportErrorDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(messageResId),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                 )

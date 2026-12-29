@@ -50,14 +50,13 @@ import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.MultilineTextInputDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.Primary
-import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.ui.common.TokenImportError
 import org.fptn.vpn.ui.common.TokenImportErrorDialog
 import org.fptn.vpn.ui.common.rememberTokenFilePicker
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.fptn.vpn.ui.theme.AppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,20 +97,20 @@ fun TokenManagementScreen(
                         Icon(
                             painter = painterResource(R.drawable.ic_baseline_key_24),
                             contentDescription = null,
-                            tint = White,
+                            tint = AppTheme.colors.textPrimary,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.token_management_title),
-                            color = White,
+                            color = AppTheme.colors.textPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Primary
+                    containerColor = AppTheme.colors.background
                 )
             )
         }
@@ -119,7 +118,7 @@ fun TokenManagementScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Primary)
+                .background(AppTheme.colors.background)
                 .padding(paddingValues)
         ) {
             LazyColumn(
@@ -151,7 +150,7 @@ fun TokenManagementScreen(
             LegacyPillButton(
                 text = stringResource(R.string.token_add),
                 backgroundDrawable = R.drawable.round_back_secondary_100,
-                textColor = Primary,
+                textColor = AppTheme.colors.onAccent,
                 bold = true,
                 contentPadding = 12.dp,
                 onClick = { showAddDialog = true },
@@ -217,7 +216,7 @@ fun TokenManagementScreen(
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         text = stringResource(R.string.token_error_title),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -226,7 +225,7 @@ fun TokenManagementScreen(
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         text = errorMessage,
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp // Single line spacing
                     )
@@ -274,14 +273,14 @@ fun TokenManagementScreen(
             onDismissRequest = { tokenToDelete = null },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    Text(stringResource(R.string.token_delete_title), color = White)
+                    Text(stringResource(R.string.token_delete_title), color = AppTheme.colors.textPrimary)
                 }
             },
             text = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         text = String.format(stringResource(R.string.token_delete_confirmation), token.serviceName),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         lineHeight = 17.sp,
                         fontSize = 14.sp
                     )
@@ -334,7 +333,7 @@ private fun TokenCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (number != null) "$number. ${token.serviceName}" else token.serviceName,
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 16.sp,
                         lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -343,7 +342,7 @@ private fun TokenCard(
                     )
                     Text(
                         text = token.username,
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         maxLines = 1,
@@ -361,7 +360,7 @@ private fun TokenCard(
             val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
             Text(
                 text = String.format(stringResource(R.string.token_updated_at), dateFormat.format(Date(token.updatedAt))),
-                color = White.copy(alpha = 0.5f),
+                color = AppTheme.colors.textPrimary.copy(alpha = 0.5f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(top = 8.dp)
@@ -376,7 +375,7 @@ private fun TokenCard(
                 val isDeleteDisabled = isLastToken || isLastVisibleToken
                 Text(
                     text = stringResource(R.string.token_delete),
-                    color = if (isDeleteDisabled) White.copy(alpha = 0.3f) else White.copy(alpha = 0.7f),
+                    color = if (isDeleteDisabled) AppTheme.colors.textPrimary.copy(alpha = 0.3f) else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 14.sp,
                     modifier = Modifier
                         .tvFocusHighlight(cornerRadius = 8.dp)

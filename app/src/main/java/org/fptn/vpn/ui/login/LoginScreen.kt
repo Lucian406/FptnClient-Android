@@ -33,7 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import org.fptn.vpn.utils.isTv
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -55,17 +62,13 @@ import org.fptn.vpn.ui.common.LanguageDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.Black
-import org.fptn.vpn.ui.theme.Hint
-import org.fptn.vpn.ui.theme.Primary
-import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.utils.ResourcesUtils.getStringResourceByName
 import org.fptn.vpn.vpnclient.exception.ErrorCode
 import org.fptn.vpn.vpnclient.exception.PVNClientException
 import org.fptn.vpn.ui.common.TokenImportError
 import org.fptn.vpn.ui.common.TokenImportErrorDialog
 import org.fptn.vpn.ui.common.rememberTokenFilePicker
+import org.fptn.vpn.ui.theme.AppTheme
 
 private const val TAG = "LoginScreen"
 private val TOKEN_CLIPBOARD_PREFIXES = listOf("fptn:", "fptnb:")
@@ -77,6 +80,7 @@ private val TOKEN_CLIPBOARD_PREFIXES = listOf("fptn:", "fptnb:")
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
+    onNavigateThemes: () -> Unit,
     viewModel: LoginActivityViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -89,6 +93,7 @@ fun LoginScreen(
         mutableStateOf(TextFieldValue(""))
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val loginButtonRequester = remember { FocusRequester() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -109,6 +114,13 @@ fun LoginScreen(
     // the moment focus lands here, matching `setShowSoftInputOnFocus(false)`.
     LaunchedEffect(isFocused) {
         if (isFocused) keyboardController?.hide()
+    }
+
+    LaunchedEffect(isTv) {
+        if (isTv) {
+            kotlinx.coroutines.delay(150)
+            runCatching { loginButtonRequester.requestFocus() }
+        }
     }
 
     fun onPaste() {
@@ -143,6 +155,14 @@ fun LoginScreen(
             .fillMaxSize()
             .legacyDrawableBackground(R.drawable.application_background)
             .safeDrawingPadding()
+            .onPreviewKeyEvent { event ->
+                if (isTv && isFocused && event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    loginButtonRequester.requestFocus()
+                    true
+                } else {
+                    false
+                }
+            }
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -151,6 +171,7 @@ fun LoginScreen(
         Image(
             painter = painterResource(R.drawable.icon_account_circle_100),
             contentDescription = null,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(AppTheme.colors.textPrimary),
             modifier = Modifier.size(160.dp),
         )
 
@@ -159,7 +180,7 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 32.dp),
-            color = White,
+            color = AppTheme.colors.textPrimary,
             fontSize = 16.sp,
             padding = PaddingValues(8.dp),
         )
@@ -169,6 +190,7 @@ fun LoginScreen(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp, max = 140.dp)
                 .padding(top = 16.dp)
+                .tvFocusHighlight(interactionSource = interactionSource, cornerRadius = 12.dp)
                 .legacyDrawableBackground(R.drawable.round_back_white10_20),
         ) {
             BasicTextField(
@@ -177,18 +199,21 @@ fun LoginScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopStart)
-                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp),
-                textStyle = TextStyle(color = Black, fontSize = 16.sp),
+                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp)
+                    .focusProperties {
+                        if (isTv) down = loginButtonRequester
+                    },
+                textStyle = TextStyle(color = AppTheme.colors.inputText, fontSize = 16.sp),
                 singleLine = false,
                 maxLines = 5,
-                cursorBrush = SolidColor(Black),
+                cursorBrush = SolidColor(AppTheme.colors.inputText),
                 interactionSource = interactionSource,
                 decorationBox = { innerTextField ->
                     Box(contentAlignment = Alignment.TopStart) {
                         if (tokenText.text.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.paste_your_token),
-                                color = Hint,
+                                color = AppTheme.colors.placeholder,
                                 fontSize = 16.sp,
                             )
                         }
@@ -205,7 +230,7 @@ fun LoginScreen(
                 Icon(
                     painter = painterResource(R.drawable.ic_content_paste_24),
                     contentDescription = stringResource(R.string.paste_button),
-                    tint = Primary,
+                    tint = AppTheme.colors.inputText,
                     modifier = Modifier
                         .size(24.dp)
                         .tvFocusHighlight(cornerRadius = 6.dp)
@@ -214,7 +239,7 @@ fun LoginScreen(
                 Icon(
                     painter = painterResource(R.drawable.ic_baseline_close_24),
                     contentDescription = stringResource(R.string.clear_button),
-                    tint = Primary,
+                    tint = AppTheme.colors.inputText,
                     modifier = Modifier
                         .padding(start = 12.dp)
                         .size(24.dp)
@@ -227,30 +252,38 @@ fun LoginScreen(
         LegacyPillButton(
             text = stringResource(R.string.login_button),
             backgroundDrawable = R.drawable.round_back_secondary_100,
-            textColor = Primary,
+            textColor = AppTheme.colors.onAccent,
             onClick = ::onLogin,
             modifier = Modifier.padding(top = 32.dp),
-        )
-        LegacyPillButton(
-            text = stringResource(R.string.change_language),
-            backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
-            textColor = Primary,
-            onClick = { showLanguageDialog = true },
-            modifier = Modifier.padding(top = 16.dp),
+            focusRequester = loginButtonRequester,
         )
         // TV-only: import token from .txt file
         if (isTv && launchFilePicker != null) {
             LegacyPillButton(
                 text = stringResource(R.string.token_import_from_file),
                 backgroundDrawable = R.drawable.round_back_secondary_100,
-                textColor = Primary,
+                textColor = AppTheme.colors.onAccent,
                 onClick = launchFilePicker,
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
+        LegacyPillButton(
+            text = stringResource(R.string.change_language),
+            backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
+            textColor = AppTheme.colors.onAccent,
+            onClick = { showLanguageDialog = true },
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        LegacyPillButton(
+            text = stringResource(R.string.change_theme),
+            backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
+            textColor = AppTheme.colors.onAccent,
+            onClick = onNavigateThemes,
+            modifier = Modifier.padding(top = 16.dp),
+        )
         Text(
             text = errorText,
-            color = Yellow,
+            color = AppTheme.colors.hint,
             modifier = Modifier.padding(start = 5.dp, top = 20.dp, end = 20.dp, bottom = 20.dp),
         )
     }

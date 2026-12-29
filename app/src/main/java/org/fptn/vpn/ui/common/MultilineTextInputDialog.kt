@@ -70,11 +70,10 @@ import org.fptn.vpn.R
 import org.fptn.vpn.network.geo.GeoDataParser.CategoryInfo
 import org.fptn.vpn.network.geo.GeoDataParser.DataType
 import org.fptn.vpn.network.geo.GeoDataStore
-import org.fptn.vpn.ui.theme.Secondary
-import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.utils.isTv
 import java.text.NumberFormat
 import java.util.Locale
+import org.fptn.vpn.ui.theme.AppTheme
 
 private val TOKEN_CLIPBOARD_PREFIXES = listOf("fptn:", "fptnb:")
 
@@ -330,14 +329,14 @@ fun MultilineTextInputDialog(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_content_paste_24),
                                         contentDescription = stringResource(R.string.paste_button),
-                                        tint = Secondary,
+                                        tint = AppTheme.colors.accent,
                                     )
                                 }
                                 IconButton(onClick = { textFieldState.clearText() }) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_baseline_close_24),
                                         contentDescription = stringResource(R.string.clear_button),
-                                        tint = Secondary,
+                                        tint = AppTheme.colors.accent,
                                     )
                                 }
                             }
@@ -478,7 +477,7 @@ private fun DirectiveSuggestionRow(
     ) {
         Text(
             text = suggestion.label,
-            color = if (selectable) White else White.copy(alpha = 0.6f),
+            color = if (selectable) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.6f),
             fontSize = 14.sp,
             lineHeight = 17.sp,
             fontWeight = if (suggestion.detail == null) FontWeight.Bold else FontWeight.Normal,
@@ -487,7 +486,7 @@ private fun DirectiveSuggestionRow(
         suggestion.detail?.let { detail ->
             Text(
                 text = detail,
-                color = White.copy(alpha = 0.6f),
+                color = AppTheme.colors.textPrimary.copy(alpha = 0.6f),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 8.dp),

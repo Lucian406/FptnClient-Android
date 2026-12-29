@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,7 @@ fun LegacyPillButton(
     bold: Boolean = false,
     contentPadding: Dp = 8.dp,
     enabled: Boolean = true,
+    focusRequester: FocusRequester? = null,
 ) {
     BasicText(
         text = text,
@@ -43,7 +45,7 @@ fun LegacyPillButton(
             // Focus observer must precede the focus target (see TvFocus.kt): highlight first,
             // then clickable. The background comes before the highlight so the yellow draws on
             // top of it instead of underneath.
-            .tvFocusHighlight(cornerRadius = 100.dp) // matches the round_back_secondary_*_100 drawables
+            .tvFocusHighlight(cornerRadius = 100.dp, requester = focusRequester) // matches the round_back_secondary_*_100 drawables
             .clickable(enabled = enabled, onClick = onClick)
             .padding(contentPadding),
         style = TextStyle(

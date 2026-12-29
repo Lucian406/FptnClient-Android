@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -62,9 +63,8 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
-import org.fptn.vpn.ui.theme.Primary
-import org.fptn.vpn.ui.theme.White
 import java.io.File
+import org.fptn.vpn.ui.theme.AppTheme
 
 // Scroll-position thresholds (px) for the pager triggers with a plain scrollable Column:
 // near the top pages in older history, near the bottom picks up appended lines.
@@ -184,6 +184,7 @@ fun LogsScreen(
         Image(
             painter = painterResource(R.drawable.ic_baseline_note_24),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 30.dp)
@@ -192,7 +193,7 @@ fun LogsScreen(
 
         Text(
             text = stringResource(R.string.logs),
-            color = White,
+            color = AppTheme.colors.textPrimary,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
@@ -202,7 +203,7 @@ fun LogsScreen(
 
         val centeredModifier = Modifier.weight(1f)
         when (val state = uiState) {
-            LogsUiState.Loading -> CenteredMessage(centeredModifier) { CircularProgressIndicator(color = White) }
+            LogsUiState.Loading -> CenteredMessage(centeredModifier) { CircularProgressIndicator(color = AppTheme.colors.textPrimary) }
             LogsUiState.NoLogsDirectory ->
                 CenteredMessage(centeredModifier) { PlaceholderText(stringResource(R.string.logs_error_no_directory)) }
             LogsUiState.NoLogFiles ->
@@ -247,7 +248,7 @@ fun LogsScreen(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                                 keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
                                 textStyle = TextStyle(
-                                    color = Color(0xFFE0E0E0),
+                                    color = AppTheme.colors.textPrimary,
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     lineHeight = 16.sp,
@@ -257,7 +258,7 @@ fun LogsScreen(
                             )
                             if (state.loadingOlder) {
                                 CircularProgressIndicator(
-                                    color = White,
+                                    color = AppTheme.colors.textPrimary,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
                                         .padding(top = 4.dp)
@@ -272,7 +273,7 @@ fun LogsScreen(
         LegacyPillButton(
             text = stringResource(R.string.send_log_file),
             backgroundDrawable = R.drawable.round_back_secondary_100,
-            textColor = Primary,
+            textColor = AppTheme.colors.onAccent,
             onClick = { sendLogFile(context, content?.file) },
             enabled = content?.file != null,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -349,7 +350,7 @@ private fun CenteredMessage(modifier: Modifier = Modifier, content: @Composable 
 private fun PlaceholderText(text: String) {
     Text(
         text = text,
-        color = White,
+        color = AppTheme.colors.textPrimary,
         fontSize = 13.sp,
         lineHeight = 18.sp,
     )

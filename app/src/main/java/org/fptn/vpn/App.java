@@ -51,6 +51,7 @@ public class App extends Application {
         // Compose state singletons. Reading them in MainActivity is reactive.
         org.fptn.vpn.ui.common.AppLanguageState.INSTANCE.load(this);
         org.fptn.vpn.ui.theme.FontScaleState.INSTANCE.load(this);
+        org.fptn.vpn.ui.theme.ThemeState.INSTANCE.load(this);
         // Same idea: BottomNavBar reads ShareButtonState.hidden reactively in Compose.
         org.fptn.vpn.ui.common.ShareButtonState.INSTANCE.load(this);
         // Server rows read CountryFlagsState.showFlags reactively in Compose.

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.legacyDrawableBackground
-import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.ui.theme.AppTheme
 
 /**
  * The connected-state traffic card: current speed row, an optional live speed chart, and a
@@ -44,7 +44,7 @@ fun TrafficCard(
     speedSample: LongArray?,
     modifier: Modifier = Modifier,
 ) {
-    val dividerColor = Color(0x26FFFFFF)
+    val dividerColor = AppTheme.colors.textPrimary.copy(alpha = 0.15f)
     Column(
         modifier = modifier
             .legacyDrawableBackground(R.drawable.round_settings_back_white10_20)
@@ -64,7 +64,7 @@ fun TrafficCard(
                 )
                 Text(
                     text = downloadSpeed,
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     textAlign = TextAlign.End,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
@@ -73,7 +73,7 @@ fun TrafficCard(
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = uploadSpeed,
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )
                 Image(
@@ -108,13 +108,13 @@ fun TrafficCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 10.dp), horizontalAlignment = Alignment.End) {
-                Text(text = stringResource(R.string.traffic_download), color = Color(0x80FFFFFF), fontSize = 10.sp)
-                Text(text = downloadTraffic, color = White, fontSize = 14.sp)
+                Text(text = stringResource(R.string.traffic_download), color = AppTheme.colors.textPrimary.copy(alpha = 0.5f), fontSize = 10.sp)
+                Text(text = downloadTraffic, color = AppTheme.colors.textPrimary, fontSize = 14.sp)
             }
             Box(modifier = Modifier.width(1.dp).height(30.dp).background(dividerColor))
             Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(text = stringResource(R.string.traffic_upload), color = Color(0x80FFFFFF), fontSize = 10.sp)
-                Text(text = uploadTraffic, color = White, fontSize = 14.sp)
+                Text(text = stringResource(R.string.traffic_upload), color = AppTheme.colors.textPrimary.copy(alpha = 0.5f), fontSize = 10.sp)
+                Text(text = uploadTraffic, color = AppTheme.colors.textPrimary, fontSize = 14.sp)
             }
         }
     }

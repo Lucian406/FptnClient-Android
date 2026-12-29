@@ -48,6 +48,8 @@ public class SharedPrefUtils {
     private static final String LAST_SNI_RESULT_SNI_PREF_KEY = "last_sni_result_sni";
     private static final String LAST_GEO_UPDATE_SUCCESS_PREF_KEY = "last_geo_update_success";
     private static final String LAST_GEO_UPDATE_ERROR_CODE_PREF_KEY = "last_geo_update_error_code";
+    private static final String SELECTED_THEME_PREF_KEY = "selected_theme_id";
+    private static final String CUSTOM_THEMES_PREF_KEY = "custom_themes_json";
 
     /* SNI */
     public static String getSniHostname(Context context) {
@@ -62,6 +64,27 @@ public class SharedPrefUtils {
             sharedPreferences.edit().putString(Constants.CURRENT_SNI_SHARED_PREF_KEY, newSni).apply();
             XLog.tag(TAG).d("Saved " + Constants.CURRENT_SNI_SHARED_PREF_KEY + " = " + newSni);
         }
+    }
+
+    /* THEMES */
+    public static String getSelectedThemeId(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getString(SELECTED_THEME_PREF_KEY, "default");
+    }
+
+    public static void saveSelectedThemeId(Context context, String themeId) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putString(SELECTED_THEME_PREF_KEY, themeId).apply();
+    }
+
+    public static String getCustomThemesJson(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getString(CUSTOM_THEMES_PREF_KEY, "[]");
+    }
+
+    public static void saveCustomThemesJson(Context context, String json) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putString(CUSTOM_THEMES_PREF_KEY, json != null ? json : "[]").apply();
     }
 
     /* NOTIFICATIONS */

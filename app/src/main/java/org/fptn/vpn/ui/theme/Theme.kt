@@ -1,37 +1,51 @@
 package org.fptn.vpn.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Secondary,
-    onPrimary = Color.Black,
-    background = Primary,
-    surface = Primary,
-    onBackground = Color.White,
-    onSurface = Color.White,
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Primary,
-    secondary = Secondary,
+fun themeColorScheme(colors: ThemeColors): ColorScheme = darkColorScheme(
+    primary = colors.accent,
+    onPrimary = colors.onAccent,
+    primaryContainer = colors.accent.copy(alpha = 0.25f),
+    onPrimaryContainer = colors.textPrimary,
+    secondary = colors.accent,
+    onSecondary = colors.onAccent,
+    tertiary = colors.hint,
+    onTertiary = colors.onAccent,
+    background = colors.background,
+    onBackground = colors.textPrimary,
+    surface = colors.background,
+    onSurface = colors.textPrimary,
+    surfaceVariant = colors.card,
+    onSurfaceVariant = colors.textSecondary,
+    surfaceContainerLowest = colors.background,
+    surfaceContainerLow = colors.background,
+    surfaceContainer = colors.background,
+    surfaceContainerHigh = colors.background,
+    surfaceContainerHighest = colors.background,
+    outline = colors.textSecondary,
+    outlineVariant = colors.textSecondary.copy(alpha = 0.5f),
+    error = colors.hint,
+    onError = colors.onAccent,
 )
 
 /**
- * App-wide Material 3 theme for the Compose UI.
- *
- * The app design is the deep purple brand, so the dark scheme is the default.
+ * App-wide Material 3 theme driven by [ThemeState.currentTheme]. Selecting a theme or editing
+ * a custom color updates [ThemeState] snapshot state, so every screen, dialog and Material
+ * component recomposes with the new palette immediately.
  */
 @Composable
 fun FptnTheme(
-    darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        content = content,
-    )
+    val colors = ThemeState.currentTheme.colors
+    CompositionLocalProvider(LocalThemeColors provides colors) {
+        MaterialTheme(
+            colorScheme = themeColorScheme(colors),
+            content = content,
+        )
+    }
 }

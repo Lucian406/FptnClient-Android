@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,7 +25,7 @@ import org.fptn.vpn.R
 import org.fptn.vpn.database.AppDatabase
 import org.fptn.vpn.services.snichecker.SniCheckerService
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState
-import org.fptn.vpn.ui.theme.Primary
+import org.fptn.vpn.ui.theme.AppTheme
 
 /**
  * Compose replacement for the old `SplashActivity`.
@@ -72,12 +73,13 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Primary),
+            .background(AppTheme.colors.background),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(R.drawable.ic_logo),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
             modifier = Modifier.size(160.dp),
         )
     }

@@ -50,6 +50,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -67,12 +68,10 @@ import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.Gray
-import org.fptn.vpn.ui.theme.TealAccent
-import org.fptn.vpn.ui.theme.White
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.fptn.vpn.ui.theme.AppTheme
 
 private const val TAG = "PerAppVpnModeScreen"
 
@@ -181,13 +180,14 @@ fun PerAppVpnModeScreen(
             Image(
                 painter = painterResource(R.drawable.ic_per_app_vpn_mode),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                 modifier = Modifier
                     .padding(top = 30.dp)
                     .size(80.dp),
             )
             Text(
                 text = stringResource(R.string.per_app_vpn_settings_title),
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 22.sp,
@@ -198,7 +198,7 @@ fun PerAppVpnModeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
-                color = Gray,
+                color = AppTheme.colors.textSecondary,
                 fontSize = 12.sp,
             )
 
@@ -208,13 +208,14 @@ fun PerAppVpnModeScreen(
                     Image(
                         painter = painterResource(R.drawable.ic_logo_24),
                         contentDescription = null,
+                        colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                         modifier = Modifier
                             .padding(start = 4.dp, end = 12.dp)
                             .size(32.dp),
                     )
                     Text(
                         text = stringResource(R.string.per_app_vpn_mode_title),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 22.sp,
@@ -253,13 +254,14 @@ fun PerAppVpnModeScreen(
                     Icon(
                         painter = painterResource(R.drawable.ic_search_24),
                         contentDescription = null,
+                        tint = AppTheme.colors.textSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = White, fontSize = 14.sp, lineHeight = 17.sp),
+                        textStyle = TextStyle(color = AppTheme.colors.textPrimary, fontSize = 14.sp, lineHeight = 17.sp),
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 6.dp)
@@ -268,7 +270,7 @@ fun PerAppVpnModeScreen(
                             if (searchQuery.isEmpty()) {
                                 Text(
                                     stringResource(R.string.search_apps_hint),
-                                    color = Gray,
+                                    color = AppTheme.colors.textSecondary,
                                     fontSize = 14.sp,
                                     lineHeight = 17.sp,
                                 )
@@ -285,7 +287,7 @@ fun PerAppVpnModeScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.per_app_sort_mode_title),
-                        color = Gray,
+                        color = AppTheme.colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 4.dp),
@@ -317,7 +319,7 @@ fun PerAppVpnModeScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.show_system_apps_label),
-                        color = Gray,
+                        color = AppTheme.colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.weight(1f),
@@ -423,12 +425,12 @@ private fun PerAppVpnModeRadioRow(label: String, info: String, selected: Boolean
                 fontSize = 14.sp,
                 lineHeight = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = White,
+                color = AppTheme.colors.textPrimary,
             )
         }
         Text(
             text = info,
-            color = Gray,
+            color = AppTheme.colors.textSecondary,
             fontSize = 12.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(start = 30.dp),
@@ -451,7 +453,7 @@ private fun PerAppSortRadioRow(label: String, selected: Boolean, onSelect: () ->
             text = label,
             fontSize = 14.sp,
             lineHeight = 17.sp,
-            color = White,
+            color = AppTheme.colors.textPrimary,
         )
     }
 }
@@ -496,7 +498,7 @@ private fun AppRow(
         }
         Text(
             text = app.label,
-            color = if (forcedExcluded) TealAccent else White,
+            color = if (forcedExcluded) AppTheme.colors.accent else AppTheme.colors.textPrimary,
             fontSize = 14.sp,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Bold,

@@ -43,9 +43,9 @@ import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
 import org.fptn.vpn.network.DomainListIndex
 import org.fptn.vpn.network.DomainListStore
-import org.fptn.vpn.ui.theme.White
 import java.io.IOException
 import java.text.NumberFormat
+import org.fptn.vpn.ui.theme.AppTheme
 
 /** Lists above this many rules are managed through file import instead of the text field. */
 private const val EDIT_TEXT_MAX_RULES = 5_000
@@ -234,7 +234,7 @@ fun DomainListDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = title,
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
@@ -269,7 +269,7 @@ fun DomainListDialog(
                                 } else {
                                     stringResource(R.string.domain_list_importing)
                                 },
-                                color = White,
+                                color = AppTheme.colors.textPrimary,
                                 fontSize = 14.sp,
                                 lineHeight = 17.sp,
                             )
@@ -281,7 +281,7 @@ fun DomainListDialog(
                             } else {
                                 stringResource(R.string.domain_list_rules_loading)
                             },
-                            color = White.copy(alpha = 0.7f),
+                            color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
                         )
@@ -297,7 +297,7 @@ fun DomainListDialog(
                         }
                         Text(
                             text = countText,
-                            color = White,
+                            color = AppTheme.colors.textPrimary,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
                         )
@@ -321,7 +321,7 @@ fun DomainListDialog(
                     if (current != null && current.sourceEntryCount > EDIT_TEXT_MAX_RULES) {
                         Text(
                             text = stringResource(R.string.domain_list_edit_too_large),
-                            color = White.copy(alpha = 0.7f),
+                            color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -347,7 +347,7 @@ fun DomainListDialog(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.domain_list_import_hint),
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                     )
@@ -387,7 +387,7 @@ fun DomainListDialog(
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         text = stringResource(R.string.domain_list_clear_confirm_title),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         lineHeight = 22.sp,
@@ -398,7 +398,7 @@ fun DomainListDialog(
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         text = stringResource(R.string.domain_list_clear_confirm_text),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                     )
@@ -455,7 +455,7 @@ fun DomainImportErrorDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(R.string.domain_list_import_error_title),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
@@ -466,7 +466,7 @@ fun DomainImportErrorDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(messageResId),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                 )

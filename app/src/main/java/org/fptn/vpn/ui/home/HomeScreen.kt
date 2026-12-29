@@ -85,8 +85,6 @@ import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.utils.CountryFlags
 import org.fptn.vpn.utils.PermissionsUtils
 import org.fptn.vpn.utils.SharedPrefUtils
@@ -95,9 +93,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import org.fptn.vpn.vpnclient.exception.ErrorCode
 import androidx.core.net.toUri
 import androidx.compose.foundation.background
-import org.fptn.vpn.ui.theme.Primary
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.activity.compose.BackHandler
+import org.fptn.vpn.ui.theme.AppTheme
 private const val TOKEN_MAX_AGE_MS = 14L * 24 * 60 * 60 * 1000
 private const val TOKEN_STALE_AGE_MS = 3L * 24 * 60 * 60 * 1000
 private const val CONNECT_FAILURES_BEFORE_HELP = 2
@@ -470,11 +468,11 @@ fun HomeScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Primary)) {
+    Box(modifier = Modifier.fillMaxSize().background(AppTheme.colors.background)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Primary)   // ← Один слой, тот же цвет, что у темы
+                .background(AppTheme.colors.background)   // ← Один слой, тот же цвет, что у темы
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         ) {
             if (showPermissionWarning && !isTv) {
@@ -498,7 +496,7 @@ fun HomeScreen(
                     )
                     Text(
                         text = stringResource(R.string.permission_warning_text),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         textAlign = TextAlign.Center,
@@ -541,8 +539,8 @@ fun HomeScreen(
                                     .then(if (showConnectedUi) Modifier else Modifier.semantics { hideFromAccessibility() })
                                     .onSizeChanged { size -> timerHeight = with(density) { size.height.toDp() } },
                             ) {
-                                Text(text = stringResource(R.string.connection_time), color = White)
-                                Text(text = timerText, color = White, modifier = Modifier.padding(bottom = 4.dp))
+                                Text(text = stringResource(R.string.connection_time), color = AppTheme.colors.textPrimary)
+                                Text(text = timerText, color = AppTheme.colors.textPrimary, modifier = Modifier.padding(bottom = 4.dp))
                             }
 
                             // Keep BOTH button images in composition at all times.
@@ -578,7 +576,7 @@ fun HomeScreen(
 
                             Text(
                                 text = statusText,
-                                color = Yellow,
+                                color = AppTheme.colors.hint,
                                 modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
                             )
 
@@ -589,7 +587,7 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.server_label),
-                                        color = White,
+                                        color = AppTheme.colors.textPrimary,
                                         modifier = Modifier.padding(end = 5.dp)
                                     )
                                     val connectedInfo = if (CountryFlagsState.showFlags) {
@@ -597,7 +595,7 @@ fun HomeScreen(
                                     } else {
                                         CountryFlags.stripFlag(connectedServerInfo).orEmpty()
                                     }
-                                    Text(text = connectedInfo, color = White, maxLines = 2)
+                                    Text(text = connectedInfo, color = AppTheme.colors.textPrimary, maxLines = 2)
                                 }
                             } else {
                                 ServerDropdown(

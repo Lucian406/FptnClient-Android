@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -86,9 +87,6 @@ import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.rememberPrivateDnsState
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.Gray
-import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.utils.SharedPrefUtils
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -99,6 +97,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.fptn.vpn.ui.theme.AppTheme
 
 @Composable
 fun RoutingSettingsScreen(
@@ -431,13 +430,14 @@ fun RoutingSettingsScreen(
             Image(
                 painter = painterResource(R.drawable.ic_routing_settings_24),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                 modifier = Modifier
                     .padding(top = 30.dp)
                     .size(80.dp),
             )
             Text(
                 text = stringResource(R.string.routing_settings_title),
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 22.sp,
@@ -448,7 +448,7 @@ fun RoutingSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
-                color = Gray,
+                color = AppTheme.colors.textSecondary,
                 fontSize = 12.sp,
             )
 
@@ -720,7 +720,7 @@ fun RoutingSettingsScreen(
                 val geoBusy = geoUpdating || geoImportingType != null
                 Text(
                     text = stringResource(R.string.geo_data_source_label),
-                    color = if (geoEnabled) White else White.copy(alpha = 0.5f),
+                    color = if (geoEnabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
@@ -764,7 +764,7 @@ fun RoutingSettingsScreen(
                 if (geoEnabled && geoSourceMode == GeoSourceMode.ONLINE) {
                     Text(
                         text = stringResource(R.string.geo_auto_update_label),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -795,7 +795,7 @@ fun RoutingSettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.geoip_url_label),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -847,7 +847,7 @@ fun RoutingSettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.geosite_url_label),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -901,14 +901,14 @@ fun RoutingSettingsScreen(
                 if (geoEnabled && geoSourceMode == GeoSourceMode.OFFLINE) {
                     Text(
                         text = stringResource(R.string.geo_local_description),
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                     Text(
                         text = stringResource(R.string.geo_local_geoip_label),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -930,7 +930,7 @@ fun RoutingSettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.geo_local_geosite_label),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -953,7 +953,7 @@ fun RoutingSettingsScreen(
                 }
                 Text(
                     text = stringResource(R.string.geo_data_description),
-                    color = White.copy(alpha = 0.7f),
+                    color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -970,27 +970,27 @@ fun RoutingSettingsScreen(
                     when {
                         !geoEnabled -> {
                             statusText = stringResource(R.string.geo_data_disabled)
-                            statusColor = Yellow
+                            statusColor = AppTheme.colors.hint
                         }
                         geoSourceMode == GeoSourceMode.NONE -> {
                             statusText = stringResource(R.string.geo_source_none)
-                            statusColor = Yellow
+                            statusColor = AppTheme.colors.hint
                         }
                         status == null -> {
                             statusText = stringResource(R.string.geo_data_checking)
-                            statusColor = Yellow
+                            statusColor = AppTheme.colors.hint
                         }
                         status.allLoaded() -> {
                             statusText = stringResource(R.string.geo_data_loaded)
-                            statusColor = Yellow
+                            statusColor = AppTheme.colors.hint
                         }
                         status.anyLoaded() -> {
                             statusText = stringResource(R.string.geo_data_partially_loaded)
-                            statusColor = Yellow
+                            statusColor = AppTheme.colors.hint
                         }
                         else -> {
                             statusText = stringResource(R.string.geo_data_not_loaded)
-                            statusColor = Yellow
+                            statusColor = AppTheme.colors.hint
                         }
                     }
                     Row(
@@ -1027,7 +1027,7 @@ fun RoutingSettingsScreen(
                                 geoUpdateProgress >= 0 -> "${stringResource(R.string.geo_data_updating)} $geoUpdateProgress%"
                                 else -> stringResource(R.string.geo_data_updating)
                             },
-                            color = White.copy(alpha = 0.4f),
+                            color = AppTheme.colors.textPrimary.copy(alpha = 0.4f),
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1036,7 +1036,7 @@ fun RoutingSettingsScreen(
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh_24),
                             contentDescription = stringResource(R.string.geo_data_update_button),
-                            tint = White.copy(alpha = if (geoBusy) 0.3f else 0.7f),
+                            tint = AppTheme.colors.textPrimary.copy(alpha = if (geoBusy) 0.3f else 0.7f),
                             modifier = Modifier
                                 .tvFocusHighlight(cornerRadius = 8.dp)
                                 .clickable(enabled = !geoBusy) { updateGeoData() }
@@ -1049,7 +1049,7 @@ fun RoutingSettingsScreen(
                 if (lastUpdated > 0) {
                     Text(
                         text = stringResource(R.string.geo_data_updated_at, formatGeoTime(lastUpdated)),
-                        color = White.copy(alpha = 0.7f),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
@@ -1058,7 +1058,7 @@ fun RoutingSettingsScreen(
                 geoUpdateError?.let { error ->
                     Text(
                         text = error,
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1072,7 +1072,7 @@ fun RoutingSettingsScreen(
                 CardDescription(stringResource(R.string.custom_dns_vpn_description))
                 Text(
                     text = privateDnsState.statusText,
-                    color = if (privateDnsState.strict) Yellow else White.copy(alpha = 0.7f),
+                    color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1097,7 +1097,7 @@ fun RoutingSettingsScreen(
 
                 Text(
                     text = stringResource(R.string.custom_dns_vpn_ipv4_title),
-                    color = if (customDnsVpnEnabled) White else White.copy(alpha = 0.5f),
+                    color = if (customDnsVpnEnabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
@@ -1152,7 +1152,7 @@ fun RoutingSettingsScreen(
 
                 Text(
                     text = stringResource(R.string.custom_dns_vpn_ipv6_title),
-                    color = if (customDnsVpnEnabled) White else White.copy(alpha = 0.5f),
+                    color = if (customDnsVpnEnabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
@@ -1208,7 +1208,7 @@ fun RoutingSettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.custom_dns_vpn_ipv6_note),
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1256,7 +1256,7 @@ fun RoutingSettingsScreen(
                     } else {
                         stringResource(R.string.dns_link_button)
                     },
-                    color = White.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
+                    color = AppTheme.colors.textPrimary.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                     textDecoration = TextDecoration.Underline,
@@ -1271,7 +1271,7 @@ fun RoutingSettingsScreen(
                 dnsLinkError?.let { errorRes ->
                     Text(
                         text = stringResource(errorRes),
-                        color = Yellow,
+                        color = AppTheme.colors.hint,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1281,7 +1281,7 @@ fun RoutingSettingsScreen(
                     dnsLinkHost?.let { host ->
                         Text(
                             text = stringResource(R.string.dns_link_resolved_host, host),
-                            color = White.copy(alpha = 0.7f),
+                            color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
@@ -1290,7 +1290,7 @@ fun RoutingSettingsScreen(
                     if (dnsLinkIpv4.isNotEmpty()) {
                         Text(
                             text = stringResource(R.string.dns_link_ipv4_label),
-                            color = White,
+                            color = AppTheme.colors.textPrimary,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
                             fontWeight = FontWeight.Bold,
@@ -1303,7 +1303,7 @@ fun RoutingSettingsScreen(
                     if (dnsLinkIpv6.isNotEmpty()) {
                         Text(
                             text = stringResource(R.string.dns_link_ipv6_label),
-                            color = White,
+                            color = AppTheme.colors.textPrimary,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,
                             fontWeight = FontWeight.Bold,
@@ -1325,7 +1325,7 @@ fun RoutingSettingsScreen(
                                     R.string.dns_link_updated,
                                     formatDnsLinkTime(dnsLinkUpdatedAt!!),
                                 ),
-                                color = White.copy(alpha = 0.7f),
+                                color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                                 modifier = Modifier.weight(1f),
@@ -1335,7 +1335,7 @@ fun RoutingSettingsScreen(
                         }
                         Text(
                             text = stringResource(R.string.dns_link_refresh),
-                            color = White.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
+                            color = AppTheme.colors.textPrimary.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             textDecoration = TextDecoration.Underline,
@@ -1416,7 +1416,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 private fun CardTitle(text: String) {
     Text(
         text = text,
-        color = White,
+        color = AppTheme.colors.textPrimary,
         fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
         lineHeight = 22.sp,
@@ -1428,7 +1428,7 @@ private fun CardTitle(text: String) {
 private fun CardDescription(text: String) {
     Text(
         text = text,
-        color = White.copy(alpha = 0.7f),
+        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
         fontSize = 12.sp,
         lineHeight = 17.sp,
         modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp),
@@ -1439,7 +1439,7 @@ private fun CardDescription(text: String) {
 private fun CardHint(text: String) {
     Text(
         text = text,
-        color = Yellow,
+        color = AppTheme.colors.hint,
         fontSize = 12.sp,
         lineHeight = 17.sp,
         modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
@@ -1451,7 +1451,7 @@ private fun ListLink(text: String, requester: FocusRequester, onClick: () -> Uni
     val interactions = remember { MutableInteractionSource() }
     Text(
         text = text,
-        color = White.copy(alpha = 0.8f),
+        color = AppTheme.colors.textPrimary.copy(alpha = 0.8f),
         fontSize = 14.sp,
         lineHeight = 17.sp,
         textAlign = TextAlign.Center,
@@ -1490,7 +1490,7 @@ private fun IpSwitchRow(
     ) {
         Text(
             text = label,
-            color = White,
+            color = AppTheme.colors.textPrimary,
             fontSize = 14.sp,
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f),
@@ -1516,7 +1516,7 @@ private fun SwitchRow(text: String, checked: Boolean, enabled: Boolean = true, o
     ) {
         Text(
             text = text,
-            color = if (enabled) White else White.copy(alpha = 0.5f),
+            color = if (enabled) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.5f),
             fontSize = 14.sp,
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f)
@@ -1551,7 +1551,7 @@ private fun PriorityRadioRowWithDescription(
             androidx.compose.material3.RadioButton(selected = selected, onClick = null, enabled = enabled)
             Text(
                 text = label,
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 14.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 4.dp),
@@ -1559,7 +1559,7 @@ private fun PriorityRadioRowWithDescription(
         }
         Text(
             text = description,
-            color = White.copy(alpha = 0.7f),
+            color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(start = 30.dp),
@@ -1586,7 +1586,7 @@ private fun GeoLocalFileRow(
     ) {
         Text(
             text = text,
-            color = White.copy(alpha = 0.85f),
+            color = AppTheme.colors.textPrimary.copy(alpha = 0.85f),
             fontSize = 14.sp,
             lineHeight = 17.sp,
             textDecoration = TextDecoration.Underline,
@@ -1595,7 +1595,7 @@ private fun GeoLocalFileRow(
         Icon(
             painter = painterResource(R.drawable.ic_outline_arrow_forward_ios_16),
             contentDescription = null,
-            tint = White.copy(alpha = 0.7f),
+            tint = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
             modifier = Modifier
                 .padding(start = 8.dp)
                 .size(16.dp),
@@ -1605,12 +1605,12 @@ private fun GeoLocalFileRow(
 
 @Composable
 private fun yellowErrorTextFieldColors() = TextFieldDefaults.colors(
-    errorTextColor = Yellow,
-    errorCursorColor = Yellow,
-    errorIndicatorColor = Yellow,
-    errorLabelColor = Yellow,
-    errorPlaceholderColor = Yellow,
-    errorSupportingTextColor = Yellow,
+    errorTextColor = AppTheme.colors.hint,
+    errorCursorColor = AppTheme.colors.hint,
+    errorIndicatorColor = AppTheme.colors.hint,
+    errorLabelColor = AppTheme.colors.hint,
+    errorPlaceholderColor = AppTheme.colors.hint,
+    errorSupportingTextColor = AppTheme.colors.hint,
 )
 
 @Composable
@@ -1623,7 +1623,7 @@ private fun DnsAddressRow(address: String, onCopy: () -> Unit) {
     ) {
         Text(
             text = address,
-            color = White,
+            color = AppTheme.colors.textPrimary,
             fontSize = 14.sp,
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f),
@@ -1631,7 +1631,7 @@ private fun DnsAddressRow(address: String, onCopy: () -> Unit) {
         Icon(
             painter = painterResource(R.drawable.ic_content_paste_24),
             contentDescription = stringResource(R.string.dns_link_copy),
-            tint = White,
+            tint = AppTheme.colors.textPrimary,
             modifier = Modifier
                 .padding(start = 8.dp)
                 .size(24.dp)

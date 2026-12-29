@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
-import org.fptn.vpn.ui.theme.Primary
+import org.fptn.vpn.ui.theme.AppTheme
 
 @Composable
 internal fun ListActionButton(
@@ -51,7 +51,7 @@ internal fun ListActionButton(
     ) {
         Text(
             text = text,
-            color = Primary,
+            color = AppTheme.colors.onAccent,
             fontSize = 14.sp,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Bold,

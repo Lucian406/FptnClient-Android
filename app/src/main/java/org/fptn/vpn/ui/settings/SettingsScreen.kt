@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,12 +60,13 @@ import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.Gray
-import org.fptn.vpn.ui.theme.White
 import org.fptn.vpn.utils.PermissionsUtils
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.utils.XLogInitializer
 import org.fptn.vpn.utils.isTv
+import org.fptn.vpn.ui.theme.AppTheme
+import org.fptn.vpn.ui.theme.ThemeState
+import org.fptn.vpn.ui.theme.displayName
 
 private const val TAG = "SettingsScreen"
 
@@ -86,12 +88,14 @@ fun SettingsScreen(
     onNavigateLogs: () -> Unit,
     onNavigateBackup: () -> Unit,
     onNavigateTokenManagement: () -> Unit,
+    onNavigateThemes: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val isTv = remember { context.isTv() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val language = AppLanguageState.language
+    val selectedTheme = ThemeState.currentTheme
 
     var showShareDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -152,23 +156,24 @@ fun SettingsScreen(
                 .padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(
+            Icon(
                 painter = painterResource(R.drawable.icon_settings_circle_100),
                 contentDescription = null,
+                tint = AppTheme.colors.textPrimary,
                 modifier = Modifier
                     .padding(top = 30.dp)
                     .size(80.dp),
             )
             Text(
                 text = appVersion,
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 modifier = Modifier.padding(top = 10.dp),
             )
 
             SettingsCard {
                 HtmlLinkText(
                     html = stringResource(R.string.info_message_html),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     bold = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -188,7 +193,7 @@ fun SettingsScreen(
             ) {
                 HtmlLinkText(
                     html = stringResource(R.string.settings_token_info_html),
-                    color = Gray,
+                    color = AppTheme.colors.textSecondary,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -232,17 +237,28 @@ fun SettingsScreen(
                 onClick = { showLanguageDialog = true },
             )
 
+            SettingsNavRow(
+                icon = R.drawable.ic_palette_24,
+                title = stringResource(R.string.theme_settings_title),
+                description = stringResource(
+                    R.string.theme_settings_description,
+                    selectedTheme.displayName(),
+                ),
+                onClick = onNavigateThemes,
+            )
+
             if (!isTv) {
                 SettingsCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
+                        Icon(
                             painter = painterResource(R.drawable.user_permissions_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
+                            contentDescription = null,
+                            tint = AppTheme.colors.textPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
                     Text(
                         text = stringResource(R.string.required_permissions),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
@@ -275,7 +291,7 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = stringResource(R.string.clear_logs_button),
-                    color = Gray,
+                    color = AppTheme.colors.textSecondary,
                     fontSize = 13.sp,
                     textDecoration = TextDecoration.Underline,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -302,21 +318,22 @@ fun SettingsScreen(
                         .clickable { sponsorsExpanded = !sponsorsExpanded },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(
+                    Icon(
                         painter = painterResource(R.drawable.ic_sponsors_update_24),
                         contentDescription = null,
+                        tint = AppTheme.colors.textPrimary,
                         modifier = Modifier.size(32.dp),
                     )
                     Text(
                         text = stringResource(R.string.sponsors_text) + if (sponsorsExpanded) "  ▲" else "  ▼",
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
                 if (sponsorsExpanded) {
                     HtmlLinkText(
                         html = stringResource(R.string.sponsors_usernames),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, top = 4.dp),
@@ -351,7 +368,7 @@ fun SettingsScreen(
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         stringResource(R.string.dialog_logout_title),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -360,7 +377,7 @@ fun SettingsScreen(
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         stringResource(R.string.dialog_logout_message),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp
                     )
@@ -555,29 +572,31 @@ private fun SettingsNavRow(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
+            Icon(
                 painter = painterResource(icon),
                 contentDescription = null,
+                tint = AppTheme.colors.textPrimary,
                 modifier = Modifier.size(32.dp),
             )
             Text(
                 text = title,
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 12.dp),
             )
-            Image(
+            Icon(
                 painter = painterResource(R.drawable.ic_outline_arrow_forward_ios_16),
                 contentDescription = null,
+                tint = AppTheme.colors.textPrimary,
                 modifier = Modifier.size(16.dp),
             )
         }
         if (description != null) {
             Text(
                 text = description,
-                color = Gray,
+                color = AppTheme.colors.textSecondary,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
@@ -601,14 +620,15 @@ private fun PermissionRow(icon: Int, label: String, granted: Boolean, onRequest:
             .tvFocusHighlight(interactionSource = switchInteractions, cornerRadius = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
+        Icon(
             painter = painterResource(icon),
             contentDescription = null,
+            tint = AppTheme.colors.textPrimary,
             modifier = Modifier.size(28.dp),
         )
         Text(
             text = label,
-            color = White,
+            color = AppTheme.colors.textPrimary,
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 8.dp),

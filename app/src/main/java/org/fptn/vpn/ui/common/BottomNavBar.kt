@@ -1,9 +1,11 @@
 package org.fptn.vpn.ui.common
 
+import android.content.res.ColorStateList
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
@@ -12,6 +14,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.theme.LocalThemeColors
 
 /**
  * Compose wrapper around the app's real `BottomNavigationView` (Home / Settings / Share),
@@ -60,6 +63,11 @@ fun BottomNavBar(
     val settingsTitle = stringResource(R.string.menu_settings)
     val shareTitle = stringResource(R.string.menu_share)
     val layoutDirection = LocalLayoutDirection.current
+    val colors = LocalThemeColors.current
+    val selectedColor = colors.accent.toArgb()
+    val unselectedColor = colors.textSecondary.toArgb()
+    val backgroundColor = colors.background.toArgb()
+    val indicatorColor = colors.accent.copy(alpha = 0.22f).toArgb()
 
     AndroidView(
         modifier = modifier.fillMaxWidth(),
@@ -91,6 +99,14 @@ fun BottomNavBar(
             view.setOnItemSelectedListener(null)
             view.setOnItemReselectedListener(null)
 
+            view.setBackgroundColor(backgroundColor)
+            val tintStates = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(selectedColor, unselectedColor),
+            )
+            view.itemIconTintList = tintStates
+            view.itemTextColor = tintStates
+            view.setItemActiveIndicatorColor(ColorStateList.valueOf(indicatorColor))
             view.layoutDirection = if (layoutDirection == LayoutDirection.Rtl) {
                 View.LAYOUT_DIRECTION_RTL
             } else {

@@ -1,5 +1,7 @@
 package org.fptn.vpn.ui.common
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -7,10 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,10 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -36,7 +41,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
-import org.fptn.vpn.ui.theme.Primary
+import org.fptn.vpn.ui.theme.LocalThemeColors
 
 private val DROPDOWN_ITEM_HEIGHT = 48.dp
 private val DROPDOWN_VERTICAL_PADDING = 16.dp
@@ -74,6 +79,7 @@ fun <T> LegacySpinner(
     var expanded by remember { mutableStateOf(false) }
     var anchorWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val colors = LocalThemeColors.current
     val anchorRequester = remember { FocusRequester() }
     val rowHeight = itemHeight
     val maxMenuHeight = rowHeight * maxVisibleItems + DROPDOWN_VERTICAL_PADDING
@@ -98,9 +104,8 @@ fun <T> LegacySpinner(
                     .heightIn(min = minHeight)
                     .alpha(if (enabled) 1f else 0.4f)
                     .onGloballyPositioned { anchorWidthPx = it.size.width }
-                    .legacyDrawableBackground(
-                        if (expanded) R.drawable.spinner_background_up else R.drawable.spinner_background_down,
-                    )
+                    .background(colors.inputBackground, RoundedCornerShape(20.dp))
+                    .border(1.dp, colors.inputText.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
                     .focusProperties { canFocus = enabled }
                     .tvFocusHighlight(requester = anchorRequester)
                     .clickable(enabled = enabled) {
@@ -112,13 +117,22 @@ fun <T> LegacySpinner(
             ) {
                 Text(
                     text = label(selected),
-                    color = Primary,
+                    color = colors.inputText,
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_outline_arrow_forward_ios_16),
+                    contentDescription = null,
+                    tint = colors.inputText,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(16.dp)
+                        .rotate(if (expanded) -90f else 90f),
                 )
             }
             DropdownMenu(
@@ -130,7 +144,7 @@ fun <T> LegacySpinner(
                     .trackFocusHighlightNavKeys()
                     .trackFocusHighlightPointer(),
                 shape = RoundedCornerShape(20.dp),
-                containerColor = Color.White,
+                containerColor = colors.inputBackground,
             ) {
                 CompositionLocalProvider(
                     LocalDensity provides density,
@@ -144,7 +158,7 @@ fun <T> LegacySpinner(
                             text = {
                                 Text(
                                     text = label(item),
-                                    color = Color.Black,
+                                    color = colors.inputText,
                                     fontSize = 14.sp,
                                     lineHeight = 17.sp,
                                     maxLines = 2,

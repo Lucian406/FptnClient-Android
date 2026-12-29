@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
 import org.fptn.vpn.services.snichecker.SniImportError
-import org.fptn.vpn.ui.theme.White
+import org.fptn.vpn.ui.theme.AppTheme
 
 /**
  * Remembers a launcher that opens the system file picker filtered to .txt / .sni files and
@@ -113,7 +113,7 @@ fun SniImportErrorDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(R.string.sni_import_error_title),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -122,7 +122,7 @@ fun SniImportErrorDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Text(
                     text = stringResource(messageResId),
-                    color = White,
+                    color = AppTheme.colors.textPrimary,
                     fontSize = 14.sp,
                     lineHeight = 17.sp,
                 )

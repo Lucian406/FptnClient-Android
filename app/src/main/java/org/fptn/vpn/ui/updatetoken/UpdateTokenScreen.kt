@@ -45,6 +45,7 @@ import org.fptn.vpn.utils.isTv
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -64,17 +65,13 @@ import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
-import org.fptn.vpn.ui.theme.Black
-import org.fptn.vpn.ui.theme.Hint
-import org.fptn.vpn.ui.theme.Primary
-import org.fptn.vpn.ui.theme.White
-import org.fptn.vpn.ui.theme.Yellow
 import org.fptn.vpn.utils.ResourcesUtils.getStringResourceByName
 import org.fptn.vpn.vpnclient.exception.ErrorCode
 import org.fptn.vpn.vpnclient.exception.PVNClientException
 import org.fptn.vpn.ui.common.TokenImportError
 import org.fptn.vpn.ui.common.TokenImportErrorDialog
 import org.fptn.vpn.ui.common.rememberTokenFilePicker
+import org.fptn.vpn.ui.theme.AppTheme
 
 private const val TAG = "UpdateTokenScreen"
 private val TOKEN_CLIPBOARD_PREFIXES = listOf("fptn:", "fptnb:")
@@ -180,6 +177,7 @@ fun UpdateTokenScreen(
             Image(
                 painter = painterResource(R.drawable.icon_settings_circle_100),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
                 modifier = Modifier
                     .padding(top = 30.dp)
                     .size(80.dp),
@@ -190,7 +188,7 @@ fun UpdateTokenScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 32.dp),
-                color = White,
+                color = AppTheme.colors.textPrimary,
                 fontSize = 16.sp,
                 padding = PaddingValues(8.dp),
             )
@@ -215,17 +213,17 @@ fun UpdateTokenScreen(
                         .fillMaxWidth()
                         .align(Alignment.TopStart)
                         .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp),
-                    textStyle = TextStyle(color = Black, fontSize = 16.sp),
+                    textStyle = TextStyle(color = AppTheme.colors.inputText, fontSize = 16.sp),
                     singleLine = false,
                     maxLines = 5,
-                    cursorBrush = SolidColor(Black),
+                    cursorBrush = SolidColor(AppTheme.colors.inputText),
                     interactionSource = interactionSource,
                     decorationBox = { innerTextField ->
                         Box(contentAlignment = Alignment.TopStart) {
                             if (tokenText.text.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.paste_your_token),
-                                    color = Hint,
+                                    color = AppTheme.colors.placeholder,
                                     fontSize = 16.sp,
                                 )
                             }
@@ -242,7 +240,7 @@ fun UpdateTokenScreen(
                     Icon(
                         painter = painterResource(R.drawable.ic_content_paste_24),
                         contentDescription = stringResource(R.string.paste_button),
-                        tint = Primary,
+                        tint = AppTheme.colors.inputText,
                         modifier = Modifier
                             .size(24.dp)
                             .tvFocusHighlight(cornerRadius = 6.dp)
@@ -251,7 +249,7 @@ fun UpdateTokenScreen(
                     Icon(
                         painter = painterResource(R.drawable.ic_baseline_close_24),
                         contentDescription = stringResource(R.string.clear_button),
-                        tint = Primary,
+                        tint = AppTheme.colors.inputText,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .size(24.dp)
@@ -270,7 +268,7 @@ fun UpdateTokenScreen(
                 LegacyPillButton(
                     text = stringResource(R.string.cancel_button),
                     backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
-                    textColor = Primary,
+                    textColor = AppTheme.colors.onAccent,
                     onClick = ::onCancel,
                     modifier = Modifier
                         .weight(1f)
@@ -281,7 +279,7 @@ fun UpdateTokenScreen(
                     LegacyPillButton(
                         text = stringResource(R.string.token_import_from_file),
                         backgroundDrawable = R.drawable.round_back_secondary_100,
-                        textColor = Primary,
+                        textColor = AppTheme.colors.onAccent,
                         onClick = launchFilePicker,
                         modifier = Modifier
                             .weight(1f)
@@ -291,7 +289,7 @@ fun UpdateTokenScreen(
                 LegacyPillButton(
                     text = stringResource(R.string.save_button),
                     backgroundDrawable = R.drawable.round_back_secondary_100,
-                    textColor = Primary,
+                    textColor = AppTheme.colors.onAccent,
                     onClick = ::onSave,
                     modifier = Modifier
                         .weight(1f)
@@ -301,7 +299,7 @@ fun UpdateTokenScreen(
 
             Text(
                 text = errorText,
-                color = Yellow,
+                color = AppTheme.colors.hint,
                 modifier = Modifier.padding(start = 5.dp, top = 20.dp, end = 20.dp, bottom = 20.dp),
             )
         }
@@ -325,14 +323,14 @@ fun UpdateTokenScreen(
             onDismissRequest = { showNotFoundError = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    Text(stringResource(R.string.token_error_title), color = White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.token_error_title), color = AppTheme.colors.textPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     Text(
                         text = stringResource(R.string.token_error_not_found),
-                        color = White,
+                        color = AppTheme.colors.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 17.sp
                     )

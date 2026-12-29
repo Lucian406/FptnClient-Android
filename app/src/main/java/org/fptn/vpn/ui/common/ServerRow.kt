@@ -19,7 +19,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
-import org.fptn.vpn.ui.theme.Primary
+import org.fptn.vpn.ui.theme.LocalThemeColors
 import org.fptn.vpn.utils.CountryFlags
 
 /**
@@ -69,6 +68,7 @@ fun ServerRow(
 ) {
     // Force LTR for the whole composable to prevent emoji/text overlap in RTL languages
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        val colors = LocalThemeColors.current
         val showFlags = CountryFlagsState.showFlags
         val flag = if (server.IsAuto()) {
             null
@@ -97,13 +97,13 @@ fun ServerRow(
                             Image(
                                 painter = painterResource(R.drawable.ic_logo),
                                 contentDescription = null,
-                                colorFilter = ColorFilter.tint(Primary),
+                                colorFilter = ColorFilter.tint(colors.inputText),
                                 modifier = Modifier.size(32.dp),
                             )
                         }
                         Text(
                             text = server.name,
-                            color = Primary,
+                            color = colors.inputText,
                             fontSize = 16.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -130,7 +130,7 @@ fun ServerRow(
                     }
                     Text(
                         text = server.name,
-                        color = Primary,
+                        color = colors.inputText,
                         fontSize = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -142,7 +142,7 @@ fun ServerRow(
                         Image(
                             painter = painterResource(R.drawable.ic_logo),
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(Primary),
+                            colorFilter = ColorFilter.tint(colors.inputText),
                             modifier = Modifier
                                 .padding(start = 4.dp)
                                 .size(24.dp),
@@ -174,7 +174,7 @@ fun ServerRow(
                                     if (server.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border,
                                 ),
                                 contentDescription = stringResource(R.string.favorite_server_toggle),
-                                colorFilter = ColorFilter.tint(if (server.isFavorite) FavoritesGold else Primary),
+                                colorFilter = ColorFilter.tint(if (server.isFavorite) colors.hint else colors.inputText),
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -190,9 +190,9 @@ fun ServerRow(
                     ) {
                         if (ping > 0) {
                             Text(text = pingEmoji(ping), fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
-                            Text(text = "${ping}ms", color = Primary, fontSize = 12.sp)
+                            Text(text = "${ping}ms", color = colors.inputText, fontSize = 12.sp)
                         } else if (ping < 0) {
-                            Text(text = "---  ---  ---", color = Primary, fontSize = 12.sp)
+                            Text(text = "---  ---  ---", color = colors.inputText, fontSize = 12.sp)
                         }
                     }
                 }
@@ -232,7 +232,7 @@ private fun Modifier.starFocusWiring(wiring: ServerRowFocusWiring?): Modifier {
         }
 }
 
-private val FavoritesGold = Color(0xFFFFC107)
+
 
 private fun pingEmoji(ping: Long): String = when {
     ping < 150 -> "🟢"
