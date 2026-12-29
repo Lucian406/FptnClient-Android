@@ -27,6 +27,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.fptn.vpn.enums.PerAppSortMode
 import org.fptn.vpn.enums.PerAppVpnMode
 import org.fptn.vpn.utils.AppExclusion
 import org.fptn.vpn.utils.AppRuleStore
@@ -36,6 +37,9 @@ class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(applic
 
     val perAppVpnModeMutableLiveData =
         MutableLiveData(SharedPrefUtils.getPerAppVPNMode(application))
+
+    val perAppSortModeMutableLiveData =
+        MutableLiveData(SharedPrefUtils.getPerAppSortMode(application))
 
     val appListMutableLiveData = MutableLiveData<List<AppInfo>>(emptyList())
 
@@ -47,6 +51,11 @@ class PerAppVpnModeViewModel(application: Application) : AndroidViewModel(applic
     fun setPerAppVpnMode(perAppVpnMode: PerAppVpnMode) {
         perAppVpnModeMutableLiveData.postValue(perAppVpnMode)
         SharedPrefUtils.savePerAppVPNMode(getApplication(), perAppVpnMode)
+    }
+
+    fun setPerAppSortMode(sortMode: PerAppSortMode) {
+        perAppSortModeMutableLiveData.postValue(sortMode)
+        SharedPrefUtils.savePerAppSortMode(getApplication(), sortMode)
     }
 
     fun setShowSystemApps(show: Boolean) {

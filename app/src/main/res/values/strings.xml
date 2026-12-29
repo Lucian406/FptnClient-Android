@@ -507,6 +507,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="search_apps_hint">Search apps…</string>
     <string name="show_system_apps_label">Show system apps</string>
+    <string name="per_app_sort_mode_title">Sort apps</string>
+    <string name="per_app_sort_alphabetical">Alphabetically</string>
+    <string name="per_app_sort_enabled_first">Enabled apps first</string>
 
     <string name="sni_found_title">SNI found</string>
     <string name="sni_found_message">Found working SNI: </string>

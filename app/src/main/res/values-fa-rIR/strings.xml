@@ -420,6 +420,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
 
     <string name="search_apps_hint">جستجوی برنامه‌ها…</string>
     <string name="show_system_apps_label">برنامه‌های سیستمی</string>
+    <string name="per_app_sort_mode_title">مرتب‌سازی برنامه‌ها</string>
+    <string name="per_app_sort_alphabetical">بر اساس حروف الفبا</string>
+    <string name="per_app_sort_enabled_first">برنامه‌های فعال ابتدا</string>
 
     <string name="sni_found_title">SNI پیدا شد</string>
     <string name="sni_found_message">SNI کارآمد پیدا شد: </string>

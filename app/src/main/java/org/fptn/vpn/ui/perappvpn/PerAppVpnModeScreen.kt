@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -33,14 +34,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
+import org.fptn.vpn.enums.PerAppSortMode
 import org.fptn.vpn.enums.PerAppVpnMode
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
@@ -82,28 +89,62 @@ fun PerAppVpnModeScreen(
 ) {
     val context = LocalContext.current
     val mode by viewModel.perAppVpnModeMutableLiveData.observeAsState(PerAppVpnMode.OFF)
+    val sortMode by viewModel.perAppSortModeMutableLiveData.observeAsState(PerAppSortMode.ENABLED_FIRST)
     val apps by viewModel.appListMutableLiveData.observeAsState(emptyList())
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by remember { mutableStateOf(viewModel.showSystemApps) }
     var showShareDialog by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    var focusedPackage by remember { mutableStateOf<String?>(null) }
+    var pendingFocusPackage by remember { mutableStateOf<String?>(null) }
+    var pendingFocusRequest by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
     }
 
-    // NOTE: deliberately NOT keyed on the toggles. Re-sorting on every toggle teleports the
-    // toggled row to the active/inactive section, which drops D-pad focus onto a random
-    // neighbor (up or down); with two installed apps sharing a label (e.g. two InviZible Pro
-    // builds) the focus/row swap makes the next OK press toggle the other same-named app.
-    // Each row's switch reads AppInfo's state-backed isAllowed/isDisallowed flags, so it
-    // re-renders in place and focus stays on the row.
-    val displayApps = remember(apps, mode, searchQuery) {
-        apps
-            .filter { searchQuery.isEmpty() || it.label.contains(searchQuery, ignoreCase = true) }
-            .sortedWith(
-                compareByDescending<AppInfo> { isActive(it, mode) }
-                    .thenBy { it.label.lowercase() },
-            )
+    // derivedStateOf tracks the Compose-state isAllowed/isDisallowed flags read by isActive,
+    // so toggling an app re-sorts the list immediately in ENABLED_FIRST mode. The toggled
+    // row is then scrolled into view and, when it had D-pad focus, focus is restored by
+    // package name (not by index) so same-labelled apps cannot swap under the user.
+    val displayApps by remember(apps, mode, searchQuery, sortMode) {
+        derivedStateOf {
+            val filtered = apps.filter {
+                searchQuery.isEmpty() || it.label.contains(searchQuery, ignoreCase = true)
+            }
+            when (sortMode) {
+                PerAppSortMode.ALPHABETICAL -> filtered.sortedWith(appNameComparator)
+                PerAppSortMode.ENABLED_FIRST -> filtered.sortedWith(
+                    compareByDescending<AppInfo> { isActive(it, mode) }
+                        .then(appNameComparator),
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(displayApps, pendingFocusPackage) {
+        val packageName = pendingFocusPackage ?: return@LaunchedEffect
+        val index = displayApps.indexOfFirst { it.packageName == packageName }
+        if (index < 0) {
+            pendingFocusPackage = null
+            pendingFocusRequest = false
+            return@LaunchedEffect
+        }
+        val requester = focusRequesters.getOrPut(packageName) { FocusRequester() }
+        listState.scrollToItem(index)
+        if (pendingFocusRequest) {
+            repeat(3) {
+                withFrameNanos { }
+                if (runCatching { requester.requestFocus() }.isSuccess) {
+                    pendingFocusPackage = null
+                    pendingFocusRequest = false
+                    return@LaunchedEffect
+                }
+            }
+        }
+        pendingFocusPackage = null
+        pendingFocusRequest = false
     }
 
     fun onToggle(app: AppInfo) {
@@ -113,6 +154,10 @@ fun PerAppVpnModeScreen(
             else -> Unit
         }
         viewModel.saveAppRule(app)
+        if (sortMode == PerAppSortMode.ENABLED_FIRST && mode != PerAppVpnMode.OFF) {
+            pendingFocusPackage = app.packageName
+            pendingFocusRequest = focusedPackage == app.packageName
+        }
     }
 
     Column(
@@ -232,6 +277,36 @@ fun PerAppVpnModeScreen(
                         },
                     )
                 }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp)
+                        .selectableGroup(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.per_app_sort_mode_title),
+                        color = Gray,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    PerAppSortRadioRow(
+                        label = stringResource(R.string.per_app_sort_alphabetical),
+                        selected = sortMode == PerAppSortMode.ALPHABETICAL,
+                        onSelect = {
+                            XLog.tag(TAG).i("Per-app sort mode changed [sortMode=ALPHABETICAL]")
+                            viewModel.setPerAppSortMode(PerAppSortMode.ALPHABETICAL)
+                        },
+                    )
+                    PerAppSortRadioRow(
+                        label = stringResource(R.string.per_app_sort_enabled_first),
+                        selected = sortMode == PerAppSortMode.ENABLED_FIRST,
+                        onSelect = {
+                            XLog.tag(TAG).i("Per-app sort mode changed [sortMode=ENABLED_FIRST]")
+                            viewModel.setPerAppSortMode(PerAppSortMode.ENABLED_FIRST)
+                        },
+                    )
+                }
                 val systemAppsSwitchInteractions = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
@@ -262,9 +337,25 @@ fun PerAppVpnModeScreen(
                         CircularProgressIndicator()
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().height(400.dp)) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxWidth().height(400.dp),
+                    ) {
                         items(displayApps, key = { it.packageName }) { app ->
-                            AppRow(app = app, mode = mode, onToggle = { onToggle(app) })
+                            val requester = focusRequesters.getOrPut(app.packageName) { FocusRequester() }
+                            AppRow(
+                                app = app,
+                                mode = mode,
+                                focusRequester = requester,
+                                onFocusChanged = { isFocused ->
+                                    if (isFocused) {
+                                        focusedPackage = app.packageName
+                                    } else if (focusedPackage == app.packageName) {
+                                        focusedPackage = null
+                                    }
+                                },
+                                onToggle = { onToggle(app) },
+                            )
                         }
                     }
                 }
@@ -292,8 +383,13 @@ fun PerAppVpnModeScreen(
     }
 }
 
+private val appNameComparator: Comparator<AppInfo> =
+    compareBy<AppInfo> { it.label.lowercase() }
+        .thenBy { it.label }
+        .thenBy { it.packageName }
+
 private fun isActive(app: AppInfo, mode: PerAppVpnMode): Boolean = when {
-    app.isForcedExcluded -> true
+    app.isForcedExcluded -> mode == PerAppVpnMode.EXCEPT_DISALLOWED
     mode == PerAppVpnMode.ONLY_ALLOWED -> app.isAllowed
     mode == PerAppVpnMode.EXCEPT_DISALLOWED -> app.isDisallowed
     else -> false
@@ -341,14 +437,35 @@ private fun PerAppVpnModeRadioRow(label: String, info: String, selected: Boolean
 }
 
 @Composable
-private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
-    val forcedExcluded = app.isForcedExcluded
-    val checked = when {
-        forcedExcluded -> mode == PerAppVpnMode.EXCEPT_DISALLOWED
-        mode == PerAppVpnMode.ONLY_ALLOWED -> app.isAllowed
-        mode == PerAppVpnMode.EXCEPT_DISALLOWED -> app.isDisallowed
-        else -> false
+private fun PerAppSortRadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tvFocusHighlight(cornerRadius = 12.dp)
+            .selectable(selected = selected, onClick = onSelect)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            lineHeight = 17.sp,
+            color = White,
+        )
     }
+}
+
+@Composable
+private fun AppRow(
+    app: AppInfo,
+    mode: PerAppVpnMode,
+    focusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
+    onToggle: () -> Unit,
+) {
+    val forcedExcluded = app.isForcedExcluded
+    val checked = isActive(app, mode)
     val switchInteractions = remember { MutableInteractionSource() }
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(initialValue = null, key1 = app.packageName) {
@@ -392,6 +509,9 @@ private fun AppRow(app: AppInfo, mode: PerAppVpnMode, onToggle: () -> Unit) {
             onCheckedChange = { onToggle() },
             enabled = !forcedExcluded,
             interactionSource = switchInteractions,
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .onFocusChanged { onFocusChanged(it.isFocused) },
         )
     }
 }

@@ -33,6 +33,7 @@ import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
 import org.fptn.vpn.enums.DomainCheckStrategy;
 import org.fptn.vpn.enums.ModePriority;
+import org.fptn.vpn.enums.PerAppSortMode;
 import org.fptn.vpn.enums.PerAppVpnMode;
 import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.network.DomainListStore;
@@ -307,6 +308,23 @@ public class SharedPrefUtils {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putBoolean(Constants.SHOW_SYSTEM_APPS_SHARED_PREF_KEY, show).apply();
         XLog.tag(TAG).d("Saved " + Constants.SHOW_SYSTEM_APPS_SHARED_PREF_KEY + " = " + show);
+    }
+
+    public static PerAppSortMode getPerAppSortMode(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        String sortModeName = sharedPreferences.getString(Constants.PER_APP_SORT_MODE_SHARED_PREF_KEY, null);
+        for (PerAppSortMode value : PerAppSortMode.values()) {
+            if (Objects.equals(sortModeName, value.name())) {
+                return value;
+            }
+        }
+        return PerAppSortMode.ENABLED_FIRST;
+    }
+
+    public static void savePerAppSortMode(Context context, PerAppSortMode sortMode) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putString(Constants.PER_APP_SORT_MODE_SHARED_PREF_KEY, sortMode.name()).apply();
+        XLog.tag(TAG).d("Saved " + Constants.PER_APP_SORT_MODE_SHARED_PREF_KEY + " = " + sortMode);
     }
 
     /* Share button visibility (bottom navigation bar) */

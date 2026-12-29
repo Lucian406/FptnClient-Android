@@ -25,6 +25,8 @@ import static org.fptn.vpn.utils.ResourcesUtils.getStringResourceByName;
 import android.app.Application;
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -37,6 +39,7 @@ import org.fptn.vpn.R;
 import org.fptn.vpn.database.AppDatabase;
 import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.enums.ConnectionState;
+import org.fptn.vpn.enums.NetworkType;
 import org.fptn.vpn.services.vpn.FptnService;
 import org.fptn.vpn.services.vpn.FptnServiceState;
 
@@ -155,16 +158,29 @@ public class HomeActivityViewModel extends AndroidViewModel {
     private final ExecutorService pingExecutorService = Executors.newSingleThreadExecutor();
     private volatile boolean isPingCheckingActive = false;
     private final AtomicLong pingRunId = new AtomicLong(0);
+    private final AtomicLong pingRefreshGeneration = new AtomicLong(0);
     private java.util.concurrent.Future<?> pingFuture = null;
     public static final int PING_DELAY_MILLIS = 1000;
     public static final int BATCH_SIZE = 8;
     private static final long PING_CYCLE_INTERVAL_MILLIS = 5 * 60 * 1000L;
     private volatile long lastPingCycleTime = 0L;
+    private volatile NetworkType lastNetworkType = NetworkType.UNKNOWN;
+    private volatile boolean lastNetworkOnline = false;
+    private volatile boolean lastNetworkValidated = false;
+    private volatile Network lastDefaultNetwork = null;
+    private ConnectivityManager.NetworkCallback networkCallback = null;
 
     public HomeActivityViewModel(@NonNull Application application) {
         super(application);
 
         connectivityManager = (ConnectivityManager) application.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connectivityManager != null) {
+            lastDefaultNetwork = connectivityManager.getActiveNetwork();
+            lastNetworkType = NetworkUtils.getActiveNetworkType(connectivityManager);
+            lastNetworkOnline = NetworkUtils.isOnline(connectivityManager);
+            lastNetworkValidated = NetworkUtils.isNetworkValidated(connectivityManager);
+            registerNetworkCallback();
+        }
 
         serviceStateObserver = fptnServiceState -> {
             if (fptnServiceState != null) {
@@ -197,6 +213,78 @@ public class HomeActivityViewModel extends AndroidViewModel {
             }
         };
         serviceStateMutableLiveData.observeForever(serviceStateObserver);
+    }
+
+    private void registerNetworkCallback() {
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(@NonNull Network network) {
+                handleNetworkChanged(network, connectivityManager.getNetworkCapabilities(network));
+            }
+
+            @Override
+            public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
+                handleNetworkChanged(network, networkCapabilities);
+            }
+
+            @Override
+            public void onLost(@NonNull Network network) {
+                handleNetworkLost(network);
+            }
+        };
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+        } catch (RuntimeException e) {
+            XLog.tag(TAG).e("Failed to register network callback: %s", e.getMessage());
+            networkCallback = null;
+        }
+    }
+
+    private synchronized void handleNetworkChanged(Network network, NetworkCapabilities capabilities) {
+        NetworkType newType = capabilities != null
+                ? NetworkUtils.getNetworkType(capabilities)
+                : NetworkType.UNKNOWN;
+        boolean online = NetworkUtils.isOnline(connectivityManager);
+        boolean validated = NetworkUtils.isNetworkValidated(connectivityManager);
+        boolean typeChanged = newType != NetworkType.UNKNOWN
+                && lastNetworkType != NetworkType.UNKNOWN
+                && newType != lastNetworkType;
+        boolean firstKnownType = lastNetworkType == NetworkType.UNKNOWN && newType != NetworkType.UNKNOWN;
+        boolean networkRestored = (online && !lastNetworkOnline) || (validated && !lastNetworkValidated);
+        boolean networkSwitched = network != null
+                && lastDefaultNetwork != null
+                && !network.equals(lastDefaultNetwork);
+
+        lastDefaultNetwork = network;
+        if (newType != NetworkType.UNKNOWN) {
+            lastNetworkType = newType;
+        }
+        lastNetworkOnline = online;
+        lastNetworkValidated = validated;
+
+        if (typeChanged || firstKnownType || networkRestored || networkSwitched) {
+            XLog.tag(TAG).i(
+                    "Network changed [type=%s, online=%b, validated=%b] — resetting ping cycle",
+                    newType, online, validated);
+            requestPingRefresh();
+        }
+    }
+
+    private synchronized void handleNetworkLost(Network network) {
+        if (lastDefaultNetwork != null && !lastDefaultNetwork.equals(network)) {
+            return;
+        }
+        lastDefaultNetwork = null;
+        lastNetworkType = NetworkType.UNKNOWN;
+        lastNetworkOnline = false;
+        lastNetworkValidated = false;
+        XLog.tag(TAG).i("Default network lost — resetting ping cycle");
+        requestPingRefresh();
+    }
+
+    private void requestPingRefresh() {
+        pingRefreshGeneration.incrementAndGet();
+        lastPingCycleTime = 0L;
     }
 
     public void startCheckingPing() {
@@ -236,9 +324,15 @@ public class HomeActivityViewModel extends AndroidViewModel {
                     }
                     continue;
                 }
+                long cycleGeneration = pingRefreshGeneration.get();
                 lastPingCycleTime = now;
 
                 XLog.tag(TAG).d("Ping cycle triggered [servers=%d]", servers.size());
+
+                if (pingRefreshGeneration.get() != cycleGeneration) {
+                    lastPingCycleTime = 0L;
+                    continue;
+                }
 
                 // Check is internet connection available
                 if (NetworkUtils.isOnline(connectivityManager)) {
@@ -252,6 +346,11 @@ public class HomeActivityViewModel extends AndroidViewModel {
 
                     // Process in batches
                     for (int i = 0; i < targets.size(); i += BATCH_SIZE) {
+                        if (pingRefreshGeneration.get() != cycleGeneration) {
+                            XLog.tag(TAG).d("Ping cycle superseded by network change");
+                            lastPingCycleTime = 0L;
+                            break;
+                        }
                         // Calculate the end of the current batch
                         int end = Math.min(i + BATCH_SIZE, targets.size());
                         List<ServerEntity> batch = targets.subList(i, end);
@@ -282,6 +381,12 @@ public class HomeActivityViewModel extends AndroidViewModel {
                             // No shutdown — the pool is reused for subsequent batches
                         }
 
+                        if (pingRefreshGeneration.get() != cycleGeneration) {
+                            XLog.tag(TAG).d("Ping cycle results discarded after network change");
+                            lastPingCycleTime = 0L;
+                            break;
+                        }
+
                         // Update the UI with new ping values.
                         // Do NOT re-post the snapshot list itself: favorite/selected/sort may
                         // have changed mid-cycle (e.g. a star toggled while pings are loading),
@@ -302,11 +407,27 @@ public class HomeActivityViewModel extends AndroidViewModel {
                             lastPingCycleTime = 0;
                             return;
                         }
+                        if (pingRefreshGeneration.get() != cycleGeneration) {
+                            lastPingCycleTime = 0L;
+                            break;
+                        }
+                    }
+                    if (pingRefreshGeneration.get() != cycleGeneration) {
+                        lastPingCycleTime = 0L;
                     }
                 } else {
+                    if (pingRefreshGeneration.get() != cycleGeneration) {
+                        lastPingCycleTime = 0L;
+                        continue;
+                    }
                     XLog.tag(TAG).w("No active internet connection — skipping ping cycle");
                     for (ServerEntity server : servers) {
                         server.setPingMs(-1);
+                    }
+                    lastPingedServers = new ArrayList<>(servers);
+                    refreshServerListFromDB();
+                    if (pingRefreshGeneration.get() != cycleGeneration) {
+                        lastPingCycleTime = 0L;
                     }
                 }
             }
@@ -413,9 +534,18 @@ public class HomeActivityViewModel extends AndroidViewModel {
 
         // Stop the ping loop first and interrupt the thread.
         isPingCheckingActive = false;
+        pingRunId.incrementAndGet();
         if (pingFuture != null) {
             pingFuture.cancel(true);
             pingFuture = null;
+        }
+        if (networkCallback != null && connectivityManager != null) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (IllegalArgumentException e) {
+                XLog.tag(TAG).w("Network callback already unregistered: %s", e.getMessage());
+            }
+            networkCallback = null;
         }
 
         serviceStateMutableLiveData.removeObserver(serviceStateObserver);
