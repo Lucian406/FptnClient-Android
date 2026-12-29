@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -890,7 +891,9 @@ private fun ThemeColorPickerDialog(
                         .verticalScroll(scrollState),
                 ) {
                     Row(
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        modifier = Modifier
+                            .padding(bottom = 8.dp)
+                            .then(if (!isTv) Modifier.focusable() else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
