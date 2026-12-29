@@ -37,6 +37,10 @@ import android.net.Network;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import android.system.StructPollfd;
 
 import com.elvishew.xlog.XLog;
 
@@ -99,6 +103,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
      * Maximum packet size is constrained by the MTU
      */
     private static final int MAX_PACKET_SIZE = 1500;
+    private static final int TUN_POLL_TIMEOUT_MS = 250;
 
     private static final ConnectionSubnets[] RESERVED_SUBNETS = {
             LOCAL_TUN_INTERFACE_SUBNET, FPTN_SERVER_SUBNET, LOCAL_SUBNET
@@ -353,9 +358,13 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             }
             previous = vpnInterface;
             vpnInterface = builder.establish();
+            if (vpnInterface != null) {
+                FptnService.onOwnTunEstablished();
+            }
         }
         if (previous != null) {
             try { previous.close(); } catch (IOException ignored) {}
+            FptnService.onOwnTunClosed();
         }
 
         XLog.tag(TAG).i("[id=%d] TUN interface established [fd=%s]", connectionId, vpnInterface);
@@ -373,7 +382,34 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         }
 
         try (FileInputStream inputStream = new FileInputStream(tunInterface.getFileDescriptor())) {
+            StructPollfd pollFd = new StructPollfd();
+            pollFd.fd = tunInterface.getFileDescriptor();
+            pollFd.events = (short) OsConstants.POLLIN;
             while (!currentThread.isInterrupted()) {
+                int ready;
+                try {
+                    ready = Os.poll(new StructPollfd[]{pollFd}, TUN_POLL_TIMEOUT_MS);
+                } catch (ErrnoException e) {
+                    if (e.errno == OsConstants.EINTR) {
+                        continue;
+                    }
+                    throw new IOException("TUN poll failed: " + e.getMessage(), e);
+                }
+                if (ready == 0) {
+                    continue;
+                }
+                if (currentThread.isInterrupted()) {
+                    break;
+                }
+                if ((pollFd.revents & OsConstants.POLLNVAL) != 0) {
+                    throw new IOException("TUN interface closed");
+                }
+                if ((pollFd.revents & OsConstants.POLLIN) == 0) {
+                    if ((pollFd.revents & (OsConstants.POLLERR | OsConstants.POLLHUP)) != 0) {
+                        throw new IOException("TUN interface error [revents=" + pollFd.revents + "]");
+                    }
+                    continue;
+                }
                 int length = inputStream.read(byteBuffer);
 
                 IPPacket packet = new IPPacket(byteBuffer, length);
@@ -669,16 +705,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                 XLog.tag(TAG).d("Unable to close output stream", e);
             }
         }
-        synchronized (service) {
-            if (vpnInterface != null) {
-                try {
-                    vpnInterface.close();
-                } catch (IOException e) {
-                    XLog.tag(TAG).d("Unable to close interface", e);
-                }
-                vpnInterface = null;
-            }
-        }
+        closeVpnInterface();
         if (tcpDnsProxy != null) {
             tcpDnsProxy.close();
             tcpDnsProxy = null;
@@ -890,9 +917,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     connectionId, written, e.getMessage());
             if (!tunNeedsRecreate && !currentThread.isInterrupted()) {
                 tunNeedsRecreate = true;
-                if (vpnInterface != null) {
-                    try { vpnInterface.close(); } catch (IOException ignored) {}
-                }
+                closeVpnInterface();
             }
         }
     }
@@ -1005,6 +1030,20 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
     private void sendConnectionStateToService(ConnectionState connectionState, int count) {
         service.updateConnectionState(connectionState, count, connectionId, null);
+    }
+
+    private void closeVpnInterface() {
+        synchronized (service) {
+            if (vpnInterface != null) {
+                try {
+                    vpnInterface.close();
+                } catch (IOException e) {
+                    XLog.tag(TAG).d("Unable to close interface", e);
+                }
+                vpnInterface = null;
+                FptnService.onOwnTunClosed();
+            }
+        }
     }
 
     private boolean isTunInterfaceValid(ParcelFileDescriptor vpnInterface) {

@@ -46,6 +46,7 @@ import com.elvishew.xlog.XLog;
 import androidx.core.content.ContextCompat;
 
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.services.vpn.FptnService;
 
 
 public class PermissionsUtils {
@@ -64,6 +65,13 @@ public class PermissionsUtils {
             }
         } catch (Exception e) {
             XLog.tag(TAG).w("Settings.Secure always_on_vpn_app check failed: %s", e.getMessage());
+        }
+
+        // On API<29 NetworkCapabilities has no ownerUid, so any active VPN network or tun/ppp
+        // interface would be attributed to "another app". Skip the heuristic while our own
+        // VPN interface is still alive (including the short teardown window after disconnect).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && FptnService.isOwnVpnInterfaceActive()) {
+            return false;
         }
 
         // Fallback 1: check for an active VPN network owned by another app via ConnectivityManager

@@ -51,6 +51,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.service.quicksettings.TileService;
 import android.text.format.Formatter;
 
@@ -134,6 +135,25 @@ public class FptnService extends VpnService {
     public static final String DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED = "reason:network_change_blocked";
     public static final String DISCONNECT_REASON_VPN_CONFLICT = "reason:vpn_conflict";
     public static final String DISCONNECT_REASON_VPN_REVOKED = "reason:vpn_revoked";
+
+    private static final AtomicInteger activeTunInterfaces = new AtomicInteger();
+    private static final long TUN_TEARDOWN_GRACE_MS = 1000L;
+    private static volatile long lastTunClosedAt = 0L;
+
+    public static boolean isOwnVpnInterfaceActive() {
+        return activeTunInterfaces.get() > 0
+                || (lastTunClosedAt > 0L
+                && SystemClock.elapsedRealtime() - lastTunClosedAt < TUN_TEARDOWN_GRACE_MS);
+    }
+
+    static void onOwnTunEstablished() {
+        activeTunInterfaces.incrementAndGet();
+    }
+
+    static void onOwnTunClosed() {
+        activeTunInterfaces.updateAndGet(value -> Math.max(0, value - 1));
+        lastTunClosedAt = SystemClock.elapsedRealtime();
+    }
 
     private ParcelFileDescriptor blockingTun;
     private volatile boolean sessionEstablished = false;
@@ -1576,12 +1596,16 @@ public class FptnService extends VpnService {
             XLog.tag(TAG).w("Package not found, skipping [pkg=%s]", getPackageName());
         }
         blockingTun = builder.establish();
+        if (blockingTun != null) {
+            onOwnTunEstablished();
+        }
         if (previous != null) {
             try {
                 previous.close();
             } catch (IOException e) {
                 XLog.tag(TAG).d("Unable to close previous blocking TUN", e);
             }
+            onOwnTunClosed();
         }
         if (blockingTun == null) {
             XLog.tag(TAG).e("Can't raise blocking TUN — VPN permission revoked");
@@ -1600,6 +1624,7 @@ public class FptnService extends VpnService {
             XLog.tag(TAG).d("Unable to close blocking TUN", e);
         }
         blockingTun = null;
+        onOwnTunClosed();
     }
 
     private synchronized boolean hasBlockingTun() {

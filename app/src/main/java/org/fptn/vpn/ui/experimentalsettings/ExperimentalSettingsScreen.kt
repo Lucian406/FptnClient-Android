@@ -151,12 +151,22 @@ fun ExperimentalSettingsScreen(
         delayBetweenProgress = 0f
         resetServerAfterDisconnect = true
         resetServerAfterDisconnectOnException = false
+        favoritesEnabled = false
+        autoFavoritesEnabled = false
         connectFailedHelpEnabled = true
         autoFallbackEnabled = true
         autoFallbackFavoritesEnabled = false
         fallbackThresholdProgress = 3f
         useSystemFontSize = true
         fontScaleProgress = Constants.FONT_SCALE_DEFAULT_INDEX.toFloat()
+        val defaultAllowLandscape = context.resources.getBoolean(R.bool.allow_landscape_default)
+        allowLandscape = defaultAllowLandscape
+        SharedPrefUtils.saveAllowLandscape(context, defaultAllowLandscape)
+        context.findActivity()?.requestedOrientation = if (defaultAllowLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         // Synchronize global state — instant re-render
         FontScaleState.setUseSystem(context, true)
         FontScaleState.setIndex(context, Constants.FONT_SCALE_DEFAULT_INDEX)
@@ -177,10 +187,12 @@ fun ExperimentalSettingsScreen(
         SharedPrefUtils.saveBlacklistModeEnabled(context, false)
         SharedPrefUtils.saveBlacklistDomainsRulesEnabled(context, false)
         DomainListStore.resetToDefault(context, DomainListStore.ListId.BLACKLIST)
+        DomainListStore.resetToDefault(context, DomainListStore.ListId.SPLIT_TUNNEL)
+        IpRoutingStore.clear(context, IpRoutingStore.ListId.BLOCKED)
+        IpRoutingStore.clear(context, IpRoutingStore.ListId.DIRECT)
         SharedPrefUtils.saveIpRoutingBlockedEnabled(context, false)
         SharedPrefUtils.saveModePriority(context, ModePriority.BLACKLIST)
         SharedPrefUtils.saveDomainCheckStrategy(context, DomainCheckStrategy.DOMAIN_THEN_IP)
-        IpRoutingStore.clear(context, IpRoutingStore.ListId.BLOCKED)
         SharedPrefUtils.saveSplitTunnelModeEnabled(context, true)
         SharedPrefUtils.saveSplitTunnelDomainsRulesEnabled(context, true)
         SharedPrefUtils.saveIpRoutingDirectEnabled(context, true)

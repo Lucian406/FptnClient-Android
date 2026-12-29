@@ -237,7 +237,7 @@ fun RoutingSettingsScreen(
         dnsLinkLoading = true
         dnsLinkError = null
         scope.launch {
-            val outcome = withTimeoutOrNull(5000L) {
+            val outcome = withTimeoutOrNull(15000L) {
                 withContext(Dispatchers.IO) { DnsLinkResolver.resolve(input) }
             }
             dnsLinkLoading = false

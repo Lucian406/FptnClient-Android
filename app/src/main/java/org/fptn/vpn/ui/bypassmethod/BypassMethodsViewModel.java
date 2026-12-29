@@ -194,16 +194,17 @@ public class BypassMethodsViewModel extends AndroidViewModel {
 
     public void validateAndSetSni(String newSni) {
         String cleanedNewSni = newSni
-                .replaceAll("^https?://", "")
-                .replaceAll("^ftp://", "")
-                .replaceAll("^www\\.", "")
-                .replaceAll("[^a-zA-Zа-яА-Я0-9.-]", "")
-                .replaceAll("/.*", "")
                 .trim()
+                .replaceAll("(?i)^https?://", "")
+                .replaceAll("(?i)^ftp://", "")
+                .replaceAll("/.*$", "")
+                .replaceAll(":.*$", "")
+                .replaceAll("(?i)^www\\.", "")
+                .replaceAll("[^a-zA-Zа-яА-Я0-9.-]", "")
                 .replaceAll("^\\.+|\\.+$", "")
-                .toLowerCase();
+                .toLowerCase(java.util.Locale.ROOT);
         if (!cleanedNewSni.isBlank()) {
-            setNewSni(newSni);
+            setNewSni(cleanedNewSni);
         }
     }
 
