@@ -39,6 +39,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.content.res.Resources;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -76,6 +77,7 @@ import org.fptn.vpn.services.snichecker.SniCheckerService;
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState;
 import org.fptn.vpn.services.tile.FptnTileService;
 import org.fptn.vpn.services.websocket.DnsServers;
+import org.fptn.vpn.utils.AppLocaleUtils;
 import org.fptn.vpn.utils.NetworkUtils;
 import org.fptn.vpn.utils.NotificationUtils;
 import org.fptn.vpn.utils.RemoteExclusionListSync;
@@ -119,6 +121,7 @@ import org.fptn.vpn.network.iprouting.IpRoutingStore;
 @SuppressLint("VpnServicePolicy")
 public class FptnService extends VpnService {
     private static final String TAG = FptnService.class.getSimpleName();
+    private static volatile FptnService instance;
 
     public static final String ACTION_CONNECT = "FptnService:CONNECT";
     public static final String ACTION_DISCONNECT = "FptnService:DISCONNECT";
@@ -185,6 +188,9 @@ public class FptnService extends VpnService {
     private ConnectivityManager.NetworkCallback networkCallback;
     private ConnectivityManager connectivityManager;
     private volatile String pendingRevokeReason = null;
+    private volatile Context localizedContext;
+    private volatile NotificationContent currentNotificationContent;
+    private volatile NotificationText currentErrorNotificationText;
 
     @Getter
     private final MutableLiveData<FptnServiceState> serviceStateMutableLiveData = new MutableLiveData<>(FptnServiceState.INITIAL);
@@ -244,21 +250,24 @@ public class FptnService extends VpnService {
             boolean showSpeed = SharedPrefUtils.getShowSpeedInNotification(getApplication());
             boolean showTraffic = SharedPrefUtils.getShowTrafficInNotification(getApplication());
             if (showSpeed || showTraffic) {
-                StringBuilder message = new StringBuilder();
-                if (showSpeed) {
-                    message.append(String.format(getString(R.string.download_upload_speed_pattern), downloadSpeed, uploadSpeed));
-                }
-                if (showTraffic) {
-                    if (message.length() > 0) {
-                        message.append("\n");
-                    }
-                    message.append(String.format(getString(R.string.download_upload_traffic_pattern),
-                            Formatter.formatFileSize(getApplication(), totalDownload),
-                            Formatter.formatFileSize(getApplication(), totalUpload)));
-                }
+                String serverInfo = getActionConnectServerInfo();
                 updateNotificationWithMessage(
-                        String.format("%s %s", getString(R.string.connected_to), getActionConnectServerInfo()),
-                        message.toString()
+                        context -> String.format("%s %s", context.getString(R.string.connected_to), serverInfo),
+                        context -> {
+                            StringBuilder message = new StringBuilder();
+                            if (showSpeed) {
+                                message.append(String.format(context.getString(R.string.download_upload_speed_pattern), downloadSpeed, uploadSpeed));
+                            }
+                            if (showTraffic) {
+                                if (message.length() > 0) {
+                                    message.append("\n");
+                                }
+                                message.append(String.format(context.getString(R.string.download_upload_traffic_pattern),
+                                        Formatter.formatFileSize(context, totalDownload),
+                                        Formatter.formatFileSize(context, totalUpload)));
+                            }
+                            return message.toString();
+                        }
                 );
             }
 
@@ -420,8 +429,89 @@ public class FptnService extends VpnService {
         context.startService(intent);
     }
 
+    public static void refreshForLanguageChange() {
+        FptnService service = instance;
+        if (service == null) {
+            return;
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            service.refreshLocalizedNotification();
+        } else {
+            new Handler(Looper.getMainLooper()).post(service::refreshLocalizedNotification);
+        }
+    }
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        localizedContext = AppLocaleUtils.localizedContext(base);
+    }
+
+    @Override
+    public Resources getResources() {
+        Context context = localizedContext;
+        return context != null ? context.getResources() : super.getResources();
+    }
+
+    private Context getLocalizedContext() {
+        Context context = localizedContext;
+        return context != null ? context : this;
+    }
+
+    @FunctionalInterface
+    private interface NotificationText {
+        String resolve(Context context);
+    }
+
+    private static final class NotificationContent {
+        private final NotificationText title;
+        private final NotificationText message;
+
+        private NotificationContent(NotificationText title, NotificationText message) {
+            this.title = title;
+            this.message = message;
+        }
+    }
+
+    private static final NotificationText EMPTY_TEXT = context -> "";
+
+    private static NotificationText text(int resId) {
+        return context -> context.getString(resId);
+    }
+
+    private static NotificationText raw(String value) {
+        return context -> value;
+    }
+
+    private void refreshLocalizedNotification() {
+        localizedContext = AppLocaleUtils.localizedContext(getBaseContext());
+        NotificationContent content = currentNotificationContent;
+        if (content != null) {
+            renderMainNotification(content);
+        }
+        if (currentErrorNotificationText != null
+                && NotificationUtils.isNotificationActive(this, Constants.ERROR_CONNECTED_NOTIFICATION_ID)) {
+            showErrorNotification(currentErrorNotificationText);
+        }
+        if (NotificationUtils.isNotificationActive(this, Constants.INFO_NOTIFICATION_NOTIFICATION_ID)) {
+            showReconnectionFailedNotification();
+        }
+    }
+
+    private void renderMainNotification(NotificationContent content) {
+        Context context = getLocalizedContext();
+        Notification notification = createNotification(
+                context,
+                content.title.resolve(context),
+                content.message.resolve(context));
+        NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        notificationManager.notify(Constants.MAIN_CONNECTED_NOTIFICATION_ID, notification);
+    }
+
     @Override
     public void onCreate() {
+        instance = this;
+        localizedContext = AppLocaleUtils.localizedContext(getBaseContext());
         XLog.tag(TAG).i("Service created [manufacturer=%s, brand=%s, model=%s, sdk=%d]",
                 Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.VERSION.SDK_INT);
 
@@ -475,7 +565,7 @@ public class FptnService extends VpnService {
         // service restarted by OS (e.g. TECNO/OEM aggressive process management)
         if (intent == null) {
             XLog.tag(TAG).w("Received null intent — service restarted by system; reconnecting");
-            startForegroundWithNotification(getString(R.string.connecting));
+            startForegroundWithNotification(text(R.string.connecting));
             // This IS a reconnection (the OS killed us mid-session): recover through the
             // restore cycle instead of dying on the first failed scan — the network is often
             // not usable yet right after a process kill.
@@ -535,7 +625,7 @@ public class FptnService extends VpnService {
                 return START_NOT_STICKY;
             }
 
-            startForegroundWithNotification(getString(R.string.connecting));
+            startForegroundWithNotification(text(R.string.connecting));
 
             if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
                 XLog.tag(TAG).i("No internet or unvalidated network — entering WAITING_FOR_NETWORK state");
@@ -605,6 +695,12 @@ public class FptnService extends VpnService {
         }
 
         disconnect();
+
+        currentNotificationContent = null;
+        currentErrorNotificationText = null;
+        if (instance == this) {
+            instance = null;
+        }
 
         if (serviceStateObserver != null) {
             serviceStateMutableLiveData.removeObserver(serviceStateObserver);
@@ -740,7 +836,7 @@ public class FptnService extends VpnService {
 
         String serverInfo = getActionConnectServerInfo(); // capture before teardown nulls the connection
         pendingServerId = serverId;
-        updateNotificationWithMessage(getString(R.string.waiting_for_network), serverInfo);
+        updateNotificationWithMessage(text(R.string.waiting_for_network), raw(serverInfo));
         setActiveConnection(null);
         serviceStateMutableLiveData.postValue(FptnServiceState.builder()
                 .connectionState(ConnectionState.WAITING_FOR_NETWORK)
@@ -813,7 +909,7 @@ public class FptnService extends VpnService {
         }
         restoreHandler.removeCallbacks(proceedAfterGraceRunnable);
         unregisterNetworkWaitCallback();
-        updateNotificationWithMessage(getString(R.string.connecting), "");
+        updateNotificationWithMessage(text(R.string.connecting), EMPTY_TEXT);
         startConnectionAttempt(pendingServerId);
     }
 
@@ -826,9 +922,11 @@ public class FptnService extends VpnService {
         pendingServerId = failedServerId;
         int delaySeconds = Math.max(1, SharedPrefUtils.getDelayBetweenReconnect(this));
 
-        String title = getString(R.string.reconnection_to) + serverInfo;
         String message = getString(R.string.try_number) + attempt;
-        updateNotificationWithMessage(title, message);
+        updateNotificationWithMessage(
+                context -> context.getString(R.string.reconnection_to) + serverInfo,
+                context -> context.getString(R.string.try_number) + attempt
+        );
         serviceStateMutableLiveData.postValue(FptnServiceState.builder()
                 .connectionState(ConnectionState.RECONNECTING)
                 .exception(new PVNClientException(message))
@@ -917,7 +1015,7 @@ public class FptnService extends VpnService {
                 if (serverId == SELECTED_SERVER_ID_AUTO) {
                     try {
                         XLog.tag(TAG).i("Auto-selecting fastest server via login");
-                        updateNotificationWithMessage(getString(R.string.connecting_auto), "");
+                        updateNotificationWithMessage(text(R.string.connecting_auto), EMPTY_TEXT);
                         List<ServerEntity> serverEntities = appDatabase.serverDAO().getVisibleServerList(false);
                         if (SharedPrefUtils.getAutoFavoritesEnabled(this)) {
                             // Auto-favorites: restrict the login-test pool to starred servers. With no
@@ -1001,7 +1099,7 @@ public class FptnService extends VpnService {
                 SharedPrefUtils.saveConnectFailuresInRow(this, 0);
                 closeBlockingTun();
                 String serverInfo = getActionConnectServerInfo();
-                updateNotificationWithMessage(getString(R.string.connected_to) + serverInfo, "");
+                updateNotificationWithMessage(context -> context.getString(R.string.connected_to) + serverInfo, EMPTY_TEXT);
 
                 serviceStateMutableLiveData.postValue(FptnServiceState.builder()
                         .connectionState(ConnectionState.CONNECTED)
@@ -1011,9 +1109,12 @@ public class FptnService extends VpnService {
                 RemoteExclusionListSync.syncIfDue(this);
             }
             case RECONNECTING -> {
-                String title = getString(R.string.reconnection_to) + getActionConnectServerInfo();
+                String serverInfo = getActionConnectServerInfo();
                 String errorMessage = getString(R.string.try_number) + reconnectCount;
-                updateNotificationWithMessage(title, errorMessage);
+                updateNotificationWithMessage(
+                        context -> context.getString(R.string.reconnection_to) + serverInfo,
+                        context -> context.getString(R.string.try_number) + reconnectCount
+                );
 
                 setConnectionState(ConnectionState.RECONNECTING, new PVNClientException(errorMessage));
             }
@@ -1073,7 +1174,7 @@ public class FptnService extends VpnService {
         }
         XLog.tag(TAG).i("Connecting to [%s] at %s:%d via sni=[%s]",
                 serverEntity.getServerInfo(), serverEntity.getHost(), serverEntity.getPort(), sniHostname);
-        updateNotificationWithMessage(getString(R.string.connecting_to) + serverEntity.getServerInfo(), "");
+        updateNotificationWithMessage(context -> context.getString(R.string.connecting_to) + serverEntity.getServerInfo(), EMPTY_TEXT);
 
         acquirePowerLock();
 
@@ -1278,7 +1379,7 @@ public class FptnService extends VpnService {
                 }
                 int currentAttempt = maxReconnectCount - remainingFallbackBudget.get() + 1;
                 String errorMessage = getString(R.string.try_number_fallback) + currentAttempt;
-                updateNotificationWithMessage(getString(R.string.connecting_auto), errorMessage);
+                updateNotificationWithMessage(text(R.string.connecting_auto), context -> context.getString(R.string.try_number_fallback) + currentAttempt);
                 serviceStateMutableLiveData.postValue(FptnServiceState.builder()
                         .connectionState(ConnectionState.RECONNECTING)
                         .exception(new PVNClientException(errorMessage))
@@ -1453,13 +1554,13 @@ public class FptnService extends VpnService {
         disconnect(exception, null);
     }
 
-    private String resolveDisconnectReason(String key) {
+    private static String resolveDisconnectReason(Context context, String key) {
         if (key == null) return null;
         switch (key) {
-            case DISCONNECT_REASON_SYSTEM_REVOKED:    return getString(R.string.disconnect_reason_system_revoked);
-            case DISCONNECT_REASON_CLOSED_UNEXPECTEDLY: return getString(R.string.disconnect_reason_closed_unexpectedly);
-            case DISCONNECT_REASON_UNEXPECTED_ERROR:  return getString(R.string.disconnect_reason_unexpected_error);
-            case DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED: return getString(R.string.disconnect_reason_network_change_blocked);
+            case DISCONNECT_REASON_SYSTEM_REVOKED:    return context.getString(R.string.disconnect_reason_system_revoked);
+            case DISCONNECT_REASON_CLOSED_UNEXPECTEDLY: return context.getString(R.string.disconnect_reason_closed_unexpectedly);
+            case DISCONNECT_REASON_UNEXPECTED_ERROR:  return context.getString(R.string.disconnect_reason_unexpected_error);
+            case DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED: return context.getString(R.string.disconnect_reason_network_change_blocked);
             default: return key;
         }
     }
@@ -1489,7 +1590,7 @@ public class FptnService extends VpnService {
         if (pendingAttempt != null && !pendingAttempt.isDone()) {
             pendingAttempt.cancel(true);
         }
-        String disconnectReason = resolveDisconnectReason(disconnectReasonKey);
+        String disconnectReason = resolveDisconnectReason(this, disconnectReasonKey);
         if (exception == null && disconnectReason == null) {
             XLog.tag(TAG).w("DISCONNECT REASON: user action");
         } else if (disconnectReason != null) {
@@ -1515,14 +1616,39 @@ public class FptnService extends VpnService {
         boolean killSwitchHold = blockTraffic && hasBlockingTun();
         ConnectionState finalState = killSwitchHold ? ConnectionState.BLOCKED : ConnectionState.DISCONNECTED;
         String errorText = null;
+        NotificationText errorNotificationText = null;
         if (exception != null) {
-            errorText = exception.errorCode != ErrorCode.UNKNOWN_ERROR
-                    ? getStringResourceByName(getApplication(), exception.errorCode.getValue())
-                    : exception.errorMessage;
+            if (exception.errorCode != ErrorCode.UNKNOWN_ERROR) {
+                String errorCodeValue = exception.errorCode.getValue();
+                errorText = getStringResourceByName(this, errorCodeValue);
+                errorNotificationText = context -> getStringResourceByName(context, errorCodeValue);
+            } else {
+                String exceptionMessage = exception.errorMessage;
+                errorText = exceptionMessage;
+                errorNotificationText = context -> exceptionMessage;
+            }
         }
         if (killSwitchHold) {
-            String reason = errorText != null ? errorText : disconnectReason;
-            updateNotificationWithMessage(getString(R.string.kill_switch_blocked), reason != null ? reason : "");
+            NotificationText reasonText;
+            if (exception != null) {
+                if (exception.errorCode != ErrorCode.UNKNOWN_ERROR) {
+                    String errorCodeValue = exception.errorCode.getValue();
+                    reasonText = context -> {
+                        String localized = getStringResourceByName(context, errorCodeValue);
+                        return localized != null ? localized : (disconnectReason != null ? disconnectReason : "");
+                    };
+                } else {
+                    String exceptionMessage = exception.errorMessage;
+                    reasonText = context -> exceptionMessage != null ? exceptionMessage : "";
+                }
+            } else {
+                String reasonKey = disconnectReasonKey;
+                reasonText = context -> {
+                    String localized = resolveDisconnectReason(context, reasonKey);
+                    return localized != null ? localized : "";
+                };
+            }
+            updateNotificationWithMessage(text(R.string.kill_switch_blocked), reasonText);
         } else {
             closeBlockingTun();
             // remove service from foreground - and remove notification
@@ -1540,7 +1666,7 @@ public class FptnService extends VpnService {
         }
 
         if (errorText != null) {
-            showErrorNotification(errorText);
+            showErrorNotification(errorNotificationText);
         }
 
         // Release wakelock
@@ -1618,12 +1744,15 @@ public class FptnService extends VpnService {
     }
 
     private void removeForegroundNotification() {
+        currentNotificationContent = null;
         NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         notificationManager.cancel(Constants.MAIN_CONNECTED_NOTIFICATION_ID);
     }
 
-    private void startForegroundWithNotification(String title) {
-        Notification notification = createNotification(title, "");
+    private void startForegroundWithNotification(NotificationText title) {
+        currentNotificationContent = new NotificationContent(title, EMPTY_TEXT);
+        Context context = getLocalizedContext();
+        Notification notification = createNotification(context, title.resolve(context), "");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(Constants.MAIN_CONNECTED_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
         } else {
@@ -1642,18 +1771,17 @@ public class FptnService extends VpnService {
         }
     }
 
-    private void updateNotificationWithMessage(String title, String message) {
-        NotificationManager notificationManager = (NotificationManager) getSystemService(
-                NOTIFICATION_SERVICE);
-        Notification notification = createNotification(title, message);
-        notificationManager.notify(Constants.MAIN_CONNECTED_NOTIFICATION_ID, notification);
+    private void updateNotificationWithMessage(NotificationText title, NotificationText message) {
+        NotificationContent content = new NotificationContent(title, message);
+        currentNotificationContent = content;
+        renderMainNotification(content);
     }
 
-    private Notification createNotification(String title, String message) {
+    private Notification createNotification(Context context, String title, String message) {
         // In Api level 24 an above, there is no icon in design!!!
-        Notification.Action actionDisconnect = new Notification.Action.Builder(null, getString(R.string.disconnect_action), disconnectPendingIntent)
+        Notification.Action actionDisconnect = new Notification.Action.Builder(null, context.getString(R.string.disconnect_action), disconnectPendingIntent)
                 .build();
-        Notification.Builder builder = new Notification.Builder(this, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
+        Notification.Builder builder = new Notification.Builder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setContentTitle(title)
                 .setContentText(message)
@@ -1671,10 +1799,11 @@ public class FptnService extends VpnService {
     }
 
     private void showReconnectionFailedNotification() {
-        Notification notification = new Notification.Builder(this, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
+        Context context = getLocalizedContext();
+        Notification notification = new Notification.Builder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setContentTitle(getApplication().getString(R.string.reconnecting_failed))
+                .setContentTitle(context.getString(R.string.reconnecting_failed))
                 .setContentIntent(launchMainActivityPendingIntent)
                 .setAutoCancel(true) // if you tap on notification - opens activity and notification dismissed
                 .build();
@@ -1684,14 +1813,16 @@ public class FptnService extends VpnService {
         notificationManager.notify(Constants.INFO_NOTIFICATION_NOTIFICATION_ID, notification);
     }
 
-    private void showErrorNotification(String message) {
-        Notification.Action actionDisconnect = new Notification.Action.Builder(null, getString(R.string.reconnect_action), reconnectPendingIntent)
+    private void showErrorNotification(NotificationText messageText) {
+        currentErrorNotificationText = messageText;
+        Context context = getLocalizedContext();
+        Notification.Action actionDisconnect = new Notification.Action.Builder(null, context.getString(R.string.reconnect_action), reconnectPendingIntent)
                 .build();
-        Notification notification = new Notification.Builder(this, Constants.ERROR_NOTIFICATION_CHANNEL_ID)
+        Notification notification = new Notification.Builder(context, Constants.ERROR_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setContentTitle(getApplication().getString(R.string.error))
-                .setContentText(message)
+                .setContentTitle(context.getString(R.string.error))
+                .setContentText(messageText.resolve(context))
                 .setAutoCancel(true) // if you tap on notification - opens activity and notification dismissed
                 .setContentIntent(launchMainActivityPendingIntent)
                 .addAction(actionDisconnect)
@@ -1701,4 +1832,5 @@ public class FptnService extends VpnService {
                 NOTIFICATION_SERVICE);
         notificationManager.notify(Constants.ERROR_CONNECTED_NOTIFICATION_ID, notification);
     }
+
 }

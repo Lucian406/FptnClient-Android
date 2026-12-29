@@ -24,54 +24,129 @@ import android.app.NotificationChannel;
 import android.app.NotificationChannelGroup;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.service.notification.StatusBarNotification;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.network.geo.GeoUpdateNotifier;
+import org.fptn.vpn.services.snichecker.SniCheckerService;
+import org.fptn.vpn.services.vpn.FptnService;
 import org.jetbrains.annotations.NotNull;
 
 public class NotificationUtils {
     public static void configureNotificationChannels(Context context) {
+        Context localized = AppLocaleUtils.localizedContext(context);
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
         // add main notification channel
         createOrUpdateNotificationChannel(context, notificationManager,
                 Constants.MAIN_NOTIFICATION_CHANNEL_ID,
-                context.getString(R.string.notification_channel_name),
+                localized.getString(R.string.notification_channel_name),
                 Constants.MAIN_NOTIFICATION_CHANNEL_VERSION,
                 Constants.MAIN_NOTIFICATION_CHANNEL_VERSION_NUM,
                 Constants.MAIN_NOTIFICATION_CHANNEL_GROUP_ID,
-                context.getString(R.string.notification_group_name),
+                localized.getString(R.string.notification_group_name),
                 NotificationManager.IMPORTANCE_DEFAULT, true);
 
         // create error notification channel
         createOrUpdateNotificationChannel(context, notificationManager,
                 Constants.ERROR_NOTIFICATION_CHANNEL_ID,
-                context.getString(R.string.error_notification_channel_name),
+                localized.getString(R.string.error_notification_channel_name),
                 Constants.ERROR_NOTIFICATION_CHANNEL_VERSION,
                 Constants.ERROR_NOTIFICATION_CHANNEL_VERSION_NUM,
                 Constants.ERROR_NOTIFICATION_CHANNEL_GROUP_ID,
-                context.getString(R.string.errors_notification_group_name),
+                localized.getString(R.string.errors_notification_group_name),
                 NotificationManager.IMPORTANCE_HIGH, true);
 
         // add sni checker notification channel
         createOrUpdateNotificationChannel(context, notificationManager,
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID,
-                context.getString(R.string.sni_checker_notification_channel_name),
+                localized.getString(R.string.sni_checker_notification_channel_name),
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION,
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_VERSION_NUM,
                 Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_GROUP_ID,
-                context.getString(R.string.sni_checker_notification_group_name),
+                localized.getString(R.string.sni_checker_notification_group_name),
                 NotificationManager.IMPORTANCE_LOW, true);
 
         // add geo data auto-update notification channel
         createOrUpdateNotificationChannel(context, notificationManager,
                 Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID,
-                context.getString(R.string.geo_update_notification_channel_name),
+                localized.getString(R.string.geo_update_notification_channel_name),
                 Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_VERSION,
                 Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_VERSION_NUM,
                 Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_GROUP_ID,
-                context.getString(R.string.geo_update_notification_group_name),
+                localized.getString(R.string.geo_update_notification_group_name),
                 NotificationManager.IMPORTANCE_DEFAULT, false);
+    }
+
+    public static void refreshNotificationsForLanguageChange(Context context) {
+        updateNotificationChannelNames(context);
+        FptnService.refreshForLanguageChange();
+        SniCheckerService.refreshForLanguageChange();
+        GeoUpdateNotifier.refreshForLanguageChange(context);
+    }
+
+    public static void updateNotificationChannelNames(Context context) {
+        Context localized = AppLocaleUtils.localizedContext(context);
+        NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager == null) {
+            return;
+        }
+        updateNotificationChannel(localized, notificationManager,
+                Constants.MAIN_NOTIFICATION_CHANNEL_ID,
+                R.string.notification_channel_name,
+                Constants.MAIN_NOTIFICATION_CHANNEL_GROUP_ID,
+                R.string.notification_group_name);
+        updateNotificationChannel(localized, notificationManager,
+                Constants.ERROR_NOTIFICATION_CHANNEL_ID,
+                R.string.error_notification_channel_name,
+                Constants.ERROR_NOTIFICATION_CHANNEL_GROUP_ID,
+                R.string.errors_notification_group_name);
+        updateNotificationChannel(localized, notificationManager,
+                Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID,
+                R.string.sni_checker_notification_channel_name,
+                Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_GROUP_ID,
+                R.string.sni_checker_notification_group_name);
+        updateNotificationChannel(localized, notificationManager,
+                Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID,
+                R.string.geo_update_notification_channel_name,
+                Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_GROUP_ID,
+                R.string.geo_update_notification_group_name);
+    }
+
+    private static void updateNotificationChannel(Context context, NotificationManager notificationManager,
+                                                  @NotNull String channelId,
+                                                  int channelNameRes,
+                                                  @NotNull String channelGroupId,
+                                                  int channelGroupNameRes) {
+        NotificationChannel existing = notificationManager.getNotificationChannel(channelId);
+        if (existing == null) {
+            return;
+        }
+        notificationManager.createNotificationChannelGroup(
+                new NotificationChannelGroup(channelGroupId, context.getString(channelGroupNameRes)));
+        NotificationChannel updated = new NotificationChannel(
+                channelId,
+                context.getString(channelNameRes),
+                existing.getImportance());
+        updated.setGroup(existing.getGroup());
+        if (existing.getDescription() != null) {
+            updated.setDescription(existing.getDescription());
+        }
+        notificationManager.createNotificationChannel(updated);
+    }
+
+    public static boolean isNotificationActive(Context context, int notificationId) {
+        NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager == null) {
+            return false;
+        }
+        for (StatusBarNotification notification : notificationManager.getActiveNotifications()) {
+            if (notification.getId() == notificationId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void createOrUpdateNotificationChannel(Context context, NotificationManager notificationManager,

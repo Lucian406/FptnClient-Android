@@ -28,9 +28,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ServiceInfo;
+import android.content.res.Resources;
 import android.os.Binder;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Pair;
@@ -49,6 +52,7 @@ import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.services.tile.FptnTileService;
 import org.fptn.vpn.ui.MainActivity;
 import org.fptn.vpn.ui.navigation.AppRoute;
+import org.fptn.vpn.utils.AppLocaleUtils;
 import org.fptn.vpn.utils.NotificationUtils;
 import org.fptn.vpn.utils.SharedPrefUtils;
 
@@ -61,6 +65,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 public class SniCheckerService extends Service {
     private static final String TAG = SniCheckerService.class.getSimpleName();
+    private static volatile SniCheckerService instance;
 
     public static final String SELECTED_SERVER = "SELECTED_SERVER";
     public static final String RESET_CHECKED_EXTRA = "RESET_CHECKED";
@@ -135,6 +140,9 @@ public class SniCheckerService extends Service {
     private PowerManager.WakeLock wakeLock;
 
     private volatile boolean destroyed = false;
+    private volatile Context localizedContext;
+    private volatile Boolean lastResultFound;
+    private volatile String lastResultSni;
 
     /* Just in case we need to bind! */
     public static void bindService(Context context, ServiceConnection connection) {
@@ -157,9 +165,55 @@ public class SniCheckerService extends Service {
     }
     /* JUST in case END */
 
+    public static void refreshForLanguageChange() {
+        SniCheckerService service = instance;
+        if (service == null) {
+            return;
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            service.refreshLocalizedNotification();
+        } else {
+            new Handler(Looper.getMainLooper()).post(service::refreshLocalizedNotification);
+        }
+    }
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        localizedContext = AppLocaleUtils.localizedContext(base);
+    }
+
+    @Override
+    public Resources getResources() {
+        Context context = localizedContext;
+        return context != null ? context.getResources() : super.getResources();
+    }
+
+    private Context getLocalizedContext() {
+        Context context = localizedContext;
+        return context != null ? context : this;
+    }
+
+    private void refreshLocalizedNotification() {
+        localizedContext = AppLocaleUtils.localizedContext(getBaseContext());
+        SniCheckerServiceState state = serviceState.getValue();
+        if (state == SniCheckerServiceState.ACTIVE) {
+            updateNotificationWithProgress(lastCheckedSni, lastProgressNum, lastProgressMax);
+        } else if (state == SniCheckerServiceState.PAUSED) {
+            updateNotificationPaused();
+        } else if (lastResultFound != null
+                && NotificationUtils.isNotificationActive(this, Constants.SNI_CHECKER_NOTIFICATION_ID)) {
+            Notification notification = buildResultNotification(lastResultFound, lastResultSni);
+            NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
+        localizedContext = AppLocaleUtils.localizedContext(getBaseContext());
 
         // Configure notification channels
         NotificationUtils.configureNotificationChannels(this);
@@ -280,6 +334,8 @@ public class SniCheckerService extends Service {
                     return START_NOT_STICKY;
                 }
 
+                lastResultFound = null;
+                lastResultSni = null;
                 startForegroundWithNotification(getString(R.string.sni_searching_title));
                 XLog.tag(TAG).i("SNI check started");
 
@@ -415,6 +471,9 @@ public class SniCheckerService extends Service {
         serviceState.setValue(SniCheckerServiceState.INACTIVE);
         releasePowerLock();
         executorService.shutdownNow();
+        if (instance == this) {
+            instance = null;
+        }
         super.onDestroy();
     }
 
@@ -459,11 +518,11 @@ public class SniCheckerService extends Service {
             foundedSniLiveData.postValue(foundedSni);
 
             if (wasActive) {
-                showResultNotification(getString(R.string.sni_found_title), getString(R.string.sni_found_message) + foundedSni);
+                showResultNotification(true);
             }
         } else if (wasActive) {
             // Single localized notification (the hardcoded English duplicate was removed).
-            showResultNotification(getString(R.string.sni_not_found_title), getString(R.string.sni_not_found_message));
+            showResultNotification(false);
         }
         serviceState.postValue(SniCheckerServiceState.INACTIVE);
 
@@ -546,7 +605,7 @@ public class SniCheckerService extends Service {
                 : new Notification.Action.Builder(null, getString(R.string.pause_sni_checking_button_label), pausePendingIntent).build();
         Notification.Action actionStopChecking = new Notification.Action.Builder(null, getString(R.string.stop_sni_checking_button_label), stopPendingIntent)
                 .build();
-        Notification.Builder builder = new Notification.Builder(this, Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
+        Notification.Builder builder = new Notification.Builder(getLocalizedContext(), Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_sql_server_24)
                 .setContentTitle(title)
                 .setContentText(message)
@@ -563,25 +622,31 @@ public class SniCheckerService extends Service {
         return builder;
     }
 
-    private void showResultNotification(String title, String message) {
-/*        Notification.Action actionSaveFounded = new Notification.Action.Builder(null, getString(R.string.reconnect_action), reconnectPendingIntent)
-                .build();
-        Notification.Action actionContinueChecking = new Notification.Action.Builder(null, getString(R.string.reconnect_action), reconnectPendingIntent)
-                .build();*/
-        Notification notification = new Notification.Builder(this, Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
+    private void showResultNotification(boolean found) {
+        String sni = found ? foundedSni : null;
+        lastResultFound = found;
+        lastResultSni = sni;
+        Notification notification = buildResultNotification(found, sni);
+        NotificationManager notificationManager = (NotificationManager) getSystemService(
+                NOTIFICATION_SERVICE);
+        notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
+    }
+
+    private Notification buildResultNotification(boolean found, String sni) {
+        Context context = getLocalizedContext();
+        String title = context.getString(found ? R.string.sni_found_title : R.string.sni_not_found_title);
+        String message = found
+                ? context.getString(R.string.sni_found_message) + sni
+                : context.getString(R.string.sni_not_found_message);
+        return new Notification.Builder(context, Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setAutoCancel(true) // if you tap on notification - opens activity and notification dismissed
                 .setContentIntent(launchActivityPendingIntent)
-                //.addActions(actionSaveFounded, actionContinueChecking)
                 .setActions()
                 .build();
-
-        NotificationManager notificationManager = (NotificationManager) getSystemService(
-                NOTIFICATION_SERVICE);
-        notificationManager.notify(Constants.SNI_CHECKER_NOTIFICATION_ID, notification);
     }
 
 }

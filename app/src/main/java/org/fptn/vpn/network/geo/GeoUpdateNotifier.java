@@ -38,11 +38,14 @@ import org.fptn.vpn.core.common.Constants;
 import org.fptn.vpn.network.geo.GeoDataStore.FileUpdateResult;
 import org.fptn.vpn.network.geo.GeoDataStore.UpdateSummary;
 import org.fptn.vpn.ui.MainActivity;
+import org.fptn.vpn.utils.AppLocaleUtils;
 import org.fptn.vpn.utils.NotificationUtils;
 
 /** Posts a notification after an automatic geo database update. */
 public final class GeoUpdateNotifier {
     private static final String TAG = GeoUpdateNotifier.class.getSimpleName();
+    private static volatile Boolean lastNotificationSuccess;
+    private static volatile String lastNotificationErrorCode;
 
     private GeoUpdateNotifier() {
     }
@@ -65,38 +68,62 @@ public final class GeoUpdateNotifier {
             XLog.tag(TAG).w("Auto-update notification skipped: notifications are disabled");
             return;
         }
+        String errorCode = success ? null : summary.firstErrorCode();
         try {
-            NotificationUtils.configureNotificationChannels(app);
-            String title;
-            String text;
-            if (success) {
-                title = app.getString(R.string.geo_update_notification_success_title);
-                text = app.getString(R.string.geo_update_notification_success_text);
-            } else {
-                title = app.getString(R.string.geo_update_notification_error_title);
-                String error = app.getString(errorStringRes(summary.firstErrorCode()));
-                text = app.getString(R.string.geo_update_notification_error_text, error);
-            }
-            PendingIntent contentIntent = PendingIntent.getActivity(
-                    app,
-                    0,
-                    new Intent(app, MainActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification notification = new Notification.Builder(app, Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_logo)
-                    .setContentTitle(title)
-                    .setContentText(text)
-                    .setStyle(new Notification.BigTextStyle().bigText(text))
-                    .setVisibility(Notification.VISIBILITY_PUBLIC)
-                    .setAutoCancel(true)
-                    .setContentIntent(contentIntent)
-                    .build();
-            NotificationManagerCompat.from(app).notify(Constants.GEO_UPDATE_NOTIFICATION_ID, notification);
+            postNotification(app, success, errorCode);
+            lastNotificationSuccess = success;
+            lastNotificationErrorCode = errorCode;
             XLog.tag(TAG).i("Auto-update notification posted [success=%b]", success);
         } catch (RuntimeException e) {
             XLog.tag(TAG).w("Failed to post auto-update notification: %s", e.getMessage());
         }
+    }
+
+    public static void refreshForLanguageChange(Context context) {
+        Context app = context.getApplicationContext();
+        Boolean success = lastNotificationSuccess;
+        if (success == null || !canNotify(app)) {
+            return;
+        }
+        if (!NotificationUtils.isNotificationActive(app, Constants.GEO_UPDATE_NOTIFICATION_ID)) {
+            return;
+        }
+        try {
+            postNotification(app, success, lastNotificationErrorCode);
+        } catch (RuntimeException e) {
+            XLog.tag(TAG).w("Failed to refresh auto-update notification: %s", e.getMessage());
+        }
+    }
+
+    private static void postNotification(Context app, boolean success, String errorCode) {
+        Context localized = AppLocaleUtils.localizedContext(app);
+        NotificationUtils.configureNotificationChannels(app);
+        String title;
+        String text;
+        if (success) {
+            title = localized.getString(R.string.geo_update_notification_success_title);
+            text = localized.getString(R.string.geo_update_notification_success_text);
+        } else {
+            title = localized.getString(R.string.geo_update_notification_error_title);
+            String error = localized.getString(errorStringRes(errorCode));
+            text = localized.getString(R.string.geo_update_notification_error_text, error);
+        }
+        PendingIntent contentIntent = PendingIntent.getActivity(
+                app,
+                0,
+                new Intent(app, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification notification = new Notification.Builder(localized, Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_logo)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setContentIntent(contentIntent)
+                .build();
+        NotificationManagerCompat.from(app).notify(Constants.GEO_UPDATE_NOTIFICATION_ID, notification);
     }
 
     private static boolean canNotify(Context context) {

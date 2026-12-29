@@ -2,8 +2,11 @@ package org.fptn.vpn.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import android.os.LocaleList
 import android.view.KeyEvent
+import android.view.View
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
@@ -21,14 +24,20 @@ import org.fptn.vpn.ui.theme.FptnTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.database.AppDatabase
+import org.fptn.vpn.ui.common.AppLanguageState
+import org.fptn.vpn.utils.AppLocaleUtils
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.ui.theme.FontScaleState
 
@@ -74,7 +83,27 @@ class MainActivity : AppCompatActivity() {
                     )
                 } ?: systemDensity
 
-                CompositionLocalProvider(LocalDensity provides effectiveDensity) {
+                val language = AppLanguageState.language
+                val baseConfiguration = LocalConfiguration.current
+                val appContext = LocalContext.current
+                val localizedConfiguration = remember(language, baseConfiguration) {
+                    val locale = AppLocaleUtils.getLocale(appContext)
+                    Configuration(baseConfiguration).apply {
+                        setLocales(LocaleList(locale))
+                        setLayoutDirection(locale)
+                    }
+                }
+                val layoutDirection = if (localizedConfiguration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                    LayoutDirection.Rtl
+                } else {
+                    LayoutDirection.Ltr
+                }
+
+                CompositionLocalProvider(
+                    LocalDensity provides effectiveDensity,
+                    LocalConfiguration provides localizedConfiguration,
+                    LocalLayoutDirection provides layoutDirection,
+                ) {
                     // Root-level focus-highlight bookkeeping (see FocusHighlightGate): the
                     // tunneling key hook and the pointer hook observe every event of the app
                     // window no matter which screen or dialog is showing.

@@ -1,9 +1,12 @@
 package org.fptn.vpn.ui.common
 
+import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -56,6 +59,7 @@ fun BottomNavBar(
     val homeTitle = stringResource(R.string.menu_home)
     val settingsTitle = stringResource(R.string.menu_settings)
     val shareTitle = stringResource(R.string.menu_share)
+    val layoutDirection = LocalLayoutDirection.current
 
     AndroidView(
         modifier = modifier.fillMaxWidth(),
@@ -87,6 +91,11 @@ fun BottomNavBar(
             view.setOnItemSelectedListener(null)
             view.setOnItemReselectedListener(null)
 
+            view.layoutDirection = if (layoutDirection == LayoutDirection.Rtl) {
+                View.LAYOUT_DIRECTION_RTL
+            } else {
+                View.LAYOUT_DIRECTION_LTR
+            }
             if (view.selectedItemId != selectedItemId) {
                 view.selectedItemId = selectedItemId
             }

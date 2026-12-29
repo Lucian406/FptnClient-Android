@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.os.LocaleListCompat
 import org.fptn.vpn.enums.AppLanguage
+import org.fptn.vpn.utils.NotificationUtils
 import org.fptn.vpn.utils.SharedPrefUtils
 
 /**
@@ -57,6 +58,7 @@ object AppLanguageState {
         } else {
             AppCompatDelegate.setApplicationLocales(value.toLocaleListCompat())
         }
+        NotificationUtils.refreshNotificationsForLanguageChange(context)
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
