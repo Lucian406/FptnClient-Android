@@ -650,9 +650,20 @@ public class FptnService extends VpnService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // service restarted by OS (e.g. TECNO/OEM aggressive process management)
-        if (intent == null) {
-            XLog.tag(TAG).w("Received null intent — service restarted by system; reconnecting");
+        boolean isAlwaysOnStart = intent != null && VpnService.SERVICE_INTERFACE.equals(intent.getAction());
+        // Service restarted by OS (e.g. TECNO/OEM aggressive process management) or started
+        // by Android's Always-on VPN with the base VpnService action.
+        if (intent == null || isAlwaysOnStart) {
+            if (isAlwaysOnStart) {
+                ConnectionState current = serviceStateMutableLiveData.getValue().getConnectionState();
+                if (current.isActiveState()) {
+                    XLog.tag(TAG).i("Always-on VPN start ignored — already active [state=%s]", current);
+                    return START_STICKY;
+                }
+                XLog.tag(TAG).i("Always-on VPN requested connection — starting");
+            } else {
+                XLog.tag(TAG).w("Received null intent — service restarted by system; reconnecting");
+            }
             startForegroundWithNotification(text(R.string.connecting));
             // This IS a reconnection (the OS killed us mid-session): recover through the
             // restore cycle instead of dying on the first failed scan — the network is often
@@ -667,7 +678,7 @@ public class FptnService extends VpnService {
                 raiseBlockingTun();
             }
             startConnectionAttempt(SELECTED_SERVER_ID_AUTO);
-            return START_NOT_STICKY;
+            return isAlwaysOnStart ? START_STICKY : START_NOT_STICKY;
         }
 
         ConnectionState currentState = serviceStateMutableLiveData.getValue().getConnectionState();
