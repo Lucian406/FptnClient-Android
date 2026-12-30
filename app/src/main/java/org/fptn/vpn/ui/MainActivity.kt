@@ -6,8 +6,12 @@ import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.LocaleList
+import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
@@ -19,6 +23,8 @@ import org.fptn.vpn.ui.common.FocusHighlightGate
 import org.fptn.vpn.ui.common.isFocusMovingKey
 import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightPointer
+import org.fptn.vpn.ui.input.HidDpadDeviceWatcher
+import org.fptn.vpn.ui.input.HidDpadInputHandler
 import org.fptn.vpn.ui.navigation.AppNavHost
 import org.fptn.vpn.ui.navigation.AppRoute
 import org.fptn.vpn.ui.theme.FptnTheme
@@ -28,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,9 +73,21 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var navController: NavHostController
 
+    private val hidDpadInput: HidDpadInputHandler by lazy {
+        HidDpadInputHandler(
+            dispatchKey = ::dispatchSyntheticKey,
+            onBack = { onBackPressedDispatcher.onBackPressed() },
+        )
+    }
+
+    private val hidDpadDeviceWatcher: HidDpadDeviceWatcher by lazy {
+        HidDpadDeviceWatcher(this) { hidDpadInput.reset() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         overridePendingTransition(0, 0)
+        hidDpadDeviceWatcher.start()
 
         // Orientation is controlled from a single place: App.applyOrientation() re-applies it on
         // every activity create/resume, so setting it here would be overridden right away.
@@ -152,6 +171,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (hidDpadInput.onKeyEvent(event)) {
+            return true
+        }
         if (isFocusMovingKey(event.keyCode)) {
             // The first hardware key after a touch-closed dialog can be consumed by Android's
             // touch-mode exit before it reaches the Compose root preview handler. Re-assert the
@@ -162,6 +184,97 @@ class MainActivity : AppCompatActivity() {
             FocusHighlightGate.onNavigationKey()
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (hidDpadInput.onGenericMotionEvent(event)) {
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            hidDpadInput.reset()
+        }
+    }
+
+    override fun onPause() {
+        hidDpadInput.reset()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        hidDpadDeviceWatcher.stop()
+        hidDpadInput.dispose()
+        super.onDestroy()
+    }
+
+    private fun dispatchSyntheticKey(keyCode: Int) {
+        val decorView = window.decorView
+        if (decorView.findFocus() == null) {
+            (findComposeView(decorView) ?: decorView).requestFocusFromTouch()
+            decorView.postOnAnimation { sendSyntheticKey(KeyEvent.KEYCODE_DPAD_UP) }
+        } else {
+            sendSyntheticKey(keyCode)
+        }
+    }
+
+    private fun sendSyntheticKey(keyCode: Int) {
+        val now = SystemClock.uptimeMillis()
+        dispatchKeyEvent(
+            KeyEvent(
+                now,
+                now,
+                KeyEvent.ACTION_DOWN,
+                keyCode,
+                0,
+                0,
+                -1,
+                0,
+                0,
+                InputDevice.SOURCE_KEYBOARD,
+            ),
+        )
+        dispatchKeyEvent(
+            KeyEvent(
+                now,
+                now,
+                KeyEvent.ACTION_UP,
+                keyCode,
+                0,
+                0,
+                -1,
+                0,
+                0,
+                InputDevice.SOURCE_KEYBOARD,
+            ),
+        )
+    }
+
+    private fun findComposeView(view: View): View? {
+        if (view is ComposeView) {
+            return findFocusableDescendant(view)
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findComposeView(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findFocusableDescendant(view: View): View? {
+        if (view.isFocusable) {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findFocusableDescendant(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
     }
 
     override fun onNewIntent(intent: Intent) {

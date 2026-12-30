@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.material3.AlertDialog
+import org.fptn.vpn.ui.common.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +38,7 @@ import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.textFieldFocusKeys
+import org.fptn.vpn.ui.input.HidDpadWindowEffect
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.isTv
 import java.io.BufferedReader
@@ -199,6 +200,7 @@ fun EditSniDialog(
                         properties = PopupProperties(focusable = false),
                         modifier = Modifier.heightIn(max = 250.dp),
                     ) {
+                        HidDpadWindowEffect(onBack = { expanded = false })
                         CompositionLocalProvider(
                             LocalDensity provides dialogDensity,
                             LocalLayoutDirection provides LayoutDirection.Ltr

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
+import org.fptn.vpn.ui.input.HidDpadWindowEffect
 import org.fptn.vpn.ui.theme.LocalThemeColors
 
 private val DROPDOWN_ITEM_HEIGHT = 48.dp
@@ -171,6 +172,7 @@ fun <T> LegacySpinner(
                 shape = RoundedCornerShape(20.dp),
                 containerColor = colors.inputBackground,
             ) {
+                HidDpadWindowEffect(onBack = { expanded = false })
                 CompositionLocalProvider(
                     LocalDensity provides density,
                     LocalLayoutDirection provides LayoutDirection.Ltr

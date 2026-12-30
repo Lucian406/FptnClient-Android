@@ -37,6 +37,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
+import org.fptn.vpn.ui.input.HidDpadWindowEffect
 import org.fptn.vpn.ui.theme.LocalThemeColors
 import androidx.compose.foundation.layout.height
 
@@ -112,6 +113,7 @@ fun ServerDropdown(
             shape = RoundedCornerShape(20.dp),
             containerColor = colors.inputBackground,
         ) {
+            HidDpadWindowEffect(onBack = { expanded = false })
             CompositionLocalProvider(LocalDensity provides density) {
                 val inputModeManager = LocalInputModeManager.current
                 popupInputMode[0] = inputModeManager

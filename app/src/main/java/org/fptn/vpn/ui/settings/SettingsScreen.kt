@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import org.fptn.vpn.ui.common.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -58,6 +58,7 @@ import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.AppLanguageState
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
+import org.fptn.vpn.ui.common.FocusHighlightGate
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LanguageDialog
 import org.fptn.vpn.ui.common.LegacySpinner
@@ -117,12 +118,12 @@ fun SettingsScreen(
     fun rowRequester(key: String): FocusRequester = rowFocusRequesters.getOrPut(key) { FocusRequester() }
 
     fun openChild(key: String, navigate: () -> Unit) {
-        if (isTv) pendingRowRestore = key
+        if (isTv || FocusHighlightGate.enabled) pendingRowRestore = key
         navigate()
     }
 
     LaunchedEffect(resumeTick) {
-        if (!isTv) return@LaunchedEffect
+        if (!isTv && !FocusHighlightGate.enabled) return@LaunchedEffect
         val key = pendingRowRestore ?: return@LaunchedEffect
         val requester = rowFocusRequesters[key] ?: return@LaunchedEffect
         repeat(3) {
