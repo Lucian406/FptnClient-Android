@@ -88,7 +88,7 @@ fun AppNavHost(
                 db.serverDAO().getCountSync() > 0 && db.tokenDAO().getCount() > 0
             }
             if (sessionValid) {
-                navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                navController.navigateTopLevel(AppRoute.HOME)
             }
             // Otherwise: do nothing. Splash (which is the start destination) will read the same
             // empty DB and route to Login — exactly what we want for an unauthenticated user.
@@ -156,10 +156,7 @@ fun AppNavHost(
         composable(AppRoute.HOME) {
             HomeScreen(
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) {
-                        launchSingleTop = true
-                        popUpTo(AppRoute.HOME) { inclusive = false }
-                    }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
                 onNavigateUpdateToken = {
                     navController.navigate(AppRoute.UPDATE_TOKEN) { launchSingleTop = true }
@@ -172,7 +169,7 @@ fun AppNavHost(
             // Reachable from Settings/HomeScreen's nav rows.
         composable(AppRoute.UPDATE_TOKEN) {
             UpdateTokenScreen(
-                onNavigateHome = { navController.navigate(AppRoute.HOME) { launchSingleTop = true } },
+                onNavigateHome = { navController.navigateTopLevel(AppRoute.HOME) },
                 onDoneNavigateSettings = {
                     navController.navigate(AppRoute.SETTINGS) {
                         launchSingleTop = true
@@ -188,20 +185,20 @@ fun AppNavHost(
             // Only reachable today from SettingsScreen's nav row.
             LogsScreen(
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
             )
         }
         composable(AppRoute.ROUTING_SETTINGS) {
             RoutingSettingsScreen(
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
             )
         }
@@ -209,10 +206,10 @@ fun AppNavHost(
             // Only reachable today from SettingsScreen's nav row.
             PerAppVpnModeScreen(
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
             )
         }
@@ -220,10 +217,10 @@ fun AppNavHost(
             // Only reachable today from SettingsScreen's nav row.
             BackupSettingsScreen(
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
             )
         }
@@ -232,10 +229,10 @@ fun AppNavHost(
             // SniCheckerService's notification tap intent.
             BypassMethodsScreen(
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
             )
         }
@@ -243,10 +240,10 @@ fun AppNavHost(
             // Only reachable today from SettingsScreen's nav row.
             ExperimentalSettingsScreen(
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateSettings = {
-                    navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.SETTINGS)
                 },
             )
         }
@@ -274,7 +271,7 @@ fun AppNavHost(
                     }
                 },
                 onNavigateHome = {
-                    navController.navigate(AppRoute.HOME) { launchSingleTop = true }
+                    navController.navigateTopLevel(AppRoute.HOME)
                 },
                 onNavigateUpdateToken = {
                     navController.navigate(AppRoute.UPDATE_TOKEN) { launchSingleTop = true }
@@ -305,5 +302,12 @@ fun AppNavHost(
                 },
             )
         }
+    }
+}
+
+private fun NavHostController.navigateTopLevel(route: String) {
+    navigate(route) {
+        popUpTo(route) { inclusive = false }
+        launchSingleTop = true
     }
 }

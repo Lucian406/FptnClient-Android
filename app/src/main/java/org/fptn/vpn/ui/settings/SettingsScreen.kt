@@ -30,12 +30,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
@@ -106,6 +110,29 @@ fun SettingsScreen(
     var sponsorsExpanded by remember { mutableStateOf(false) }
     var showBatteryOptimizationDialog by remember { mutableStateOf(false) }
     var showBackgroundDataDialog by remember { mutableStateOf(false) }
+    val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    var pendingRowRestore by rememberSaveable { mutableStateOf<String?>(null) }
+    var resumeTick by remember { mutableStateOf(0) }
+
+    fun rowRequester(key: String): FocusRequester = rowFocusRequesters.getOrPut(key) { FocusRequester() }
+
+    fun openChild(key: String, navigate: () -> Unit) {
+        if (isTv) pendingRowRestore = key
+        navigate()
+    }
+
+    LaunchedEffect(resumeTick) {
+        if (!isTv) return@LaunchedEffect
+        val key = pendingRowRestore ?: return@LaunchedEffect
+        val requester = rowFocusRequesters[key] ?: return@LaunchedEffect
+        repeat(3) {
+            withFrameNanos { }
+            if (runCatching { requester.requestFocus() }.isSuccess) {
+                pendingRowRestore = null
+                return@LaunchedEffect
+            }
+        }
+    }
 
     var batteryOptimizationGranted by remember { mutableStateOf(PermissionsUtils.checkBatteryOptimizations(context)) }
     var backgroundDataGranted by remember { mutableStateOf(PermissionsUtils.checkBackgroundDataTransferRestrictions(context)) }
@@ -134,6 +161,7 @@ fun SettingsScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 batteryOptimizationGranted = PermissionsUtils.checkBatteryOptimizations(context)
                 backgroundDataGranted = PermissionsUtils.checkBackgroundDataTransferRestrictions(context)
+                resumeTick++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -185,13 +213,15 @@ fun SettingsScreen(
                 icon = R.drawable.ic_baseline_key_24,
                 title = stringResource(R.string.token_management_title),
                 description = stringResource(R.string.token_management_description),
-                onClick = onNavigateTokenManagement,
+                onClick = { openChild("token_management", onNavigateTokenManagement) },
+                requester = rowRequester("token_management"),
             )
 
             SettingsNavRow(
                 icon = R.drawable.ic_baseline_update_24,
                 title = stringResource(R.string.update_token_button),
-                onClick = onNavigateUpdateToken,
+                onClick = { openChild("update_token", onNavigateUpdateToken) },
+                requester = rowRequester("update_token"),
             ) {
                 HtmlLinkText(
                     html = stringResource(R.string.settings_token_info_html),
@@ -205,28 +235,32 @@ fun SettingsScreen(
                 icon = R.drawable.ic_logo_24,
                 title = stringResource(R.string.bypass_methods_title),
                 description = stringResource(R.string.bypass_methods_info),
-                onClick = onNavigateBypassMethods,
+                onClick = { openChild("bypass", onNavigateBypassMethods) },
+                requester = rowRequester("bypass"),
             )
 
             SettingsNavRow(
                 icon = R.drawable.ic_routing_settings_24,
                 title = stringResource(R.string.routing_settings_title),
                 description = stringResource(R.string.routing_settings_info),
-                onClick = onNavigateRoutingSettings,
+                onClick = { openChild("routing", onNavigateRoutingSettings) },
+                requester = rowRequester("routing"),
             )
 
             SettingsNavRow(
                 icon = R.drawable.ic_per_app_vpn_mode,
                 title = stringResource(R.string.per_app_vpn_settings_title),
                 description = stringResource(R.string.per_app_vpn_mode_info),
-                onClick = onNavigatePerAppVpnMode,
+                onClick = { openChild("per_app", onNavigatePerAppVpnMode) },
+                requester = rowRequester("per_app"),
             )
 
             SettingsNavRow(
                 icon = R.drawable.ic_experimental_features_24,
                 title = stringResource(R.string.experimental_features_label),
                 description = stringResource(R.string.experimental_features_info),
-                onClick = onNavigateExperimentalSettings,
+                onClick = { openChild("experimental", onNavigateExperimentalSettings) },
+                requester = rowRequester("experimental"),
             )
 
             SettingsNavRow(
@@ -237,6 +271,7 @@ fun SettingsScreen(
                     stringResource(language.labelRes),
                 ),
                 onClick = { showLanguageDialog = true },
+                requester = rowRequester("language"),
             )
 
             SettingsNavRow(
@@ -246,7 +281,8 @@ fun SettingsScreen(
                     R.string.theme_settings_description,
                     selectedTheme.displayName(),
                 ),
-                onClick = onNavigateThemes,
+                onClick = { openChild("theme", onNavigateThemes) },
+                requester = rowRequester("theme"),
             )
 
             if (!isTv) {
@@ -289,7 +325,8 @@ fun SettingsScreen(
                 icon = R.drawable.ic_baseline_note_24,
                 title = stringResource(R.string.logs),
                 description = stringResource(R.string.view_and_copy_application_logs),
-                onClick = onNavigateLogs,
+                onClick = { openChild("logs", onNavigateLogs) },
+                requester = rowRequester("logs"),
             ) {
                 Text(
                     text = stringResource(R.string.clear_logs_button),
@@ -309,7 +346,8 @@ fun SettingsScreen(
                 icon = R.drawable.cloud_back_up_24,
                 title = stringResource(R.string.backups_title),
                 description = stringResource(R.string.backups_info),
-                onClick = onNavigateBackup,
+                onClick = { openChild("backup", onNavigateBackup) },
+                requester = rowRequester("backup"),
             )
 
             SettingsCard {
@@ -347,6 +385,7 @@ fun SettingsScreen(
                 icon = R.drawable.ic_baseline_logout_24,
                 title = stringResource(R.string.logout_button),
                 onClick = { showLogoutConfirm = true },
+                requester = rowRequester("logout"),
             )
         }
 
@@ -582,6 +621,7 @@ private fun SettingsNavRow(
     title: String,
     description: String? = null,
     onClick: () -> Unit,
+    requester: FocusRequester? = null,
     content: @Composable (() -> Unit)? = null,
 ) {
     Column(
@@ -593,7 +633,7 @@ private fun SettingsNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .tvFocusHighlight(cornerRadius = 12.dp)
+                .tvFocusHighlight(cornerRadius = 12.dp, requester = requester)
                 .clickable(onClick = onClick)
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -186,6 +186,11 @@ public class NetworkUtils {
         if (networks == null) {
             return null;
         }
+        NetworkCapabilities transportMatchedValidated = null;
+        NetworkCapabilities transportMatched = null;
+        NetworkCapabilities validatedNonMetered = null;
+        NetworkCapabilities validated = null;
+        NetworkCapabilities nonMetered = null;
         NetworkCapabilities fallback = null;
         for (Network network : networks) {
             NetworkCapabilities capabilities = connectivityManager.getNetworkCapabilities(network);
@@ -194,14 +199,73 @@ public class NetworkUtils {
                     || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
                 continue;
             }
-            if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                return capabilities;
-            }
+            boolean isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            boolean isNotMetered = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
             if (fallback == null) {
                 fallback = capabilities;
             }
+            if (isValidated && validated == null) {
+                validated = capabilities;
+            }
+            if (isValidated && isNotMetered && validatedNonMetered == null) {
+                validatedNonMetered = capabilities;
+            }
+            if (!isValidated && isNotMetered && nonMetered == null) {
+                nonMetered = capabilities;
+            }
+            if (sharesNonVpnTransport(activeCapabilities, capabilities)) {
+                if (isValidated) {
+                    if (transportMatchedValidated == null
+                            || (isNotMetered && !transportMatchedValidated.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))) {
+                        transportMatchedValidated = capabilities;
+                    }
+                } else if (transportMatched == null) {
+                    transportMatched = capabilities;
+                }
+            }
+        }
+        // While the VPN is up, Android mirrors the underlying transport(s) onto the VPN network's
+        // capabilities on modern releases. Match that transport first: getAllNetworks() order is
+        // not guaranteed, so returning the first validated network could keep reporting mobile
+        // data after the VPN moved to Wi-Fi (or vice versa) and hide a network-type change from
+        // the kill-switch / reconnect-on-change logic.
+        if (transportMatchedValidated != null) {
+            return transportMatchedValidated;
+        }
+        if (transportMatched != null) {
+            return transportMatched;
+        }
+        if (validatedNonMetered != null) {
+            return validatedNonMetered;
+        }
+        if (validated != null) {
+            return validated;
+        }
+        if (nonMetered != null) {
+            return nonMetered;
         }
         return fallback;
+    }
+
+    private static boolean sharesNonVpnTransport(NetworkCapabilities vpnCapabilities, NetworkCapabilities capabilities) {
+        if (matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_WIFI)) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                && matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_SATELLITE)) return true;
+        if (matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_CELLULAR)) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_USB)) return true;
+        if (matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_ETHERNET)) return true;
+        if (matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_BLUETOOTH)) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+                && matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_LOWPAN)) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_WIFI_AWARE)) return true;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                && matchesTransport(vpnCapabilities, capabilities, NetworkCapabilities.TRANSPORT_THREAD);
+    }
+
+    private static boolean matchesTransport(NetworkCapabilities first, NetworkCapabilities second, int transportType) {
+        return hasTransport(first, transportType) && hasTransport(second, transportType);
     }
 
 }
