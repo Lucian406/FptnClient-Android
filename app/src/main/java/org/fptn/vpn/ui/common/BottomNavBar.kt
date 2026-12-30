@@ -76,6 +76,7 @@ fun BottomNavBar(
     val shareTitle = stringResource(R.string.menu_share)
     val layoutDirection = LocalLayoutDirection.current
     val colors = LocalThemeColors.current
+    val focusHighlightEnabled = FocusHighlightGate.enabled
     val selectedColor = colors.accent.toArgb()
     val unselectedColor = colors.textSecondary.toArgb()
     val backgroundColor = colors.background.toArgb()
@@ -120,7 +121,7 @@ fun BottomNavBar(
             view.itemTextColor = tintStates
             view.setItemActiveIndicatorColor(ColorStateList.valueOf(indicatorColor))
             view.itemRippleColor = null
-            view.itemBackground = bottomNavFocusBackground(view, colors)
+            view.itemBackground = bottomNavFocusBackground(view, colors, focusHighlightEnabled)
             view.layoutDirection = if (layoutDirection == LayoutDirection.Rtl) {
                 View.LAYOUT_DIRECTION_RTL
             } else {
@@ -214,7 +215,7 @@ fun BottomNavBar(
     )
 }
 
-private fun bottomNavFocusBackground(view: View, colors: ThemeColors): Drawable {
+private fun bottomNavFocusBackground(view: View, colors: ThemeColors, focusHighlightEnabled: Boolean): Drawable {
     val density = view.resources.displayMetrics.density
     val corner = 16f * density
     val stroke = 2f * density
@@ -252,9 +253,16 @@ private fun bottomNavFocusBackground(view: View, colors: ThemeColors): Drawable 
             setLayerInset(1, inset.toInt(), inset.toInt(), inset.toInt(), inset.toInt())
         }
     }
+    val pressedDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = corner
+        setColor(colors.textPrimary.copy(alpha = 0.12f).toArgb())
+    }
     return StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), stateDrawable(0.35f))
-        addState(intArrayOf(android.R.attr.state_pressed), stateDrawable(0.5f))
+        if (focusHighlightEnabled) {
+            addState(intArrayOf(android.R.attr.state_focused), stateDrawable(0.35f))
+        }
+        addState(intArrayOf(android.R.attr.state_pressed), pressedDrawable)
         addState(StateSet.WILD_CARD, ColorDrawable(android.graphics.Color.TRANSPARENT))
     }
 }
