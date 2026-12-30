@@ -237,6 +237,10 @@ public class FptnService extends VpnService {
     private final Object disconnectLock = new Object();
     private final Object connectionLock = new Object();
     private long connectionEpoch = 0;
+    // True from ACTION_CONNECT (or a system restart) until disconnect begins. Prevents a
+    // network callback / delayed retry racing with disconnect from starting a new session
+    // after the user already stopped the VPN.
+    private volatile boolean connectionRequested = false;
     private PowerManager.WakeLock wakeLock;
 
     private Observer<FptnServiceState> serviceStateObserver;
@@ -322,7 +326,7 @@ public class FptnService extends VpnService {
             return;
         }
         if (Objects.equals(exception.errorCode, ErrorCode.FALLBACK_TO_ALL_SERVERS)) {
-            submittedConnectionAttempt = executorService.submit(this::handleFallbackToAllServers);
+            submitFallbackAttempt(currentConnectionEpoch());
             return;
         }
         if (restoringSession && Objects.equals(exception.errorCode, ErrorCode.CONNECT_TO_SERVER_ERROR)) {
@@ -367,7 +371,7 @@ public class FptnService extends VpnService {
                 XLog.tag(TAG).i("Reconnect: server %d exhausted after %d attempts — scanning for a working server",
                         failedServerId, attempt);
                 setActiveConnection(null);
-                submittedConnectionAttempt = executorService.submit(this::handleFallbackToAllServers);
+                submitFallbackAttempt(currentConnectionEpoch());
                 return;
             }
             // Server-change disabled (or Auto server): honour the reconnect-attempts budget and stop.
@@ -658,6 +662,10 @@ public class FptnService extends VpnService {
             // Fresh process: the episode budget field is still 0 — fund the recovery episode,
             // otherwise the first escalation to a scan sees an exhausted budget and dies.
             remainingFallbackBudget.set(SharedPrefUtils.getReconnectAttemptsCount(this));
+            beginConnectionFlow();
+            if (SharedPrefUtils.getKillSwitchEnabled(this)) {
+                raiseBlockingTun();
+            }
             startConnectionAttempt(SELECTED_SERVER_ID_AUTO);
             return START_NOT_STICKY;
         }
@@ -681,6 +689,7 @@ public class FptnService extends VpnService {
             }
             sessionEstablished = false;
             coldConnectAttempt = true;
+            beginConnectionFlow();
             if (intent.getBooleanExtra(EXTRA_START_ON_BOOT, false)) {
                 // Boot auto-start runs while Android is still switching between mobile and Wi-Fi.
                 // Use the restore-retry policy so an early failure waits/retries instead of giving up.
@@ -699,6 +708,12 @@ public class FptnService extends VpnService {
             //
             // onStartCommand runs on the main thread, but AppDatabase does not allow main-thread
             // queries — bounce off a worker with a strict timeout.
+            // Raise the blocking TUN before any DB work/notification: with kill-switch enabled
+            // other apps must not have a direct-traffic window while the session is being set up.
+            if (SharedPrefUtils.getKillSwitchEnabled(this)) {
+                raiseBlockingTun();
+            }
+
             boolean earlySessionEstablished = false;
             FutureTask<Boolean> earlyCheck = new FutureTask<>(() ->
                     appDatabase.serverDAO().getCountSync() > 0 && appDatabase.tokenDAO().getCount() > 0);
@@ -919,6 +934,16 @@ public class FptnService extends VpnService {
     }
 
     public void enterWaitingForNetwork(int serverId) {
+        synchronized (disconnectLock) {
+            if (!connectionRequested) {
+                XLog.tag(TAG).i("Ignoring WAITING_FOR_NETWORK — connection flow already ended");
+                return;
+            }
+            enterWaitingForNetworkLocked(serverId);
+        }
+    }
+
+    private void enterWaitingForNetworkLocked(int serverId) {
         XLog.tag(TAG).i("Network offline — entering WAITING_FOR_NETWORK [pendingServerId=%d]", serverId);
         restoringSession = true;
         // A link that is up but unvalidated (dead uplink / captive portal) parks here too, and
@@ -1001,6 +1026,9 @@ public class FptnService extends VpnService {
     // Resume a pending connection attempt once — guarded so the validated-now path and the
     // grace-period timeout can't both fire.
     private void proceedFromWait() {
+        if (!connectionRequested) {
+            return;
+        }
         if (!waitProceeded.compareAndSet(false, true)) {
             return;
         }
@@ -1032,7 +1060,7 @@ public class FptnService extends VpnService {
 
         XLog.tag(TAG).i("Restore: retrying server %d in %ds [attempt %d]", failedServerId, delaySeconds, attempt);
         restoreHandler.postDelayed(() -> {
-            if (restoringSession) {
+            if (restoringSession && connectionRequested) {
                 startConnectionAttempt(failedServerId);
             }
         }, delaySeconds * 1000L);
@@ -1049,127 +1077,172 @@ public class FptnService extends VpnService {
         }
     }
 
+    private void beginConnectionFlow() {
+        synchronized (connectionLock) {
+            connectionRequested = true;
+        }
+    }
+
+    private boolean isAttemptCurrent(long attemptEpoch) {
+        synchronized (connectionLock) {
+            return connectionRequested && attemptEpoch == connectionEpoch;
+        }
+    }
+
+    private long currentConnectionEpoch() {
+        synchronized (connectionLock) {
+            return connectionEpoch;
+        }
+    }
+
+    private void submitFallbackAttempt(long attemptEpoch) {
+        synchronized (connectionLock) {
+            if (!connectionRequested || attemptEpoch != connectionEpoch) {
+                XLog.tag(TAG).i("Discarding fallback scan — connection flow ended");
+                return;
+            }
+            submittedConnectionAttempt = executorService.submit(() -> handleFallbackToAllServers(attemptEpoch));
+        }
+    }
+
     private void startConnectionAttempt(int initialServerId) {
-        submittedConnectionAttempt = executorService.submit(() -> {
-            try {
-                // Security gate: refuse to enter CONNECTING when there are no servers in the DB.
-                // This can happen when the user starts the VPN (e.g. from the Quick Settings tile)
-                // before signing in, or right after a logout that cleared the server table. Without
-                // this guard we would post the "Selecting the best server..." foreground notification,
-                // flip the static ConnectionState to CONNECTING, and let AppNavHost auto-route into
-                // Home — exposing the UI to an unauthenticated user.
-                int serverCount = appDatabase.serverDAO().getCountSync();
-                int tokenCount = appDatabase.tokenDAO().getCount();
-                if (serverCount == 0 || tokenCount == 0) {
-                    XLog.tag(TAG).w("Refusing to start connection — session not established (servers=%d, tokens=%d)",
-                            serverCount, tokenCount);
-                    // SERVER_LIST_NULL_OR_EMPTY is in the "offer refresh token" set, so the
-                    // user will be routed to the Update Token / Telegram bot flow rather than
-                    // seeing a generic error.
-                    disconnect(new PVNClientException(ErrorCode.SERVER_LIST_NULL_OR_EMPTY));
+        final long attemptEpoch;
+        synchronized (connectionLock) {
+            if (!connectionRequested) {
+                XLog.tag(TAG).i("Ignoring connection attempt — connection flow already ended");
+                return;
+            }
+            attemptEpoch = connectionEpoch;
+            submittedConnectionAttempt = executorService.submit(() -> {
+                if (!isAttemptCurrent(attemptEpoch)) {
                     return;
                 }
+                try {
+                    // Security gate: refuse to enter CONNECTING when there are no servers in the DB.
+                    // This can happen when the user starts the VPN (e.g. from the Quick Settings tile)
+                    // before signing in, or right after a logout that cleared the server table. Without
+                    // this guard we would post the "Selecting the best server..." foreground notification,
+                    // flip the static ConnectionState to CONNECTING, and let AppNavHost auto-route into
+                    // Home — exposing the UI to an unauthenticated user.
+                    int serverCount = appDatabase.serverDAO().getCountSync();
+                    int tokenCount = appDatabase.tokenDAO().getCount();
+                    if (!isAttemptCurrent(attemptEpoch)) {
+                        return;
+                    }
+                    if (serverCount == 0 || tokenCount == 0) {
+                        XLog.tag(TAG).w("Refusing to start connection — session not established (servers=%d, tokens=%d)",
+                                serverCount, tokenCount);
+                        // SERVER_LIST_NULL_OR_EMPTY is in the "offer refresh token" set, so the
+                        // user will be routed to the Update Token / Telegram bot flow rather than
+                        // seeing a generic error.
+                        disconnect(new PVNClientException(ErrorCode.SERVER_LIST_NULL_OR_EMPTY));
+                        return;
+                    }
 
-                setConnectionState(ConnectionState.CONNECTING, null);
+                    setConnectionState(ConnectionState.CONNECTING, null);
 
-                NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                notificationManager.cancel(Constants.ERROR_CONNECTED_NOTIFICATION_ID);
-                SharedPrefUtils.clearLastErrorNotificationDescriptor(this);
-                lastErrorNotificationText = null;
+                    NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    notificationManager.cancel(Constants.ERROR_CONNECTED_NOTIFICATION_ID);
+                    SharedPrefUtils.clearLastErrorNotificationDescriptor(this);
+                    lastErrorNotificationText = null;
 
-                String sniHostname = SharedPrefUtils.getSniHostname(getApplicationContext());
-                BypassCensorshipMethod bypassCensorshipMethod = SharedPrefUtils.getBypassCensorshipMethod(this);
+                    String sniHostname = SharedPrefUtils.getSniHostname(getApplicationContext());
+                    BypassCensorshipMethod bypassCensorshipMethod = SharedPrefUtils.getBypassCensorshipMethod(this);
 
-                SniSpoofingMode sniSpoofingMode = null;
-                if (bypassCensorshipMethod == BypassCensorshipMethod.SNI_REALITY) {
-                    sniSpoofingMode = SharedPrefUtils.getSniSpoofingMode(this);
-                }
+                    SniSpoofingMode sniSpoofingMode = null;
+                    if (bypassCensorshipMethod == BypassCensorshipMethod.SNI_REALITY) {
+                        sniSpoofingMode = SharedPrefUtils.getSniSpoofingMode(this);
+                    }
 
-                int serverId = initialServerId;
-                if (serverId == START_FROM_TILE_AUTO) {
-                    XLog.tag(TAG).i("Connect requested from Quick Settings tile");
-                    if (SharedPrefUtils.getResetSelectedServerEnabled(this)) {
-                        serverId = SELECTED_SERVER_ID_AUTO;
-                    } else {
-                        ServerEntity server = getSelectedServer();
-                        if (server != null) {
-                            XLog.tag(TAG).i("Resuming previously selected server [id=%d, name=%s]", server.getId(), server.getName());
-                            serverId = server.getId();
+                    int serverId = initialServerId;
+                    if (serverId == START_FROM_TILE_AUTO) {
+                        XLog.tag(TAG).i("Connect requested from Quick Settings tile");
+                        if (SharedPrefUtils.getResetSelectedServerEnabled(this)) {
+                            serverId = SELECTED_SERVER_ID_AUTO;
                         } else {
-                            XLog.tag(TAG).i("No previously selected server — using auto-select");
+                            ServerEntity server = getSelectedServer();
+                            if (server != null) {
+                                XLog.tag(TAG).i("Resuming previously selected server [id=%d, name=%s]", server.getId(), server.getName());
+                                serverId = server.getId();
+                            } else {
+                                XLog.tag(TAG).i("No previously selected server — using auto-select");
+                                serverId = SELECTED_SERVER_ID_AUTO;
+                            }
+                        }
+                    }
+
+                    ServerEntity selectedServer = null;
+                    if (serverId != SELECTED_SERVER_ID_AUTO) {
+                        selectedServer = appDatabase.serverDAO().getById(serverId);
+                        if (selectedServer == null) {
+                            XLog.tag(TAG).w("Server [id=%d] no longer exists — falling back to auto-select", serverId);
                             serverId = SELECTED_SERVER_ID_AUTO;
                         }
                     }
-                }
 
-                ServerEntity selectedServer = null;
-                if (serverId != SELECTED_SERVER_ID_AUTO) {
-                    selectedServer = appDatabase.serverDAO().getById(serverId);
-                    if (selectedServer == null) {
-                        XLog.tag(TAG).w("Server [id=%d] no longer exists — falling back to auto-select", serverId);
-                        serverId = SELECTED_SERVER_ID_AUTO;
-                    }
-                }
-
-                if (serverId == SELECTED_SERVER_ID_AUTO) {
-                    try {
-                        XLog.tag(TAG).i("Auto-selecting fastest server via login");
-                        updateNotificationWithMessage(text(R.string.connecting_auto), EMPTY_TEXT);
-                        List<ServerEntity> serverEntities = appDatabase.serverDAO().getVisibleServerList(false);
-                        if (SharedPrefUtils.getAutoFavoritesEnabled(this)) {
-                            // Auto-favorites: restrict the login-test pool to starred servers. With no
-                            // stars added the restriction cannot be honored — fail with a clear error
-                            // instead of silently connecting outside the favorites (the fallback scan
-                            // disconnects the same way). A non-empty pool failing the login test stays
-                            // terminal — no retry over all servers (reconnect recovery is untouched).
-                            List<ServerEntity> favoriteServers = appDatabase.serverDAO().getFavoriteVisibleServers();
-                            if (favoriteServers.isEmpty()) {
-                                throw new PVNClientException(ErrorCode.NO_FAVORITE_SERVERS);
+                    if (serverId == SELECTED_SERVER_ID_AUTO) {
+                        try {
+                            XLog.tag(TAG).i("Auto-selecting fastest server via login");
+                            updateNotificationWithMessage(text(R.string.connecting_auto), EMPTY_TEXT);
+                            List<ServerEntity> serverEntities = appDatabase.serverDAO().getVisibleServerList(false);
+                            if (SharedPrefUtils.getAutoFavoritesEnabled(this)) {
+                                // Auto-favorites: restrict the login-test pool to starred servers. With no
+                                // stars added the restriction cannot be honored — fail with a clear error
+                                // instead of silently connecting outside the favorites (the fallback scan
+                                // disconnects the same way). A non-empty pool failing the login test stays
+                                // terminal — no retry over all servers (reconnect recovery is untouched).
+                                List<ServerEntity> favoriteServers = appDatabase.serverDAO().getFavoriteVisibleServers();
+                                if (favoriteServers.isEmpty()) {
+                                    throw new PVNClientException(ErrorCode.NO_FAVORITE_SERVERS);
+                                }
+                                serverEntities = favoriteServers;
                             }
-                            serverEntities = favoriteServers;
-                        }
-                        SpeedTestResult loginResult = SpeedTestUtils.findServerByLogin(serverEntities, sniHostname, bypassCensorshipMethod, sniSpoofingMode);
-                        if (loginResult == null || Thread.currentThread().isInterrupted()) {
-                            return;
-                        }
-                        ServerEntity server = loginResult.getServerEntity();
-                        if (server == null) {
-                            return;
-                        }
-                        XLog.tag(TAG).i("Auto-selected server [id=%d, name=%s]", server.getId(), server.getName());
-                        setSelectedServer(server.getId());
-                        connect(server, sniHostname, loginResult.getAccessToken());
-                    } catch (PVNClientException e) {
-                        // During a reconnect episode a failed scan is not terminal: the network may
-                        // have just come back and not be usable yet. Keep recovering — only a cold
-                        // user-initiated connect is allowed to fail hard.
-                        if (restoringSession) {
-                            XLog.tag(TAG).w("Auto-select failed during reconnect: %s — continuing recovery", e.getMessage());
-                            if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
-                                enterWaitingForNetwork(SELECTED_SERVER_ID_AUTO);
-                            } else {
-                                submittedConnectionAttempt = executorService.submit(this::handleFallbackToAllServers);
+                            SpeedTestResult loginResult = SpeedTestUtils.findServerByLogin(serverEntities, sniHostname, bypassCensorshipMethod, sniSpoofingMode);
+                            if (loginResult == null || Thread.currentThread().isInterrupted() || !isAttemptCurrent(attemptEpoch)) {
+                                return;
                             }
-                            return;
+                            ServerEntity server = loginResult.getServerEntity();
+                            if (server == null) {
+                                return;
+                            }
+                            XLog.tag(TAG).i("Auto-selected server [id=%d, name=%s]", server.getId(), server.getName());
+                            setSelectedServer(server.getId());
+                            connect(server, sniHostname, loginResult.getAccessToken(), attemptEpoch);
+                        } catch (PVNClientException e) {
+                            if (!isAttemptCurrent(attemptEpoch)) {
+                                return;
+                            }
+                            // During a reconnect episode a failed scan is not terminal: the network may
+                            // have just come back and not be usable yet. Keep recovering — only a cold
+                            // user-initiated connect is allowed to fail hard.
+                            if (restoringSession) {
+                                XLog.tag(TAG).w("Auto-select failed during reconnect: %s — continuing recovery", e.getMessage());
+                                if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
+                                    enterWaitingForNetwork(SELECTED_SERVER_ID_AUTO);
+                                } else {
+                                    submitFallbackAttempt(attemptEpoch);
+                                }
+                                return;
+                            }
+                            XLog.tag(TAG).e("Auto-select failed — all servers unreachable: %s", e.getMessage());
+                            disconnect(e);
                         }
-                        XLog.tag(TAG).e("Auto-select failed — all servers unreachable: %s", e.getMessage());
-                        disconnect(e);
+                    } else {
+                        XLog.tag(TAG).i("Connecting to server [id=%d]", serverId);
+                        setSelectedServer(serverId);
+                        connect(selectedServer, sniHostname, null, attemptEpoch);
                     }
-                } else {
-                    XLog.tag(TAG).i("Connecting to server [id=%d]", serverId);
-                    setSelectedServer(serverId);
-                    connect(selectedServer, sniHostname, null);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException | RuntimeException | UnknownHostException e) {
+                    if (Thread.currentThread().isInterrupted() || !isAttemptCurrent(attemptEpoch)) {
+                        return;
+                    }
+                    XLog.tag(TAG).e("Unexpected error during connect setup: %s", e.getMessage());
+                    disconnect(new PVNClientException(e.getMessage()));
                 }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (ExecutionException | RuntimeException | UnknownHostException e) {
-                if (Thread.currentThread().isInterrupted()) {
-                    return;
-                }
-                XLog.tag(TAG).e("Unexpected error during connect setup: %s", e.getMessage());
-                disconnect(new PVNClientException(e.getMessage()));
-            }
-        });
+            });
+        }
     }
 
     private void switchState(ConnectionState connectionState, int reconnectCount) {
@@ -1246,7 +1319,7 @@ public class FptnService extends VpnService {
                 .build());
     }
 
-    private void connect(ServerEntity serverEntity, String sniHostname, String preFetchedToken) throws UnknownHostException {
+    private void connect(ServerEntity serverEntity, String sniHostname, String preFetchedToken, long attemptEpoch) throws UnknownHostException {
         // A cold connect opens a new episode with the full configured budget. During a restore
         // episode the remaining budget carries over, so the configured attempts count is honoured
         // across same-server retries, scans and handoffs. <= 0 means uninitialised (fresh process
@@ -1258,10 +1331,10 @@ public class FptnService extends VpnService {
         boolean autoFallbackEnabled = SharedPrefUtils.getAutoFallbackEnabled(this);
         int fallbackThreshold = (autoFallbackEnabled && !serverEntity.IsAuto())
                 ? Math.min(SharedPrefUtils.getAutoFallbackThreshold(this), budget) : 0;
-        connectInternal(serverEntity, sniHostname, preFetchedToken, budget, fallbackThreshold);
+        connectInternal(serverEntity, sniHostname, preFetchedToken, budget, fallbackThreshold, attemptEpoch);
     }
 
-    private void connectWithRemainingAttempts(ServerEntity serverEntity, String sniHostname, String preFetchedToken) throws UnknownHostException {
+    private void connectWithRemainingAttempts(ServerEntity serverEntity, String sniHostname, String preFetchedToken, long attemptEpoch) throws UnknownHostException {
         // Handoff after a scan: continue the episode on the REMAINING budget. Resetting it here
         // (the old behaviour) made the drop→scan→handoff cycle unbounded for finite attempt
         // counts — the budget refilled to max on every handoff.
@@ -1269,14 +1342,15 @@ public class FptnService extends VpnService {
         boolean autoFallbackEnabled = SharedPrefUtils.getAutoFallbackEnabled(this);
         int fallbackThreshold = (autoFallbackEnabled && !serverEntity.IsAuto())
                 ? Math.min(SharedPrefUtils.getAutoFallbackThreshold(this), budget) : 0;
-        connectInternal(serverEntity, sniHostname, preFetchedToken, budget, fallbackThreshold);
+        connectInternal(serverEntity, sniHostname, preFetchedToken, budget, fallbackThreshold, attemptEpoch);
     }
 
-    private void connectInternal(ServerEntity serverEntity, String sniHostname, String preFetchedToken, int maxReconnectCount, int fallbackThreshold) throws UnknownHostException {
-        final long epoch;
-        synchronized (connectionLock) {
-            epoch = connectionEpoch;
+    private void connectInternal(ServerEntity serverEntity, String sniHostname, String preFetchedToken, int maxReconnectCount, int fallbackThreshold, long attemptEpoch) throws UnknownHostException {
+        if (!isAttemptCurrent(attemptEpoch)) {
+            XLog.tag(TAG).i("Connection attempt canceled before setup — discarding");
+            return;
         }
+        final long epoch = attemptEpoch;
         XLog.tag(TAG).i("Connecting to [%s] at %s:%d via sni=[%s]",
                 serverEntity.getServerInfo(), serverEntity.getHost(), serverEntity.getPort(), sniHostname);
         updateNotificationWithMessage(context -> context.getString(R.string.connecting_to) + serverEntity.getServerInfo(), EMPTY_TEXT);
@@ -1422,7 +1496,7 @@ public class FptnService extends VpnService {
         connection.setConfigureVpnIntent(launchMainActivityPendingIntent);
         boolean canceled;
         synchronized (connectionLock) {
-            canceled = Thread.currentThread().isInterrupted() || epoch != connectionEpoch;
+            canceled = Thread.currentThread().isInterrupted() || !connectionRequested || epoch != connectionEpoch;
             if (!canceled) {
                 setActiveConnection(connection);
                 connection.start();
@@ -1446,7 +1520,10 @@ public class FptnService extends VpnService {
         }
     }
 
-    private void handleFallbackToAllServers() {
+    private void handleFallbackToAllServers(long attemptEpoch) {
+        if (!isAttemptCurrent(attemptEpoch)) {
+            return;
+        }
         XLog.tag(TAG).i("Fallback: initiating all-server scan after repeated failures");
         try {
             String lastServerInfo = getActionConnectServerInfo();
@@ -1470,7 +1547,7 @@ public class FptnService extends VpnService {
             }
 
             int maxReconnectCount = SharedPrefUtils.getReconnectAttemptsCount(this);
-            while (!Thread.currentThread().isInterrupted()) {
+            while (!Thread.currentThread().isInterrupted() && isAttemptCurrent(attemptEpoch)) {
                 // Offline, or the link is up but unvalidated (dead uplink / captive portal):
                 // scanning every server each second is pointless and drains the battery (inviting
                 // an OEM process kill). Park in WAITING_FOR_NETWORK and resume via the network
@@ -1507,13 +1584,15 @@ public class FptnService extends VpnService {
                 }
                 try {
                     SpeedTestResult loginResult = SpeedTestUtils.findServerByLogin(serverEntities, sniHostname, bypassCensorshipMethod, sniSpoofingMode);
-                    if (loginResult == null || Thread.currentThread().isInterrupted()) {
+                    if (loginResult == null || Thread.currentThread().isInterrupted() || !isAttemptCurrent(attemptEpoch)) {
                         return;
                     }
                     ServerEntity server = loginResult.getServerEntity();
                     if (server == null) {
                         XLog.tag(TAG).e("Fallback: all-server scan found no reachable server");
-                        disconnect(new PVNClientException(ErrorCode.ALL_SERVERS_UNREACHABLE));
+                        if (isAttemptCurrent(attemptEpoch)) {
+                            disconnect(new PVNClientException(ErrorCode.ALL_SERVERS_UNREACHABLE));
+                        }
                         return;
                     }
                     XLog.tag(TAG).i("Fallback: selected [id=%d, name=%s] with %d scan budget remaining",
@@ -1526,9 +1605,12 @@ public class FptnService extends VpnService {
                     // with unlimited reconnect attempts configured.
                     restoringSession = true;
                     restoreRetryCount.set(0);
-                    connectWithRemainingAttempts(server, sniHostname, loginResult.getAccessToken());
+                    connectWithRemainingAttempts(server, sniHostname, loginResult.getAccessToken(), attemptEpoch);
                     return;
                 } catch (PVNClientException scanException) {
+                    if (!isAttemptCurrent(attemptEpoch)) {
+                        return;
+                    }
                     int remaining = remainingFallbackBudget.addAndGet(-1);
                     XLog.tag(TAG).e("Fallback: scan failed [%s], remaining budget=%d — retrying after %ds",
                             scanException.getMessage(), remaining, delayBetweenAttempts);
@@ -1543,6 +1625,9 @@ public class FptnService extends VpnService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | RuntimeException | UnknownHostException e) {
+            if (!isAttemptCurrent(attemptEpoch)) {
+                return;
+            }
             XLog.tag(TAG).e("Fallback: unexpected error: %s", e.getMessage());
             disconnect(new PVNClientException(e.getMessage()));
         }
@@ -1605,7 +1690,9 @@ public class FptnService extends VpnService {
     }
 
     private synchronized void raiseBlockingTun() {
-        if (!sessionEstablished) {
+        if (blockingTun != null && blockingTun.getFileDescriptor().valid()) {
+            // Already blocking. Re-establishing would replace the VPN interface and create a
+            // short no-VPN window on Android, so keep the existing blocking TUN.
             return;
         }
         ParcelFileDescriptor previous = blockingTun;
@@ -1613,6 +1700,10 @@ public class FptnService extends VpnService {
         builder.setConfigureIntent(launchMainActivityPendingIntent);
         builder.addAddress(TUN_ADDRESS.getIpV4Address(), IP_V4_PREFIX_LENGTH);
         builder.addAddress(TUN_ADDRESS.getIpV6Address(), IP_V6_PREFIX_LENGTH);
+        // Unreachable DNS servers inside the blocking TUN: without them the system resolver
+        // falls back to the underlying network's DNS and leaks queries while traffic is blocked.
+        builder.addDnsServer("10.10.0.2");
+        builder.addDnsServer("fd00::2");
         builder.addRoute(ALL_SUBNET.getIpV4Address(), ALL_SUBNET.getV4prefix());
         builder.addRoute(ALL_SUBNET.getIpV6Address(), ALL_SUBNET.getV6prefix());
         try {
@@ -1637,6 +1728,12 @@ public class FptnService extends VpnService {
         } else {
             XLog.tag(TAG).i("Blocking TUN raised [fd=%s]", blockingTun);
         }
+    }
+
+    synchronized void onBlockingTunReplacedByRealTun() {
+        // The real VPN interface has just replaced the blocking one. Drop the stale fd now so
+        // that a later kill-switch trigger does not mistake it for an active blocking TUN.
+        closeBlockingTun();
     }
 
     private synchronized void closeBlockingTun() {
@@ -1686,6 +1783,7 @@ public class FptnService extends VpnService {
     private void disconnectLocked(PVNClientException exception, String disconnectReasonKey) {
         synchronized (connectionLock) {
             connectionEpoch++;
+            connectionRequested = false;
         }
         final boolean hadSession = activeConnection.get() != null
                 || sessionEstablished
@@ -1717,9 +1815,8 @@ public class FptnService extends VpnService {
                 || isNetworkChangeInProgress;
         boolean blockTraffic = involuntary && SharedPrefUtils.getKillSwitchEnabled(this);
         // Explicitly raise the blocking TUN for Kill Switch if needed.
-        // Important: call this BEFORE setActiveConnection, because raiseBlockingTun()
-        // checks sessionEstablished, and setActiveConnection may not invoke it
-        // if activeConnection is already null (e.g., after a failed reconnection).
+        // Must happen before setActiveConnection: activeConnection may already be null
+        // (e.g., a failed auto-select before any connection object was created).
         if (blockTraffic) {
             raiseBlockingTun();
         }

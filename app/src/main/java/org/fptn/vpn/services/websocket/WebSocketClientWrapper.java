@@ -244,7 +244,8 @@ public class WebSocketClientWrapper {
                         XLog.tag(getTag()).i("Access token acquired successfully [attempt=%d]", attempt);
                         return accessToken;
                     } catch (JSONException e) {
-                        XLog.tag(getTag()).e("Failed to parse access token response: %s", e.getMessage());
+                        // Do not log parser messages: they may include a fragment of the token response.
+                        XLog.tag(getTag()).e("Failed to parse access token response [type=%s]", e.getClass().getSimpleName());
                     }
                 } else if (response.code == 401) {
                     XLog.tag(getTag()).e("Authentication rejected by server [code=401, error=%s]", response.errorMessage);

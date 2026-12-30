@@ -10,7 +10,7 @@
   (or replace the root before it expires).
 -->
 <network-security-config>
-    <base-config>
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/isrg_root_x1" />

@@ -112,7 +112,8 @@ public final class TokenUtils {
 
             return new ParsedToken(serviceName, username, password, serverDtoList);
         } catch (Exception e) {
-            XLog.tag(TAG).e("Failed to decode/parse FPTN token: %s", e.getMessage());
+            // Never log the exception message here: decoder/parser errors may echo token bytes.
+            XLog.tag(TAG).e("Failed to decode/parse FPTN token [type=%s]", e.getClass().getSimpleName());
             throw new PVNClientException(ErrorCode.ACCESS_TOKEN_FORMAT_ERROR);
         }
     }

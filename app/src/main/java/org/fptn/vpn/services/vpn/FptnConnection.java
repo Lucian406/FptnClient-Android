@@ -358,6 +358,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             vpnInterface = builder.establish();
             if (vpnInterface != null) {
                 FptnService.onOwnTunEstablished();
+                service.onBlockingTunReplacedByRealTun();
             }
         }
         if (previous != null) {
