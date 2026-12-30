@@ -301,106 +301,6 @@ fun ExperimentalSettingsScreen(
                 modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
             )
 
-            if (!isTv) {
-                ExperimentalCard {
-                    CardTitle(stringResource(R.string.orientation_settings_title))
-                    SwitchRow(
-                        text = stringResource(R.string.allow_landscape_label),
-                        checked = allowLandscape,
-                        onCheckedChange = {
-                            allowLandscape = it
-                            SharedPrefUtils.saveAllowLandscape(context, it)
-                            context.findActivity()?.requestedOrientation = if (it) {
-                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                            } else {
-                                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                            }
-                        },
-                    )
-                }
-            }
-
-            ExperimentalCard {
-                CardTitle(stringResource(R.string.ad_block_title))
-                CardDescription(stringResource(R.string.ad_block_description))
-                if (privateDnsState.available) {
-                    Text(
-                        text = privateDnsState.statusText,
-                        color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
-                    if (privateDnsState.strict) {
-                        Text(
-                            text = stringResource(R.string.private_dns_warning_ad_block),
-                            color = AppTheme.colors.hint,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(bottom = 6.dp),
-                        )
-                    }
-                }
-                SwitchRow(
-                    text = stringResource(R.string.ad_block_enable),
-                    checked = adBlockEnabled,
-                    onCheckedChange = {
-                        adBlockEnabled = it
-                        SharedPrefUtils.saveAdBlockEnabled(context, it)
-                    },
-                )
-            }
-
-            ExperimentalCard {
-                CardTitle(stringResource(R.string.speed_notification_title))
-                SwitchRow(
-                    text = stringResource(R.string.speed_notification_enable),
-                    checked = showSpeedInNotification,
-                    onCheckedChange = {
-                        showSpeedInNotification = it
-                        SharedPrefUtils.saveShowSpeedInNotification(context, it)
-                    },
-                )
-                SwitchRow(
-                    text = stringResource(R.string.traffic_notification_enable),
-                    checked = showTrafficInNotification,
-                    onCheckedChange = {
-                        showTrafficInNotification = it
-                        SharedPrefUtils.saveShowTrafficInNotification(context, it)
-                    },
-                )
-            }
-
-            ExperimentalCard {
-                CardTitle(stringResource(R.string.home_screen_settings_title))
-                SwitchRow(
-                    text = stringResource(R.string.show_traffic_chart_label),
-                    checked = showTrafficChart,
-                    onCheckedChange = {
-                        showTrafficChart = it
-                        SharedPrefUtils.saveShowTrafficChart(context, it)
-                    },
-                )
-                SwitchRow(
-                    text = stringResource(R.string.show_country_flags_label),
-                    checked = CountryFlagsState.showFlags,
-                    onCheckedChange = { CountryFlagsState.set(context, it) },
-                )
-            }
-
-            ExperimentalCard {
-                CardTitle(stringResource(R.string.connect_failed_help_settings_title))
-                CardDescription(stringResource(R.string.connect_failed_help_settings_description))
-                SwitchRow(
-                    text = stringResource(R.string.connect_failed_help_enable),
-                    checked = connectFailedHelpEnabled,
-                    onCheckedChange = {
-                        connectFailedHelpEnabled = it
-                        SharedPrefUtils.saveConnectFailedHelpEnabled(context, it)
-                    },
-                )
-            }
-
             ExperimentalCard {
                 CardTitle(stringResource(R.string.auto_fallback_title))
                 SwitchRow(
@@ -437,6 +337,77 @@ fun ExperimentalSettingsScreen(
                         onProgressChange = {
                             fallbackThresholdProgress = it
                             SharedPrefUtils.saveAutoFallbackThreshold(context, FALLBACK_THRESHOLD_VALUES[it.toInt()])
+                        },
+                    )
+                }
+            }
+
+            ExperimentalCard(paddingBottom = 8.dp) {
+                CardTitle(stringResource(R.string.favorites_settings_title))
+                CardDescription(stringResource(R.string.favorites_settings_description))
+                SwitchRow(
+                    text = stringResource(R.string.favorites_enable),
+                    checked = favoritesEnabled,
+                    onCheckedChange = {
+                        favoritesEnabled = it
+                        SharedPrefUtils.saveFavoritesEnabled(context, it)
+                        if (!it) {
+                            autoFavoritesEnabled = false
+                            SharedPrefUtils.saveAutoFavoritesEnabled(context, false)
+                            autoFallbackFavoritesEnabled = false
+                            SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, false)
+                        }
+                    },
+                )
+                SwitchRow(
+                    text = stringResource(R.string.favorites_auto_only),
+                    checked = autoFavoritesEnabled,
+                    enabled = favoritesEnabled,
+                    onCheckedChange = {
+                        autoFavoritesEnabled = it
+                        SharedPrefUtils.saveAutoFavoritesEnabled(context, it)
+                    },
+                )
+                SwitchRow(
+                    text = stringResource(R.string.favorites_auto_fallback),
+                    checked = autoFallbackFavoritesEnabled,
+                    enabled = favoritesEnabled && autoFallbackEnabled,
+                    onCheckedChange = {
+                        autoFallbackFavoritesEnabled = it
+                        SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, it)
+                    },
+                )
+                // Disabled-toggle explainer: switching servers on connection loss is off, so the
+                // toggle above cannot be used until that master switch is on. Same styling as the
+                // ∞-attempts warning — single line spacing (17.sp at 12.sp), app yellow.
+                if (!autoFallbackEnabled) {
+                    Text(
+                        text = stringResource(R.string.favorites_auto_fallback_requires_fallback),
+                        color = AppTheme.colors.hint,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+
+            ExperimentalCard(paddingBottom = 8.dp) {
+                CardTitle(stringResource(R.string.settings_reset_server_title))
+                SwitchRow(
+                    text = stringResource(R.string.settings_reset_server_on_disconnect),
+                    checked = resetServerAfterDisconnect,
+                    onCheckedChange = {
+                        resetServerAfterDisconnect = it
+                        SharedPrefUtils.saveResetSelectedServerEnabled(context, it)
+                    },
+                )
+                if (!resetServerAfterDisconnect) {
+                    SwitchRow(
+                        text = stringResource(R.string.settings_reset_server_on_exception),
+                        checked = resetServerAfterDisconnectOnException,
+                        onCheckedChange = {
+                            resetServerAfterDisconnectOnException = it
+                            SharedPrefUtils.saveResetSelectedServerOnExceptionEnabled(context, it)
                         },
                     )
                 }
@@ -502,35 +473,17 @@ fun ExperimentalSettingsScreen(
                 )
             }
 
-            if (!isTv) {
-                ExperimentalCard(paddingBottom = 8.dp) {
-                    CardTitle(stringResource(R.string.font_scale_title))
-                    CardDescription(stringResource(R.string.font_scale_description))
-
-                    SwitchRow(
-                        text = stringResource(R.string.font_scale_use_system),
-                        checked = useSystemFontSize,
-                        onCheckedChange = {
-                            useSystemFontSize = it
-                            // Updating global state → instant re-rendering of the entire UI
-                            FontScaleState.setUseSystem(context, it)
-                        },
-                    )
-
-                    DiscreteSeekBar(
-                        label = stringResource(R.string.font_scale_custom_label),
-                        valueText = FONT_SCALE_LABELS[fontScaleProgress.toInt()],
-                        progress = fontScaleProgress,
-                        enabled = !useSystemFontSize,
-                        onProgressChange = {
-                            fontScaleProgress = it
-                            // Updating global state → instant re-rendering of the entire UI
-                            FontScaleState.setIndex(context, it.toInt())
-                            XLog.tag(TAG).i("Font scale changed [index=%d, value=%.2f]",
-                                it.toInt(), Constants.FONT_SCALE_VALUES[it.toInt()])
-                        },
-                    )
-                }
+            ExperimentalCard {
+                CardTitle(stringResource(R.string.connect_failed_help_settings_title))
+                CardDescription(stringResource(R.string.connect_failed_help_settings_description))
+                SwitchRow(
+                    text = stringResource(R.string.connect_failed_help_enable),
+                    checked = connectFailedHelpEnabled,
+                    onCheckedChange = {
+                        connectFailedHelpEnabled = it
+                        SharedPrefUtils.saveConnectFailedHelpEnabled(context, it)
+                    },
+                )
             }
 
             ExperimentalCard(paddingBottom = 8.dp) {
@@ -591,101 +544,132 @@ fun ExperimentalSettingsScreen(
                 }
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isTv) {
-                ExperimentalCard(paddingBottom = 8.dp) {
-                    CardTitle(stringResource(R.string.quick_settings_tile_title))
+            ExperimentalCard {
+                CardTitle(stringResource(R.string.ad_block_title))
+                CardDescription(stringResource(R.string.ad_block_description))
+                if (privateDnsState.available) {
                     Text(
-                        text = stringResource(R.string.quick_settings_tile_description),
-                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
+                        text = privateDnsState.statusText,
+                        color = if (privateDnsState.strict) AppTheme.colors.hint else AppTheme.colors.textPrimary.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        modifier = Modifier.padding(bottom = 3.dp),
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
-                    Text(
-                        text = stringResource(R.string.quick_settings_tile_button),
-                        color = AppTheme.colors.textPrimary.copy(alpha = if (tileButtonUsedUp) 0.5f * 0.7f else 0.7f),
-                        fontSize = 14.sp,
-                        lineHeight = 17.sp,
-                        textDecoration = TextDecoration.Underline,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tvFocusHighlight(cornerRadius = 8.dp)
-                            .clickable(enabled = tileButtonEnabled) { requestQuickSettingsTile() }
-                            .padding(vertical = 3.dp),
+                    if (privateDnsState.strict) {
+                        Text(
+                            text = stringResource(R.string.private_dns_warning_ad_block),
+                            color = AppTheme.colors.hint,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                }
+                SwitchRow(
+                    text = stringResource(R.string.ad_block_enable),
+                    checked = adBlockEnabled,
+                    onCheckedChange = {
+                        adBlockEnabled = it
+                        SharedPrefUtils.saveAdBlockEnabled(context, it)
+                    },
+                )
+            }
+
+            ExperimentalCard {
+                CardTitle(stringResource(R.string.home_screen_settings_title))
+                SwitchRow(
+                    text = stringResource(R.string.show_traffic_chart_label),
+                    checked = showTrafficChart,
+                    onCheckedChange = {
+                        showTrafficChart = it
+                        SharedPrefUtils.saveShowTrafficChart(context, it)
+                    },
+                )
+                SwitchRow(
+                    text = stringResource(R.string.show_country_flags_label),
+                    checked = CountryFlagsState.showFlags,
+                    onCheckedChange = { CountryFlagsState.set(context, it) },
+                )
+            }
+
+            ExperimentalCard {
+                CardTitle(stringResource(R.string.speed_notification_title))
+                SwitchRow(
+                    text = stringResource(R.string.speed_notification_enable),
+                    checked = showSpeedInNotification,
+                    onCheckedChange = {
+                        showSpeedInNotification = it
+                        SharedPrefUtils.saveShowSpeedInNotification(context, it)
+                    },
+                )
+                SwitchRow(
+                    text = stringResource(R.string.traffic_notification_enable),
+                    checked = showTrafficInNotification,
+                    onCheckedChange = {
+                        showTrafficInNotification = it
+                        SharedPrefUtils.saveShowTrafficInNotification(context, it)
+                    },
+                )
+            }
+
+            if (!isTv) {
+                ExperimentalCard {
+                    CardTitle(stringResource(R.string.orientation_settings_title))
+                    SwitchRow(
+                        text = stringResource(R.string.allow_landscape_label),
+                        checked = allowLandscape,
+                        onCheckedChange = {
+                            allowLandscape = it
+                            SharedPrefUtils.saveAllowLandscape(context, it)
+                            context.findActivity()?.requestedOrientation = if (it) {
+                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            } else {
+                                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                            }
+                        },
                     )
                 }
             }
 
-            ExperimentalCard(paddingBottom = 8.dp) {
-                CardTitle(stringResource(R.string.settings_reset_server_title))
-                SwitchRow(
-                    text = stringResource(R.string.settings_reset_server_on_disconnect),
-                    checked = resetServerAfterDisconnect,
-                    onCheckedChange = {
-                        resetServerAfterDisconnect = it
-                        SharedPrefUtils.saveResetSelectedServerEnabled(context, it)
-                    },
-                )
-                if (!resetServerAfterDisconnect) {
+            if (!isTv) {
+                ExperimentalCard(paddingBottom = 8.dp) {
+                    CardTitle(stringResource(R.string.font_scale_title))
+                    CardDescription(stringResource(R.string.font_scale_description))
+
                     SwitchRow(
-                        text = stringResource(R.string.settings_reset_server_on_exception),
-                        checked = resetServerAfterDisconnectOnException,
+                        text = stringResource(R.string.font_scale_use_system),
+                        checked = useSystemFontSize,
                         onCheckedChange = {
-                            resetServerAfterDisconnectOnException = it
-                            SharedPrefUtils.saveResetSelectedServerOnExceptionEnabled(context, it)
+                            useSystemFontSize = it
+                            // Updating global state → instant re-rendering of the entire UI
+                            FontScaleState.setUseSystem(context, it)
+                        },
+                    )
+
+                    DiscreteSeekBar(
+                        label = stringResource(R.string.font_scale_custom_label),
+                        valueText = FONT_SCALE_LABELS[fontScaleProgress.toInt()],
+                        progress = fontScaleProgress,
+                        enabled = !useSystemFontSize,
+                        onProgressChange = {
+                            fontScaleProgress = it
+                            // Updating global state → instant re-rendering of the entire UI
+                            FontScaleState.setIndex(context, it.toInt())
+                            XLog.tag(TAG).i("Font scale changed [index=%d, value=%.2f]",
+                                it.toInt(), Constants.FONT_SCALE_VALUES[it.toInt()])
                         },
                     )
                 }
             }
 
             ExperimentalCard(paddingBottom = 8.dp) {
-                CardTitle(stringResource(R.string.favorites_settings_title))
-                CardDescription(stringResource(R.string.favorites_settings_description))
+                CardTitle(stringResource(R.string.share_button_title))
+                CardDescription(stringResource(R.string.share_button_hide_description))
                 SwitchRow(
-                    text = stringResource(R.string.favorites_enable),
-                    checked = favoritesEnabled,
-                    onCheckedChange = {
-                        favoritesEnabled = it
-                        SharedPrefUtils.saveFavoritesEnabled(context, it)
-                        if (!it) {
-                            autoFavoritesEnabled = false
-                            SharedPrefUtils.saveAutoFavoritesEnabled(context, false)
-                            autoFallbackFavoritesEnabled = false
-                            SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, false)
-                        }
-                    },
+                    text = stringResource(R.string.hide_share_button_enable),
+                    checked = ShareButtonState.hidden,
+                    onCheckedChange = { ShareButtonState.set(context, it) },
                 )
-                SwitchRow(
-                    text = stringResource(R.string.favorites_auto_only),
-                    checked = autoFavoritesEnabled,
-                    enabled = favoritesEnabled,
-                    onCheckedChange = {
-                        autoFavoritesEnabled = it
-                        SharedPrefUtils.saveAutoFavoritesEnabled(context, it)
-                    },
-                )
-                SwitchRow(
-                    text = stringResource(R.string.favorites_auto_fallback),
-                    checked = autoFallbackFavoritesEnabled,
-                    enabled = favoritesEnabled && autoFallbackEnabled,
-                    onCheckedChange = {
-                        autoFallbackFavoritesEnabled = it
-                        SharedPrefUtils.saveAutoFallbackFavoritesEnabled(context, it)
-                    },
-                )
-                // Disabled-toggle explainer: switching servers on connection loss is off, so the
-                // toggle above cannot be used until that master switch is on. Same styling as the
-                // ∞-attempts warning — single line spacing (17.sp at 12.sp), app yellow.
-                if (!autoFallbackEnabled) {
-                    Text(
-                        text = stringResource(R.string.favorites_auto_fallback_requires_fallback),
-                        color = AppTheme.colors.hint,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
             }
 
             ExperimentalCard(paddingBottom = 8.dp) {
@@ -715,14 +699,30 @@ fun ExperimentalSettingsScreen(
                 )
             }
 
-            ExperimentalCard(paddingBottom = 8.dp) {
-                CardTitle(stringResource(R.string.share_button_title))
-                CardDescription(stringResource(R.string.share_button_hide_description))
-                SwitchRow(
-                    text = stringResource(R.string.hide_share_button_enable),
-                    checked = ShareButtonState.hidden,
-                    onCheckedChange = { ShareButtonState.set(context, it) },
-                )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isTv) {
+                ExperimentalCard(paddingBottom = 8.dp) {
+                    CardTitle(stringResource(R.string.quick_settings_tile_title))
+                    Text(
+                        text = stringResource(R.string.quick_settings_tile_description),
+                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(bottom = 3.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.quick_settings_tile_button),
+                        color = AppTheme.colors.textPrimary.copy(alpha = if (tileButtonUsedUp) 0.5f * 0.7f else 0.7f),
+                        fontSize = 14.sp,
+                        lineHeight = 17.sp,
+                        textDecoration = TextDecoration.Underline,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvFocusHighlight(cornerRadius = 8.dp)
+                            .clickable(enabled = tileButtonEnabled) { requestQuickSettingsTile() }
+                            .padding(vertical = 3.dp),
+                    )
+                }
             }
 
             Text(
