@@ -25,6 +25,7 @@ import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.database.security.SecureString;
 import org.fptn.vpn.utils.CountryFlags;
 
 import java.util.Objects;
@@ -47,7 +48,7 @@ public class ServerEntity {
     private boolean selected;
     private String name;
     private String username;
-    private String password;
+    private SecureString password;
     private String host;
     private int port;
     private String countryCode;
@@ -82,6 +83,10 @@ public class ServerEntity {
     // Lombok annotation processor, so Kotlin call sites can't see Lombok-generated members.
     public int getId() {
         return id;
+    }
+
+    public String getPasswordValue() {
+        return password == null ? null : password.getValue();
     }
 
     public String getName() {
@@ -134,7 +139,7 @@ public class ServerEntity {
             .selected(false)
             .name("Auto")
             .username("Auto")
-            .password("Auto")
+            .password(SecureString.of("Auto"))
             .host("")
             .port(0)
             .countryCode(null)

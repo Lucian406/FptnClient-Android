@@ -21,10 +21,12 @@
 package org.fptn.vpn.database;
 
 import android.content.Context;
+import android.database.Cursor;
 
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.TypeConverters;
 
 import org.fptn.vpn.database.dao.AppInfoDAO;
 import org.fptn.vpn.database.dao.ServerDAO;
@@ -37,12 +39,18 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import org.fptn.vpn.database.dao.TokenDAO;
 import org.fptn.vpn.database.entity.TokenEntity;
+import org.fptn.vpn.database.security.CredentialConverters;
+import org.fptn.vpn.database.security.CredentialCrypto;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Database(
         entities = {ServerEntity.class, AppInfoEntity.class, SniEntity.class, TokenEntity.class},
         version = 5,
         exportSchema = false
 )
+@TypeConverters({CredentialConverters.class})
 public abstract class AppDatabase extends RoomDatabase {
 
     public static final String FPTN_DATABASE = "FptnDatabase";
@@ -126,8 +134,45 @@ public abstract class AppDatabase extends RoomDatabase {
         if (instance == null) {
             instance = Room.databaseBuilder(context.getApplicationContext(), AppDatabase.class, FPTN_DATABASE)
                     .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addCallback(new RoomDatabase.Callback() {
+                        @Override
+                        public void onOpen(@NonNull SupportSQLiteDatabase db) {
+                            super.onOpen(db);
+                            migratePlaintextCredentials(db);
+                        }
+                    })
                     .build();
         }
         return instance;
+    }
+
+    private static void migratePlaintextCredentials(SupportSQLiteDatabase db) {
+        encryptColumn(db, "token_table", "rawToken");
+        encryptColumn(db, "token_table", "password");
+        encryptColumn(db, "server_table", "password");
+    }
+
+    private static void encryptColumn(SupportSQLiteDatabase db, String table, String column) {
+        List<Object[]> updates = new ArrayList<>();
+        try (Cursor cursor = db.query("SELECT id, " + column + " FROM " + table)) {
+            int idIndex = cursor.getColumnIndexOrThrow("id");
+            int valueIndex = cursor.getColumnIndexOrThrow(column);
+            while (cursor.moveToNext()) {
+                if (cursor.isNull(valueIndex)) {
+                    continue;
+                }
+                String value = cursor.getString(valueIndex);
+                if (value == null || value.isEmpty() || CredentialCrypto.isEncrypted(value)) {
+                    continue;
+                }
+                String encrypted = CredentialCrypto.encrypt(value);
+                if (CredentialCrypto.isEncrypted(encrypted)) {
+                    updates.add(new Object[]{encrypted, cursor.getLong(idIndex)});
+                }
+            }
+        }
+        for (Object[] update : updates) {
+            db.execSQL("UPDATE " + table + " SET " + column + " = ? WHERE id = ?", update);
+        }
     }
 }

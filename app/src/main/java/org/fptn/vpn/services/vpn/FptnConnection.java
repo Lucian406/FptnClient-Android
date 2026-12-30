@@ -231,8 +231,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
     @Override
     public void run() {
-        XLog.tag(TAG).i("Connection started [id=%d, server=%s, thread=%d]",
-                connectionId, serverEntity.getServerInfo(), Thread.currentThread().getId());
+        XLog.tag(TAG).i("Connection started [id=%d, thread=%d]",
+                connectionId, Thread.currentThread().getId());
         try {
             if (currentThread.isInterrupted() || !service.isActiveConnection(this)) {
                 XLog.tag(TAG).i("[id=%d] Connection no longer active before start — aborting", connectionId);
@@ -262,8 +262,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
             byte[] byteBuffer = new byte[MAX_PACKET_SIZE];
             while (!currentThread.isInterrupted() && runTunReadLoop(byteBuffer)) {}
         } catch (PVNClientException e) {
-            XLog.tag(TAG).w("[id=%d] DISCONNECT REASON: VPN client error [code=%s, msg=%s]",
-                    connectionId, e.errorCode, e.errorMessage);
+            XLog.tag(TAG).w("[id=%d] DISCONNECT REASON: VPN client error [code=%s]",
+                    connectionId, e.errorCode);
             sendExceptionToService(e);
         } catch (IOException ex) {
             XLog.tag(TAG).w("[id=%d] DISCONNECT REASON: IO error — VPN likely revoked by system or another app [%s]",
@@ -275,8 +275,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
         } catch (InterruptedException e) {
             XLog.tag(TAG).i("[id=%d] DISCONNECT REASON: thread interrupted — explicit disconnect or service stopped", connectionId);
         } catch (Exception e) {
-            XLog.tag(TAG).e("[id=%d] DISCONNECT REASON: unexpected exception [type=%s, msg=%s, wsStarted=%b]",
-                    connectionId, e.getClass().getSimpleName(), e.getMessage(), webSocketClient.isStarted());
+            XLog.tag(TAG).e("[id=%d] DISCONNECT REASON: unexpected exception [type=%s, wsStarted=%b]",
+                    connectionId, e.getClass().getSimpleName(), webSocketClient.isStarted());
             pendingShutdownReason = FptnService.DISCONNECT_REASON_UNEXPECTED_ERROR;
         } finally {
             shutdown();
@@ -447,10 +447,8 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
                     if (blockedResponse != null && outputStream != null) {
                         outputStream.write(blockedResponse);
                     }
-                    XLog.tag(TAG).i("Blocked encrypted DNS [proto=%s, address=%s, port=%d, sni=%s]",
-                            packet.isTcp() ? "tcp" : "udp",
-                            packet.getDestination().getHostAddress(),
-                            packet.getDestinationPort(), packet.getSni());
+                    XLog.tag(TAG).i("Blocked encrypted DNS [proto=%s]",
+                            packet.isTcp() ? "tcp" : "udp");
                     continue;
                 }
 
@@ -779,7 +777,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
         // Custom DNS (added first so it takes priority)
         if (customDnsIpv4 != null && !customDnsIpv4.isEmpty()) {
-            XLog.tag(TAG).i("[id=%d] Custom DNS configured [ipv4=%s]", connectionId, customDnsIpv4);
+            XLog.tag(TAG).i("[id=%d] Custom DNS configured [ipv4]", connectionId);
             builder.addDnsServer(customDnsIpv4);
             builder.addRoute(customDnsIpv4, IP_V4_PREFIX_LENGTH);
         }
@@ -790,7 +788,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
         boolean hasCustomIpv6 = customDnsIpv6 != null && !customDnsIpv6.isEmpty();
         if (hasCustomIpv6) {
-            XLog.tag(TAG).i("[id=%d] Custom DNS configured [ipv6=%s]", connectionId, customDnsIpv6);
+            XLog.tag(TAG).i("[id=%d] Custom DNS configured [ipv6]", connectionId);
             builder.addDnsServer(customDnsIpv6);
             builder.addRoute(customDnsIpv6, IP_V6_PREFIX_LENGTH);
         }

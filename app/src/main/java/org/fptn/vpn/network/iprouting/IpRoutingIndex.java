@@ -411,7 +411,7 @@ public final class IpRoutingIndex {
         boolean first = true;
         while ((line = reader.readLine()) != null) {
             if (first) {
-                if (line.startsWith("﻿")) {
+                if (line.startsWith("\uFEFF")) {
                     line = line.substring(1);
                 }
                 first = false;

@@ -31,6 +31,7 @@ import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.compose.foundation.ExperimentalFoundationApi;
 
 import org.fptn.vpn.network.IndexPrebuilder;
 import org.fptn.vpn.network.geo.GeoDataStore;
@@ -39,6 +40,7 @@ import org.fptn.vpn.utils.XLogInitializer;
 
 import com.elvishew.xlog.XLog;
 
+@ExperimentalFoundationApi
 public class App extends Application {
     @Override
     public void onCreate() {

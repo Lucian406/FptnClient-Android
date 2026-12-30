@@ -59,7 +59,7 @@ public class NativeLoginTask implements Callable<SpeedTestResult> {
 
     @Override
     public SpeedTestResult call() throws Exception {
-        String requestBody = new Gson().toJson(new LoginRequest(serverEntity.getUsername(), serverEntity.getPassword()));
+        String requestBody = new Gson().toJson(new LoginRequest(serverEntity.getUsername(), serverEntity.getPasswordValue()));
         NativeResponse response = nativeHttpsClient.Post(LOGIN_URL, requestBody, TIMEOUT);
         if (response != null && response.code == 200) {
             JSONObject json = new JSONObject(response.body);

@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
+import org.fptn.vpn.database.security.SecureString;
+
 import lombok.NoArgsConstructor;
 
 /**
@@ -22,13 +24,13 @@ public class TokenEntity {
     private String serviceName;
 
     @ColumnInfo(name = "rawToken", defaultValue = "")
-    private String rawToken;
+    private SecureString rawToken;
 
     @ColumnInfo(name = "username", defaultValue = "")
     private String username;
 
     @ColumnInfo(name = "password", defaultValue = "")
-    private String password;
+    private SecureString password;
 
     /** true if the servers associated with this token should be displayed in the general list on the home screen */
     @ColumnInfo(name = "isVisible", defaultValue = "1")
@@ -44,9 +46,9 @@ public class TokenEntity {
                        String password, boolean isVisible, long createdAt, long updatedAt) {
         this.id = id;
         this.serviceName = serviceName;
-        this.rawToken = rawToken;
+        this.rawToken = SecureString.of(rawToken);
         this.username = username;
-        this.password = password;
+        this.password = SecureString.of(password);
         this.isVisible = isVisible;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -56,12 +58,14 @@ public class TokenEntity {
     public void setId(int id) { this.id = id; }
     public String getServiceName() { return serviceName; }
     public void setServiceName(String serviceName) { this.serviceName = serviceName; }
-    public String getRawToken() { return rawToken; }
-    public void setRawToken(String rawToken) { this.rawToken = rawToken; }
+    public SecureString getRawToken() { return rawToken; }
+    public void setRawToken(SecureString rawToken) { this.rawToken = rawToken; }
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
-    public String getPassword() { return password; }
-    public void setPassword(String password) { this.password = password; }
+    public SecureString getPassword() { return password; }
+    public void setPassword(SecureString password) { this.password = password; }
+    public String getRawTokenValue() { return rawToken == null ? null : rawToken.getValue(); }
+    public String getPasswordValue() { return password == null ? null : password.getValue(); }
     public boolean isVisible() { return isVisible; }
     public void setVisible(boolean visible) { isVisible = visible; }
     public long getCreatedAt() { return createdAt; }

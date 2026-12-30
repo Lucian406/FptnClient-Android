@@ -27,6 +27,7 @@ import com.elvishew.xlog.XLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.fptn.vpn.database.AppDatabase
+import org.fptn.vpn.database.security.SecureString
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.utils.token.TokenUtils
 import org.fptn.vpn.vpnclient.exception.PVNClientException
@@ -51,7 +52,12 @@ class UpdateTokenViewModel(application: Application) : AndroidViewModel(applicat
             if (existingToken != null) {
                 appDatabase.runInTransaction {
                     appDatabase.tokenDAO().updateTokenData(
-                        existingToken.id, serviceName, token, username, password, now
+                        existingToken.id,
+                        serviceName,
+                        SecureString.of(token),
+                        username,
+                        SecureString.of(password),
+                        now
                     )
                     parsed.servers.forEach { it.tokenId = existingToken.id }
                     appDatabase.serverDAO().replaceServersPreservingFavorites(parsed.servers, existingToken.id)

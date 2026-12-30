@@ -27,6 +27,7 @@ import com.google.common.io.BaseEncoding;
 import com.google.gson.Gson;
 
 import org.fptn.vpn.database.entity.ServerEntity;
+import org.fptn.vpn.database.security.SecureString;
 import org.fptn.vpn.utils.BrotliUtils;
 import org.fptn.vpn.utils.CountryFlags;
 import org.fptn.vpn.vpnclient.exception.ErrorCode;
@@ -97,7 +98,7 @@ public final class TokenUtils {
                 for (int i = 0; i < servers.size(); i++) {
                     ServerEntity serverEntity = createServerEntity(servers.get(i), username, password, false, i);
                     serverDtoList.add(serverEntity);
-                    XLog.tag(TAG).d("Server parsed from token [server=%s]", serverEntity.getServerInfo());
+                    XLog.tag(TAG).d("Server parsed from token [index=%d]", i);
                 }
             }
             // add censured servers
@@ -106,7 +107,7 @@ public final class TokenUtils {
                 for (int i = 0; i < censoredServers.size(); i++) {
                     ServerEntity serverEntity = createServerEntity(censoredServers.get(i), username, password, true, i);
                     serverDtoList.add(serverEntity);
-                    XLog.tag(TAG).d("Censored server parsed from token [server=%s]", serverEntity.getServerInfo());
+                    XLog.tag(TAG).d("Censored server parsed from token [index=%d]", i);
                 }
             }
 
@@ -129,7 +130,7 @@ public final class TokenUtils {
                 .port(server.getPort())
                 .countryCode(countryCode)
                 .username(username)
-                .password(password)
+                .password(SecureString.of(password))
                 .md5ServerFingerprint(server.getMd5Fingerprint())
                 .selected(false)
                 .censured(censured)

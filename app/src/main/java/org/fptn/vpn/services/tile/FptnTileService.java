@@ -20,6 +20,7 @@
 
 package org.fptn.vpn.services.tile;
 
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
@@ -47,6 +48,7 @@ import java.util.concurrent.TimeoutException;
 
 import lombok.Getter;
 
+@SuppressLint("StartActivityAndCollapseDeprecated") // Intent overload is required below Android 14
 public class FptnTileService extends TileService {
     private static final String TAG = FptnTileService.class.getSimpleName();
 

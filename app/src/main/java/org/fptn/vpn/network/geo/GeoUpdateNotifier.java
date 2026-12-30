@@ -21,6 +21,7 @@
 package org.fptn.vpn.network.geo;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -102,6 +103,7 @@ public final class GeoUpdateNotifier {
         }
     }
 
+    @SuppressLint("MissingPermission") // callers verify POST_NOTIFICATIONS via canNotify()
     private static void postNotification(Context app, boolean success, String errorCode) {
         Context localized = AppLocaleUtils.localizedContext(app);
         NotificationUtils.configureNotificationChannels(app);

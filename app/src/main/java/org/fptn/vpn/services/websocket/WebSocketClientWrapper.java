@@ -213,7 +213,30 @@ public class WebSocketClientWrapper {
         }
         shutdown = true;
         if (cleanupScheduled.compareAndSet(false, true)) {
-            CLEANUP_EXECUTOR.execute(this::stopWebSocket);
+            CLEANUP_EXECUTOR.execute(() -> {
+                stopWebSocket();
+                synchronized (nativeHttpsClient) {
+                    nativeHttpsClient.release();
+                }
+            });
+        }
+    }
+
+    private NativeResponse post(String url, String body) throws PVNClientException {
+        synchronized (nativeHttpsClient) {
+            if (isShutdown() || Thread.currentThread().isInterrupted()) {
+                throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+            }
+            return nativeHttpsClient.Post(url, body, 6);
+        }
+    }
+
+    private NativeResponse get(String url) throws PVNClientException {
+        synchronized (nativeHttpsClient) {
+            if (isShutdown() || Thread.currentThread().isInterrupted()) {
+                throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
+            }
+            return nativeHttpsClient.Get(url, 6);
         }
     }
 
@@ -224,7 +247,7 @@ public class WebSocketClientWrapper {
     private String getAccessToken() throws PVNClientException {
         LoginRequest loginRequest = new LoginRequest(
                 serverEntity.getUsername(),
-                serverEntity.getPassword()
+                serverEntity.getPasswordValue()
         );
         String requestBody = new Gson().toJson(loginRequest);
 
@@ -232,7 +255,7 @@ public class WebSocketClientWrapper {
             if (isShutdown() || Thread.currentThread().isInterrupted()) {
                 throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
             }
-            NativeResponse response = nativeHttpsClient.Post(LOGIN_URL, requestBody, 6);
+            NativeResponse response = post(LOGIN_URL, requestBody);
             if (isShutdown() || Thread.currentThread().isInterrupted()) {
                 throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
             }
@@ -277,13 +300,14 @@ public class WebSocketClientWrapper {
             if (isShutdown() || Thread.currentThread().isInterrupted()) {
                 throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
             }
-            NativeResponse response = nativeHttpsClient.Get(DNS_URL, 6);
+            NativeResponse response = get(DNS_URL);
             if (isShutdown() || Thread.currentThread().isInterrupted()) {
                 throw new PVNClientException(ErrorCode.CONNECT_TO_SERVER_ERROR);
             }
             if (response != null && response.code == 200) {
                 DnsServers dnsServers = new Gson().fromJson(response.body, DnsServers.class);
-                XLog.tag(getTag()).i("DNS servers received: %s", dnsServers.toString());
+                XLog.tag(getTag()).i("DNS servers received [ipv4=%b, ipv6=%b]",
+                        dnsServers.getIpv4() != null, dnsServers.getIpv6() != null);
                 cachedDnsServers = dnsServers;
                 return dnsServers;
             }

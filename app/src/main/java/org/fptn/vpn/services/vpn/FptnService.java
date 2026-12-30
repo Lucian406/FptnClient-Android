@@ -804,6 +804,11 @@ public class FptnService extends VpnService {
 
         disconnect();
 
+        restoreHandler.removeCallbacksAndMessages(null);
+        networkLostCheckHandler.removeCallbacksAndMessages(null);
+        executorService.shutdownNow();
+        disconnectExecutor.shutdownNow();
+
         currentNotificationContent = null;
         currentErrorNotificationText = null;
         if (instance == this) {
@@ -851,8 +856,7 @@ public class FptnService extends VpnService {
             String currentIPAddress = NetworkUtils.getCurrentIPAddress();
             needReconnectByIp = !Objects.equals(currentIPAddress, currentConnection.getCurrentIPAddress());
             if (needReconnectByIp) {
-                XLog.tag(TAG).i("External IP changed [%s -> %s] — triggering reconnect",
-                        currentConnection.getCurrentIPAddress(), currentIPAddress);
+                XLog.tag(TAG).i("External IP changed — triggering reconnect");
                 currentConnection.setCurrentIPAddress(currentIPAddress);
             }
         }
@@ -1162,7 +1166,7 @@ public class FptnService extends VpnService {
                         } else {
                             ServerEntity server = getSelectedServer();
                             if (server != null) {
-                                XLog.tag(TAG).i("Resuming previously selected server [id=%d, name=%s]", server.getId(), server.getName());
+                                XLog.tag(TAG).i("Resuming previously selected server [id=%d]", server.getId());
                                 serverId = server.getId();
                             } else {
                                 XLog.tag(TAG).i("No previously selected server — using auto-select");
@@ -1205,7 +1209,7 @@ public class FptnService extends VpnService {
                             if (server == null) {
                                 return;
                             }
-                            XLog.tag(TAG).i("Auto-selected server [id=%d, name=%s]", server.getId(), server.getName());
+                            XLog.tag(TAG).i("Auto-selected server [id=%d]", server.getId());
                             setSelectedServer(server.getId());
                             connect(server, sniHostname, loginResult.getAccessToken(), attemptEpoch);
                         } catch (PVNClientException e) {
@@ -1216,7 +1220,7 @@ public class FptnService extends VpnService {
                             // have just come back and not be usable yet. Keep recovering — only a cold
                             // user-initiated connect is allowed to fail hard.
                             if (restoringSession) {
-                                XLog.tag(TAG).w("Auto-select failed during reconnect: %s — continuing recovery", e.getMessage());
+                                XLog.tag(TAG).w("Auto-select failed during reconnect [code=%s] — continuing recovery", e.errorCode);
                                 if (!NetworkUtils.isOnline(connectivityManager) || !NetworkUtils.isNetworkValidated(connectivityManager)) {
                                     enterWaitingForNetwork(SELECTED_SERVER_ID_AUTO);
                                 } else {
@@ -1224,7 +1228,7 @@ public class FptnService extends VpnService {
                                 }
                                 return;
                             }
-                            XLog.tag(TAG).e("Auto-select failed — all servers unreachable: %s", e.getMessage());
+                            XLog.tag(TAG).e("Auto-select failed — all servers unreachable [code=%s]", e.errorCode);
                             disconnect(e);
                         }
                     } else {
@@ -1238,7 +1242,7 @@ public class FptnService extends VpnService {
                     if (Thread.currentThread().isInterrupted() || !isAttemptCurrent(attemptEpoch)) {
                         return;
                     }
-                    XLog.tag(TAG).e("Unexpected error during connect setup: %s", e.getMessage());
+                    XLog.tag(TAG).e("Unexpected error during connect setup [type=%s]", e.getClass().getSimpleName());
                     disconnect(new PVNClientException(e.getMessage()));
                 }
             });
@@ -1351,8 +1355,7 @@ public class FptnService extends VpnService {
             return;
         }
         final long epoch = attemptEpoch;
-        XLog.tag(TAG).i("Connecting to [%s] at %s:%d via sni=[%s]",
-                serverEntity.getServerInfo(), serverEntity.getHost(), serverEntity.getPort(), sniHostname);
+        XLog.tag(TAG).i("Connecting to server [id=%d]", serverEntity.getId());
         updateNotificationWithMessage(context -> context.getString(R.string.connecting_to) + serverEntity.getServerInfo(), EMPTY_TEXT);
 
         acquirePowerLock();
@@ -1595,8 +1598,8 @@ public class FptnService extends VpnService {
                         }
                         return;
                     }
-                    XLog.tag(TAG).i("Fallback: selected [id=%d, name=%s] with %d scan budget remaining",
-                            server.getId(), server.getName(), remainingFallbackBudget.get());
+                    XLog.tag(TAG).i("Fallback: selected [id=%d] with %d scan budget remaining",
+                            server.getId(), remainingFallbackBudget.get());
                     setSelectedServer(server.getId());
                     // Handoff from scan to a full connection attempt. The login probe passed, but
                     // the full establish (TUN + DNS + WebSocket) can still fail. Keep the session
@@ -1612,8 +1615,8 @@ public class FptnService extends VpnService {
                         return;
                     }
                     int remaining = remainingFallbackBudget.addAndGet(-1);
-                    XLog.tag(TAG).e("Fallback: scan failed [%s], remaining budget=%d — retrying after %ds",
-                            scanException.getMessage(), remaining, delayBetweenAttempts);
+                    XLog.tag(TAG).e("Fallback: scan failed [code=%s], remaining budget=%d — retrying after %ds",
+                            scanException.errorCode, remaining, delayBetweenAttempts);
                     if (remaining <= 0) {
                         XLog.tag(TAG).e("Fallback: reconnection budget exhausted");
                         disconnect(new PVNClientException(ErrorCode.ALL_SERVERS_UNREACHABLE));
@@ -1628,7 +1631,7 @@ public class FptnService extends VpnService {
             if (!isAttemptCurrent(attemptEpoch)) {
                 return;
             }
-            XLog.tag(TAG).e("Fallback: unexpected error: %s", e.getMessage());
+            XLog.tag(TAG).e("Fallback: unexpected error [type=%s]", e.getClass().getSimpleName());
             disconnect(new PVNClientException(e.getMessage()));
         }
     }
@@ -1806,8 +1809,7 @@ public class FptnService extends VpnService {
         } else if (disconnectReason != null) {
             XLog.tag(TAG).w("DISCONNECT REASON: %s", disconnectReason);
         } else {
-            XLog.tag(TAG).w("DISCONNECT REASON: error [code=%s, message=%s]",
-                    exception.errorCode, exception.errorMessage);
+            XLog.tag(TAG).w("DISCONNECT REASON: error [code=%s]", exception.errorCode);
         }
         boolean involuntary = exception != null
                 || DISCONNECT_REASON_CLOSED_UNEXPECTEDLY.equals(disconnectReasonKey)
@@ -1922,7 +1924,7 @@ public class FptnService extends VpnService {
 
                     SharedPrefUtils.saveLastSelectedServerId(this, Constants.SELECTED_SERVER_ID_AUTO);
                     if (errorRef.get() != null) {
-                        XLog.tag(TAG).e("Failed to reset selected server: %s", errorRef.get().getMessage());
+                        XLog.tag(TAG).e("Failed to reset selected server [type=%s]", errorRef.get().getClass().getSimpleName());
                     } else {
                         XLog.tag(TAG).i("DISCONNECT DEBUG: Reset completed successfully");
                     }
@@ -1932,7 +1934,7 @@ public class FptnService extends VpnService {
                     XLog.tag(TAG).i("DISCONNECT DEBUG: Reset completed successfully");
                 }
             } catch (Exception e) {
-                XLog.tag(TAG).e("Failed to reset selected server: %s", e.getMessage());
+                XLog.tag(TAG).e("Failed to reset selected server [type=%s]", e.getClass().getSimpleName());
                 if (e instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
                 }

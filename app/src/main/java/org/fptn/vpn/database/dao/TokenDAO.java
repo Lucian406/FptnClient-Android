@@ -7,6 +7,7 @@ import androidx.room.Query;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import org.fptn.vpn.database.entity.TokenEntity;
+import org.fptn.vpn.database.security.SecureString;
 
 import java.util.List;
 
@@ -37,7 +38,7 @@ public interface TokenDAO {
     void setVisible(int id, boolean isVisible);
 
     @Query("UPDATE token_table SET serviceName = :serviceName, rawToken = :rawToken, username = :username, password = :password, updatedAt = :updatedAt WHERE id = :id")
-    void updateTokenData(int id, String serviceName, String rawToken, String username, String password, long updatedAt);
+    void updateTokenData(int id, String serviceName, SecureString rawToken, String username, SecureString password, long updatedAt);
 
     @Query("DELETE FROM token_table WHERE id = :id")
     void deleteById(int id);
