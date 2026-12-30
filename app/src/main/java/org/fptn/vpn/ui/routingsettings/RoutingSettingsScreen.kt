@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,7 @@ import org.fptn.vpn.ui.common.LegacySpinner
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.rememberPrivateDnsState
+import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.SharedPrefUtils
 import java.net.Inet6Address
@@ -453,7 +455,11 @@ fun RoutingSettingsScreen(
             )
 
             // Common domain and IP rules info card
-            SettingsCard {
+            SettingsCard(
+                modifier = Modifier
+                    .tvFocusHighlight(cornerRadius = 20.dp)
+                    .focusable(),
+            ) {
                 CardTitle(stringResource(R.string.domain_ip_rules_title))
                 CardDescription(stringResource(R.string.domain_rules_info))
                 CardDescription(stringResource(R.string.ip_routing_formats_description))
@@ -843,6 +849,7 @@ fun RoutingSettingsScreen(
                                     GeoDataStore.saveGeoipUrl(context, GeoDataStore.DEFAULT_GEOIP_URL)
                                 }
                             }
+                            .textFieldFocusKeys()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                     Text(
@@ -895,6 +902,7 @@ fun RoutingSettingsScreen(
                                     GeoDataStore.saveGeositeUrl(context, GeoDataStore.DEFAULT_GEOSITE_URL)
                                 }
                             }
+                            .textFieldFocusKeys()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                 }
@@ -1148,6 +1156,7 @@ fun RoutingSettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .textFieldFocusKeys()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                 }
@@ -1206,6 +1215,7 @@ fun RoutingSettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .textFieldFocusKeys()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                     Text(
@@ -1250,6 +1260,7 @@ fun RoutingSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .textFieldFocusKeys()
                         .tvFocusHighlight(cornerRadius = 8.dp),
                 )
                 Text(
@@ -1403,12 +1414,16 @@ fun RoutingSettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
+private fun SettingsCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 10.dp)
             .legacyDrawableBackground(R.drawable.round_settings_back_white10_20)
+            .then(modifier)
             .padding(10.dp),
         content = { content() },
     )

@@ -288,6 +288,8 @@ fun MultilineTextInputDialog(
                                         .fillMaxWidth()
                                         .padding(end = if (isTv) 14.dp else 10.dp)
                                         .focusRequester(fieldFocusRequester)
+                                        .textFieldFocusKeys(verticalArrows = true)
+                                        .tvFocusHighlight(cornerRadius = 8.dp)
                                         .then(enterScrollModeModifier),
                                 )
                                 Box(
@@ -324,7 +326,8 @@ fun MultilineTextInputDialog(
                             ) {
                                 IconButton(
                                     onClick = { onPaste() },
-                                    modifier = if (isTv) Modifier.focusRequester(firstButtonFocusRequester) else Modifier,
+                                    modifier = (if (isTv) Modifier.focusRequester(firstButtonFocusRequester) else Modifier)
+                                        .tvFocusHighlight(circle = true),
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_content_paste_24),
@@ -332,7 +335,10 @@ fun MultilineTextInputDialog(
                                         tint = AppTheme.colors.accent,
                                     )
                                 }
-                                IconButton(onClick = { textFieldState.clearText() }) {
+                                IconButton(
+                                    onClick = { textFieldState.clearText() },
+                                    modifier = Modifier.tvFocusHighlight(circle = true),
+                                ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_baseline_close_24),
                                         contentDescription = stringResource(R.string.clear_button),
@@ -360,6 +366,8 @@ fun MultilineTextInputDialog(
                                         .fillMaxWidth()
                                         .padding(end = if (isTv) 14.dp else 10.dp)
                                         .focusRequester(fieldFocusRequester)
+                                        .textFieldFocusKeys(verticalArrows = false)
+                                        .tvFocusHighlight(cornerRadius = 8.dp)
                                         .then(enterScrollModeModifier),
                                 )
                                 Box(
@@ -435,7 +443,7 @@ fun MultilineTextInputDialog(
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 Row {
                     if (onImportFromFile != null) {
-                        TextButton(onClick = onImportFromFile) {
+                        TextButton(onClick = onImportFromFile, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                             Text(stringResource(R.string.token_import_from_file))
                         }
                     }
@@ -444,7 +452,8 @@ fun MultilineTextInputDialog(
                             onSave(text)
                             onDismiss()
                         },
-                        modifier = if (isTv && !showPasteClearIcons) Modifier.focusRequester(firstButtonFocusRequester) else Modifier,
+                        modifier = (if (isTv && !showPasteClearIcons) Modifier.focusRequester(firstButtonFocusRequester) else Modifier)
+                            .tvFocusHighlight(cornerRadius = 20.dp),
                     ) {
                         Text(stringResource(R.string.save_button))
                     }
@@ -453,7 +462,7 @@ fun MultilineTextInputDialog(
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(R.string.cancel_button))
                 }
             }

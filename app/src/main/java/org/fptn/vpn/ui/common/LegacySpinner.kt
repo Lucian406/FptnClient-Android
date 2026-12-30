@@ -24,14 +24,19 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,15 +83,30 @@ fun <T> LegacySpinner(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var anchorWidthPx by remember { mutableIntStateOf(0) }
+    val popupInputMode = remember { arrayOfNulls<InputModeManager>(1) }
+
     val density = LocalDensity.current
     val colors = LocalThemeColors.current
     val anchorRequester = remember { FocusRequester() }
+    val itemRequesters = remember(items.size) { List(items.size) { FocusRequester() } }
+    val selectedIndex = items.indexOf(selected)
     val rowHeight = itemHeight
     val maxMenuHeight = rowHeight * maxVisibleItems + DROPDOWN_VERTICAL_PADDING
 
     LaunchedEffect(enabled) {
         if (!enabled) {
             expanded = false
+        }
+    }
+
+    LaunchedEffect(expanded) {
+        if (expanded && selectedIndex >= 0) {
+            repeat(5) {
+                withFrameNanos { }
+                if (runCatching { itemRequesters[selectedIndex].requestFocus() }.isSuccess) {
+                    return@LaunchedEffect
+                }
+            }
         }
     }
 
@@ -137,7 +157,12 @@ fun <T> LegacySpinner(
             }
             DropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
+                onDismissRequest = {
+                    if (popupInputMode[0]?.inputMode == InputMode.Touch) {
+                        FocusHighlightGate.onPointerActivity()
+                    }
+                    expanded = false
+                },
                 modifier = Modifier
                     .width(with(density) { anchorWidthPx.toDp() })
                     .heightIn(max = maxMenuHeight)
@@ -150,10 +175,13 @@ fun <T> LegacySpinner(
                     LocalDensity provides density,
                     LocalLayoutDirection provides LayoutDirection.Ltr
                 ) {
-                    items.forEach { item ->
+                    val inputModeManager = LocalInputModeManager.current
+                    popupInputMode[0] = inputModeManager
+                    items.forEachIndexed { index, item ->
                         DropdownMenuItem(
                             modifier = Modifier
                                 .heightIn(min = rowHeight)
+                                .focusRequester(itemRequesters[index])
                                 .tvFocusHighlight(cornerRadius = 8.dp),
                             text = {
                                 Text(
@@ -166,6 +194,9 @@ fun <T> LegacySpinner(
                                 )
                             },
                             onClick = {
+                                if (inputModeManager.inputMode == InputMode.Touch) {
+                                    FocusHighlightGate.onPointerActivity()
+                                }
                                 onSelect(item)
                                 expanded = false
                             },

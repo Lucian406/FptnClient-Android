@@ -61,6 +61,7 @@ import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LanguageDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.ResourcesUtils.getStringResourceByName
 import org.fptn.vpn.vpnclient.exception.ErrorCode
@@ -190,8 +191,8 @@ fun LoginScreen(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp, max = 140.dp)
                 .padding(top = 16.dp)
-                .tvFocusHighlight(interactionSource = interactionSource, cornerRadius = 12.dp)
-                .legacyDrawableBackground(R.drawable.round_back_white10_20),
+                .legacyDrawableBackground(R.drawable.round_back_white10_20)
+                .tvFocusHighlight(interactionSource = interactionSource, cornerRadius = 12.dp),
         ) {
             BasicTextField(
                 value = tokenText,
@@ -200,8 +201,9 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .align(Alignment.TopStart)
                     .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp)
+                    .textFieldFocusKeys()
                     .focusProperties {
-                        if (isTv) down = loginButtonRequester
+                        down = loginButtonRequester
                     },
                 textStyle = TextStyle(color = AppTheme.colors.inputText, fontSize = 16.sp),
                 singleLine = false,

@@ -19,6 +19,8 @@ import org.fptn.vpn.R
 import java.io.FileNotFoundException
 import java.io.IOException
 import org.fptn.vpn.ui.theme.AppTheme
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
 
 /**
  * File-level errors during token import from a .txt file.
@@ -154,6 +156,9 @@ fun TokenImportErrorDialog(
     }
 
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -176,7 +181,7 @@ fun TokenImportErrorDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

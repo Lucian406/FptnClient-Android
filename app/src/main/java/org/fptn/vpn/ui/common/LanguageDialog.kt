@@ -75,7 +75,7 @@ fun LanguageDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(
                         text = stringResource(R.string.cancel_button),
                         fontSize = 14.sp,

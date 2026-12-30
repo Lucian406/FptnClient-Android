@@ -67,6 +67,7 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.coroutines.Dispatchers
@@ -265,6 +266,7 @@ fun PerAppVpnModeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 6.dp)
+                            .textFieldFocusKeys()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                         decorationBox = { inner ->
                             if (searchQuery.isEmpty()) {

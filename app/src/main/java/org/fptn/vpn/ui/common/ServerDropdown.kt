@@ -27,16 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.theme.LocalThemeColors
-import org.fptn.vpn.utils.isTv
 import androidx.compose.foundation.layout.height
 
 @Composable
@@ -51,10 +52,10 @@ fun ServerDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var anchorWidthPx by remember { mutableIntStateOf(0) }
+    val popupInputMode = remember { arrayOfNulls<InputModeManager>(1) }
+
     val density = LocalDensity.current
     val colors = LocalThemeColors.current
-    val context = LocalContext.current
-    val isTv = remember { context.isTv() }
 
     // Close menu instantly (no animation) when enabled becomes false
     LaunchedEffect(enabled) {
@@ -97,14 +98,30 @@ fun ServerDropdown(
         }
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = {
+                if (popupInputMode[0]?.inputMode == InputMode.Touch) {
+                    FocusHighlightGate.onPointerActivity()
+                }
+                expanded = false
+            },
             modifier = Modifier
                 .width(with(density) { anchorWidthPx.toDp() })
-                .heightIn(max = 400.dp),
+                .heightIn(max = 400.dp)
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             shape = RoundedCornerShape(20.dp),
             containerColor = colors.inputBackground,
         ) {
             CompositionLocalProvider(LocalDensity provides density) {
+                val inputModeManager = LocalInputModeManager.current
+                popupInputMode[0] = inputModeManager
+                val closeWithSelection = { server: ServerEntity ->
+                    if (inputModeManager.inputMode == InputMode.Touch) {
+                        FocusHighlightGate.onPointerActivity()
+                    }
+                    onSelect(server)
+                    expanded = false
+                }
                 // One FocusRequester per focusable area per row: focusProperties wires the D-pad
                 // flow explicitly (see ServerRowFocusWiring) — the default search would drop
                 // from a name into that row's star, since the star sits on the line below it.
@@ -112,21 +129,21 @@ fun ServerDropdown(
                 // recreating the requesters would be pointless churn.
                 val nameRequesters = remember(servers.size) { List(servers.size) { FocusRequester() } }
                 val starRequesters = remember(servers.size, showFavorite) { List(servers.size) { FocusRequester() } }
-                // TV: the popup's default initial focus is a race (window attach order, focus
+                // The popup's default initial focus is a race (window attach order, focus
                 // restoration) and can land on a random row's star — OK would then toggle the
-                // wrong row's favorite. Instead, on open, take focus straight to the currently
-                // selected server's name (the touch behavior: the list opens on the selection;
-                // the menu's vertical scroll brings the focused row into view). Retried over a
-                // few frames until the popup window has attached. Keyed on Unit: relaunching on
-                // servers changes would yank focus back mid-navigation.
+                // wrong row's favorite. On a touch-opened popup on phones the menu also has no
+                // focus target at all until the first key, so that first key only focuses the
+                // first row and the yellow highlight gate never sees it. Take focus straight
+                // to the currently selected server's name on every platform (the list opens on
+                // the selection; the menu's vertical scroll brings the focused row into view).
+                // Retried over a few frames until the popup window has attached. Keyed on Unit:
+                // relaunching on servers changes would yank focus back mid-navigation.
                 val selectedIdx = servers.indexOfFirst { it.id == selected.id }.takeIf { it >= 0 } ?: 0
-                if (isTv) {
-                    LaunchedEffect(Unit) {
-                        repeat(5) {
-                            withFrameNanos { }
-                            if (runCatching { nameRequesters[selectedIdx].requestFocus() }.isSuccess) {
-                                return@LaunchedEffect
-                            }
+                LaunchedEffect(Unit) {
+                    repeat(5) {
+                        withFrameNanos { }
+                        if (runCatching { nameRequesters[selectedIdx].requestFocus() }.isSuccess) {
+                            return@LaunchedEffect
                         }
                     }
                 }
@@ -146,10 +163,7 @@ fun ServerDropdown(
                                     pingValue = server.pingMs,
                                     showFavorite = showFavorite,
                                     onFavoriteToggle = onFavoriteToggle,
-                                    onSelect = {
-                                        onSelect(server)
-                                        expanded = false
-                                    },
+                                    onSelect = { closeWithSelection(server) },
                                     wiring = ServerRowFocusWiring(
                                         name = nameRequesters[index],
                                         nameUp = nameRequesters.getOrNull(index - 1),
@@ -158,10 +172,7 @@ fun ServerDropdown(
                                     ),
                                 )
                             },
-                            onClick = {
-                                onSelect(server)
-                                expanded = false
-                            },
+                            onClick = { closeWithSelection(server) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp, horizontal = 16.dp)
                         )
                     }

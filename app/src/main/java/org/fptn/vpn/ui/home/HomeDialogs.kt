@@ -32,6 +32,8 @@ import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 
 /**
  * All the dialogs `HomeScreen` can show, extracted out of it so its own composable body stays
@@ -42,6 +44,9 @@ import org.fptn.vpn.ui.common.tvFocusHighlight
 fun TokenReminderDialog(onUpdateToken: () -> Unit, onLater: () -> Unit) {
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = {}, // Not cancelable — the user must pick "Update" or "Later".
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -55,12 +60,12 @@ fun TokenReminderDialog(onUpdateToken: () -> Unit, onLater: () -> Unit) {
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onUpdateToken) { Text(stringResource(R.string.token_reminder_update)) }
+                TextButton(onClick = onUpdateToken, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.token_reminder_update)) }
             }
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onLater) { Text(stringResource(R.string.token_reminder_later)) }
+                TextButton(onClick = onLater, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.token_reminder_later)) }
             }
         },
     )
@@ -70,6 +75,9 @@ fun TokenReminderDialog(onUpdateToken: () -> Unit, onLater: () -> Unit) {
 fun VpnSwitchDialog(onSwitch: () -> Unit, onCancel: () -> Unit) {
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onCancel,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -83,12 +91,12 @@ fun VpnSwitchDialog(onSwitch: () -> Unit, onCancel: () -> Unit) {
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onSwitch) { Text(stringResource(R.string.vpn_switch_button)) }
+                TextButton(onClick = onSwitch, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.vpn_switch_button)) }
             }
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel_button)) }
+                TextButton(onClick = onCancel, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.cancel_button)) }
             }
         },
     )
@@ -98,6 +106,9 @@ fun VpnSwitchDialog(onSwitch: () -> Unit, onCancel: () -> Unit) {
 fun VpnSetupErrorDialog(onOk: () -> Unit, onOpenVpnSettings: () -> Unit) {
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onOk,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -111,12 +122,12 @@ fun VpnSetupErrorDialog(onOk: () -> Unit, onOpenVpnSettings: () -> Unit) {
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onOk) { Text(stringResource(android.R.string.ok)) }
+                TextButton(onClick = onOk, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(android.R.string.ok)) }
             }
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.open_vpn_settings)) }
+                TextButton(onClick = onOpenVpnSettings, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.open_vpn_settings)) }
             }
         },
     )
@@ -138,6 +149,9 @@ fun BackgroundSetupDialog(
     val maxDialogContentHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         text = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -193,14 +207,14 @@ fun BackgroundSetupDialog(
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 // TV: the battery row is hidden, so "Done" must not depend on it.
-                TextButton(onClick = onDone, enabled = notificationsGranted && (isTv || batteryGranted)) {
+                TextButton(onClick = onDone, enabled = notificationsGranted && (isTv || batteryGranted), modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(R.string.background_setup_done))
                 }
             }
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDone) { Text(stringResource(R.string.background_setup_later)) }
+                TextButton(onClick = onDone, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.background_setup_later)) }
             }
         },
     )
@@ -247,6 +261,9 @@ fun ConnectFailedHelpDialog(
 ) {
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -272,7 +289,7 @@ fun ConnectFailedHelpDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_failed_help_skip)) }
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.connect_failed_help_skip)) }
             }
         },
     )

@@ -75,14 +75,16 @@ fun ShareDialog(onDismiss: () -> Unit) {
                 TextButton(onClick = {
                     shareViaMessage(context)
                     onDismiss()
-                }) {
+                },
+                    modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                ) {
                     Text(stringResource(R.string.share_via_message))
                 }
             }
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(R.string.close_button_text))
                 }
             }

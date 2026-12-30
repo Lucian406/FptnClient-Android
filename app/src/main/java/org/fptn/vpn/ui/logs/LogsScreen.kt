@@ -63,6 +63,8 @@ import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.textFieldFocusKeys
+import org.fptn.vpn.ui.common.tvFocusHighlight
 import java.io.File
 import org.fptn.vpn.ui.theme.AppTheme
 
@@ -245,7 +247,11 @@ fun LogsScreen(
                         ) {
                             BasicTextField(
                                 state = textFieldState,
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp)
+                                    .textFieldFocusKeys(verticalArrows = false)
+                                    .tvFocusHighlight(cornerRadius = 8.dp),
                                 keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
                                 textStyle = TextStyle(
                                     color = AppTheme.colors.textPrimary,

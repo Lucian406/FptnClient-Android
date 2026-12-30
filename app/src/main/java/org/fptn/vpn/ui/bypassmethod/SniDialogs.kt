@@ -37,10 +37,13 @@ import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.common.ServerDropdown
+import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.isTv
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 
 private const val TAG = "SniDialogs"
 private const val MIN_SNI_SUGGESTION_LENGTH = 3
@@ -82,7 +85,9 @@ fun AutoSelectSniDialog(
         // squeezes the ServerDropdown anchor and truncates server names ("United
         // Kingdom-Premium" barely fits) — the surface then spans the screen minus 4dp
         // per side. TV keeps today's platform width and margins.
-        modifier = if (isTv) Modifier else Modifier.padding(horizontal = 4.dp),
+        modifier = (if (isTv) Modifier else Modifier.padding(horizontal = 4.dp))
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         properties = DialogProperties(usePlatformDefaultWidth = isTv),
         onDismissRequest = onCancel,
 
@@ -130,14 +135,14 @@ fun AutoSelectSniDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = { onStart(selected, resetChecked) }) {
+                TextButton(onClick = { onStart(selected, resetChecked) }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(R.string.start_sni_checking_button_label))
                 }
             }
         },
         dismissButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onCancel) {
+                TextButton(onClick = onCancel, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
@@ -165,6 +170,9 @@ fun EditSniDialog(
 
     val dialogDensity = LocalDensity.current
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         text = {
             CompositionLocalProvider(
@@ -180,7 +188,10 @@ fun EditSniDialog(
                         },
                         label = { Text(stringResource(R.string.sni_text_view_hint)) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .textFieldFocusKeys()
+                            .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                     DropdownMenu(
                         expanded = expanded && filteredSuggestions.isNotEmpty(),
@@ -212,7 +223,9 @@ fun EditSniDialog(
                 TextButton(onClick = {
                     onSave(text)
                     onDismiss()
-                }) {
+                },
+                    modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                ) {
                     Text(stringResource(R.string.save_button))
                 }
             }
@@ -222,7 +235,9 @@ fun EditSniDialog(
                 TextButton(onClick = {
                     onResetDefault()
                     onDismiss()
-                }) {
+                },
+                    modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                ) {
                     Text(stringResource(R.string.reset_default_button))
                 }
             }

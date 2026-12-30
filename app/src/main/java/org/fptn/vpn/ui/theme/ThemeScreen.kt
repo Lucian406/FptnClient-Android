@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +72,7 @@ import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 import org.fptn.vpn.ui.common.tvFocusHighlight
@@ -282,7 +285,9 @@ fun ThemeScreen(
                     TextButton(onClick = {
                         ThemeState.deleteCustom(context, toDelete.id)
                         deleteCandidate = null
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.theme_delete_confirm), color = AppTheme.colors.hint)
                     }
                 }
@@ -292,7 +297,7 @@ fun ThemeScreen(
                     LocalDensity provides dialogDensity,
                     LocalThemeColors provides dialogColors,
                 ) {
-                    TextButton(onClick = { deleteCandidate = null }) {
+                    TextButton(onClick = { deleteCandidate = null }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.cancel_button), color = AppTheme.colors.textSecondary)
                     }
                 }
@@ -598,6 +603,7 @@ private fun ThemeEditorContent(
     var nameError by remember(theme.id) { mutableStateOf(false) }
     var nameFocused by remember { mutableStateOf(false) }
     val nameFocusRequester = remember { FocusRequester() }
+    val nameInteractions = remember { MutableInteractionSource() }
 
     LaunchedEffect(theme.id) {
         if (focusNameInitially) {
@@ -610,7 +616,7 @@ private fun ThemeEditorContent(
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (isTv && nameFocused && event.type == KeyEventType.KeyDown) {
+                if (nameFocused && event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.DirectionDown -> {
                             firstColorRequester.requestFocus()
@@ -647,10 +653,12 @@ private fun ThemeEditorContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .legacyDrawableBackground(R.drawable.round_back_white10_20)
+                .tvFocusHighlight(interactionSource = nameInteractions, cornerRadius = 8.dp)
                 .padding(12.dp),
         ) {
             BasicTextField(
                 value = nameInput,
+                interactionSource = nameInteractions,
                 onValueChange = { raw ->
                     val limited = ThemeState.limitThemeNameInput(raw)
                     nameInput = limited
@@ -665,6 +673,7 @@ private fun ThemeEditorContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(nameFocusRequester)
+                    .textFieldFocusKeys()
                     .onFocusChanged { nameFocused = it.isFocused }
                     .focusProperties {
                         if (isTv) down = firstColorRequester
@@ -826,6 +835,7 @@ private fun ThemeColorPickerDialog(
     var hexError by remember { mutableStateOf(false) }
     var hexFocused by remember { mutableStateOf(false) }
     var swatchFocusedOnce by remember { mutableStateOf(false) }
+    val hexInteractions = remember { MutableInteractionSource() }
     val scrollState = rememberScrollState()
     val hintColor = if (isHintField) selectedColor else themeHintColor
 
@@ -871,7 +881,7 @@ private fun ThemeColorPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPreviewKeyEvent { event ->
-                            if (isTv && hexFocused && event.type == KeyEventType.KeyDown) {
+                            if (hexFocused && event.type == KeyEventType.KeyDown) {
                                 when (event.key) {
                                     Key.DirectionDown -> {
                                         applyRequester.requestFocus()
@@ -893,7 +903,7 @@ private fun ThemeColorPickerDialog(
                     Row(
                         modifier = Modifier
                             .padding(bottom = 8.dp)
-                            .then(if (!isTv) Modifier.focusable() else Modifier),
+                            .then(if (!isTv) Modifier.tvFocusHighlight(cornerRadius = 8.dp).focusable() else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -933,10 +943,12 @@ private fun ThemeColorPickerDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .legacyDrawableBackground(R.drawable.round_back_white10_20)
+                                .tvFocusHighlight(interactionSource = hexInteractions, cornerRadius = 8.dp)
                                 .padding(10.dp),
                         ) {
                             BasicTextField(
                                 value = hexInput,
+                                interactionSource = hexInteractions,
                                 onValueChange = { raw ->
                                     hexInput = raw.uppercase()
                                         .filter { it == '#' || it.isDigit() || it in 'A'..'F' }

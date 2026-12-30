@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
 import org.fptn.vpn.services.snichecker.SniImportError
 import org.fptn.vpn.ui.theme.AppTheme
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
 
 /**
  * Remembers a launcher that opens the system file picker filtered to .txt / .sni files and
@@ -108,6 +110,9 @@ fun SniImportErrorDialog(
     }
 
     AlertDialog(
+        modifier = Modifier
+            .trackFocusHighlightNavKeys()
+            .trackFocusHighlightPointer(),
         onDismissRequest = onDismiss,
         title = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -130,7 +135,7 @@ fun SniImportErrorDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

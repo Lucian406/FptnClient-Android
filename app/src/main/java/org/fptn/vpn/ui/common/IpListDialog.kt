@@ -350,7 +350,7 @@ fun IpListDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss, enabled = !importing) {
+                TextButton(onClick = onDismiss, enabled = !importing, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(android.R.string.ok))
                 }
             }
@@ -404,14 +404,16 @@ fun IpListDialog(
                         showClearConfirm = false
                         IpRoutingStore.clear(context, listId)
                         refreshKey++
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.domain_list_clear_confirm_button))
                     }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { showClearConfirm = false }) {
+                    TextButton(onClick = { showClearConfirm = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.cancel_button))
                     }
                 }

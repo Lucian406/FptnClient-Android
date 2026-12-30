@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -291,19 +292,37 @@ private val FocusMovingKeys = setOf(
  * [FocusHighlightGate] ON whenever a focus-moving hardware key goes down anywhere in the app
  * window. Never consumes the event; install it once on the app root (see `MainActivity`).
  */
-fun Modifier.trackFocusHighlightNavKeys(): Modifier = onPreviewKeyEvent { event ->
-    if (event.type == KeyEventType.KeyDown) {
-        // A dialog may have just closed (see DialogFocusRestore): the touch-mode exit that
-        // THIS keypress triggers re-assigns view focus before we get here, so put the
-        // opener back first - the keypress then acts on the opener, as intended. This must
-        // run for Enter/Center too, not only focus-moving keys: otherwise the first key
-        // after a touch-close can land on whatever the framework focused instead.
-        DialogFocusRestore.preKeyReassert()
-        if (event.key in FocusMovingKeys) {
-            FocusHighlightGate.onNavigationKey()
+fun Modifier.trackFocusHighlightNavKeys(): Modifier = composed {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnTouchModeChangeListener { inTouchMode ->
+            // The first hardware key in a touch-opened dialog/popup exits touch mode before
+            // the key reaches Compose focus search. Without this, that first key only focuses
+            // the first clickable (which is not focusable in touch mode) while the gate stays
+            // OFF, so the focused button/row paints no highlight until the second key.
+            if (!inTouchMode) {
+                FocusHighlightGate.onNavigationKey()
+            }
+        }
+        view.viewTreeObserver.addOnTouchModeChangeListener(listener)
+        onDispose {
+            view.viewTreeObserver.removeOnTouchModeChangeListener(listener)
         }
     }
-    false
+    onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown) {
+            // A dialog may have just closed (see DialogFocusRestore): the touch-mode exit that
+            // THIS keypress triggers re-assigns view focus before we get here, so put the
+            // opener back first - the keypress then acts on the opener, as intended. This must
+            // run for Enter/Center too, not only focus-moving keys: otherwise the first key
+            // after a touch-close can land on whatever the framework focused instead.
+            DialogFocusRestore.preKeyReassert()
+            if (event.key in FocusMovingKeys) {
+                FocusHighlightGate.onNavigationKey()
+            }
+        }
+        false
+    }
 }
 
 /**

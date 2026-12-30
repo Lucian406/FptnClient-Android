@@ -57,6 +57,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.fptn.vpn.ui.theme.AppTheme
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -211,6 +213,9 @@ fun TokenManagementScreen(
         }
 
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { showErrorDialog = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -237,11 +242,13 @@ fun TokenManagementScreen(
                         TextButton(onClick = {
                             showErrorDialog = false
                             onNavigateToUpdateToken()
-                        }) {
+                        },
+                            modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                        ) {
                             Text(stringResource(R.string.update_token_button))
                         }
                     } else {
-                        TextButton(onClick = { showErrorDialog = false }) {
+                        TextButton(onClick = { showErrorDialog = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                             Text(stringResource(android.R.string.ok))
                         }
                     }
@@ -250,7 +257,7 @@ fun TokenManagementScreen(
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
                     if (errorType == "TOKEN_EXISTS") {
-                        TextButton(onClick = { showErrorDialog = false }) {
+                        TextButton(onClick = { showErrorDialog = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                             Text(stringResource(R.string.cancel_button))
                         }
                     }
@@ -270,6 +277,9 @@ fun TokenManagementScreen(
     tokenToDelete?.let { token ->
         val dialogDensity = LocalDensity.current
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { tokenToDelete = null },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -291,14 +301,16 @@ fun TokenManagementScreen(
                     TextButton(onClick = {
                         viewModel.deleteToken(token)
                         tokenToDelete = null
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.token_delete))
                     }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { tokenToDelete = null }) {
+                    TextButton(onClick = { tokenToDelete = null }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.cancel_button))
                     }
                 }

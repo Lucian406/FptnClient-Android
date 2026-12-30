@@ -356,7 +356,7 @@ fun DomainListDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss, enabled = !importing) {
+                TextButton(onClick = onDismiss, enabled = !importing, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(android.R.string.ok))
                 }
             }
@@ -410,14 +410,16 @@ fun DomainListDialog(
                         showClearConfirm = false
                         DomainListStore.clear(context, listId)
                         refreshKey++
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.domain_list_clear_confirm_button))
                     }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { showClearConfirm = false }) {
+                    TextButton(onClick = { showClearConfirm = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.cancel_button))
                     }
                 }
@@ -474,7 +476,7 @@ fun DomainImportErrorDialog(
         },
         confirmButton = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

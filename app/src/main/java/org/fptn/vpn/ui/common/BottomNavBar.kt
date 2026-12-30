@@ -1,6 +1,8 @@
 package org.fptn.vpn.ui.common
 
 import android.content.res.ColorStateList
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -126,6 +128,45 @@ fun BottomNavBar(
             view.menu.findItem(R.id.menuShare)?.apply {
                 title = shareTitle
                 isVisible = !hideShareButton
+            }
+
+            // Material's BottomNavigationView leaves the middle item out of horizontal
+            // focus search: RIGHT from Home and LEFT from Share jump over Settings straight
+            // to each other (setting nextFocus*Id does not help — the widget's own focus
+            // search ignores it). Intercept LEFT/RIGHT on the item views and move focus to the
+            // intended neighbor so D-pad/keyboard can reach every tab.
+            val homeItem = view.findViewById<View>(R.id.menuHome)
+            val settingsItem = view.findViewById<View>(R.id.menuSettings)
+            val shareItem = view.findViewById<View>(R.id.menuShare)
+            // BottomNavigationView is a native view: its touch handling never reaches the
+            // Compose root's pointer tracker, so a tap on the bar left the highlight gate ON
+            // after keyboard navigation and the next screen/dialog flashed a yellow highlight.
+            val pointerListener = View.OnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    FocusHighlightGate.onPointerActivity()
+                }
+                false
+            }
+            view.setOnTouchListener(pointerListener)
+            homeItem?.setOnTouchListener(pointerListener)
+            settingsItem?.setOnTouchListener(pointerListener)
+            shareItem?.setOnTouchListener(pointerListener)
+            fun focusNeighbor(target: View?): Boolean =
+                target != null && target.isShown && target.isFocusable && target.requestFocus()
+            homeItem?.setOnKeyListener { _, keyCode, event ->
+                event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
+                    focusNeighbor(settingsItem)
+            }
+            settingsItem?.setOnKeyListener { _, keyCode, event ->
+                event.action == KeyEvent.ACTION_DOWN && when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> focusNeighbor(homeItem)
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> focusNeighbor(shareItem)
+                    else -> false
+                }
+            }
+            shareItem?.setOnKeyListener { _, keyCode, event ->
+                event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT &&
+                    focusNeighbor(settingsItem)
             }
 
             view.setOnItemSelectedListener { item ->

@@ -64,6 +64,7 @@ import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
+import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.ResourcesUtils.getStringResourceByName
 import org.fptn.vpn.vpnclient.exception.ErrorCode
@@ -72,6 +73,8 @@ import org.fptn.vpn.ui.common.TokenImportError
 import org.fptn.vpn.ui.common.TokenImportErrorDialog
 import org.fptn.vpn.ui.common.rememberTokenFilePicker
 import org.fptn.vpn.ui.theme.AppTheme
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 
 private const val TAG = "UpdateTokenScreen"
 private val TOKEN_CLIPBOARD_PREFIXES = listOf("fptn:", "fptnb:")
@@ -198,7 +201,8 @@ fun UpdateTokenScreen(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp, max = 140.dp)
                     .padding(top = 16.dp)
-                    .legacyDrawableBackground(R.drawable.round_back_white10_20),
+                    .legacyDrawableBackground(R.drawable.round_back_white10_20)
+                    .tvFocusHighlight(interactionSource = interactionSource, cornerRadius = 12.dp),
             ) {
                 BasicTextField(
                     value = tokenText,
@@ -212,7 +216,8 @@ fun UpdateTokenScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopStart)
-                        .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp),
+                        .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp)
+                        .textFieldFocusKeys(),
                     textStyle = TextStyle(color = AppTheme.colors.inputText, fontSize = 16.sp),
                     singleLine = false,
                     maxLines = 5,
@@ -320,6 +325,9 @@ fun UpdateTokenScreen(
     if (showNotFoundError) {
         val dialogDensity = LocalDensity.current
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { showNotFoundError = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -341,14 +349,16 @@ fun UpdateTokenScreen(
                     TextButton(onClick = {
                         showNotFoundError = false
                         onNavigateToTokenManagement()
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.token_management_title))
                     }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { showNotFoundError = false }) {
+                    TextButton(onClick = { showNotFoundError = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.cancel_button))
                     }
                 }

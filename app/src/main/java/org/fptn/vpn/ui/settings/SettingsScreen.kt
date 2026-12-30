@@ -67,6 +67,8 @@ import org.fptn.vpn.utils.isTv
 import org.fptn.vpn.ui.theme.AppTheme
 import org.fptn.vpn.ui.theme.ThemeState
 import org.fptn.vpn.ui.theme.displayName
+import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
+import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 
 private const val TAG = "SettingsScreen"
 
@@ -363,6 +365,9 @@ fun SettingsScreen(
 
     if (showLogoutConfirm) {
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { showLogoutConfirm = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -389,14 +394,16 @@ fun SettingsScreen(
                         showLogoutConfirm = false
                         viewModel.deleteAllServers()
                         onLoggedOut()
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.yes))
                     }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { showLogoutConfirm = false }) {
+                    TextButton(onClick = { showLogoutConfirm = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.no))
                     }
                 }
@@ -406,6 +413,9 @@ fun SettingsScreen(
 
     if (showBatteryOptimizationDialog) {
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { showBatteryOptimizationDialog = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -422,7 +432,9 @@ fun SettingsScreen(
                     TextButton(onClick = {
                         showBatteryOptimizationDialog = false
                         requestBatteryOptimizationExemption(context)
-                    }) { Text(stringResource(R.string.grant)) }
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) { Text(stringResource(R.string.grant)) }
                 }
             },
             dismissButton = {
@@ -430,7 +442,9 @@ fun SettingsScreen(
                     TextButton(onClick = {
                         showBatteryOptimizationDialog = false
                         XLog.tag(TAG).w("Battery optimization exemption denied by user")
-                    }) { Text(stringResource(R.string.deny)) }
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) { Text(stringResource(R.string.deny)) }
                 }
             },
         )
@@ -438,6 +452,9 @@ fun SettingsScreen(
 
     if (showBackgroundDataDialog) {
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { showBackgroundDataDialog = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -454,7 +471,9 @@ fun SettingsScreen(
                     TextButton(onClick = {
                         showBackgroundDataDialog = false
                         requestBackgroundDataTransferPermission(context)
-                    }) { Text(stringResource(R.string.grant)) }
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) { Text(stringResource(R.string.grant)) }
                 }
             },
             dismissButton = {
@@ -462,7 +481,9 @@ fun SettingsScreen(
                     TextButton(onClick = {
                         showBackgroundDataDialog = false
                         XLog.tag(TAG).w("Background data transfer permission denied by user")
-                    }) { Text(stringResource(R.string.deny)) }
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) { Text(stringResource(R.string.deny)) }
                 }
             },
         )
@@ -470,6 +491,9 @@ fun SettingsScreen(
 
     if (showClearLogsConfirm) {
         AlertDialog(
+            modifier = Modifier
+                .trackFocusHighlightNavKeys()
+                .trackFocusHighlightPointer(),
             onDismissRequest = { showClearLogsConfirm = false },
             title = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
@@ -487,12 +511,14 @@ fun SettingsScreen(
                         showClearLogsConfirm = false
                         XLogInitializer.clearLogs(context)
                         Toast.makeText(context, R.string.logs_cleared, Toast.LENGTH_SHORT).show()
-                    }) { Text(stringResource(R.string.yes)) }
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) { Text(stringResource(R.string.yes)) }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { showClearLogsConfirm = false }) { Text(stringResource(R.string.no)) }
+                    TextButton(onClick = { showClearLogsConfirm = false }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.no)) }
                 }
             },
         )

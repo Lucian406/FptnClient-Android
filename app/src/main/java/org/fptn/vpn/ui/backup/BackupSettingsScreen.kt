@@ -65,6 +65,7 @@ import java.util.Locale
 import org.fptn.vpn.ui.theme.FontScaleState
 import org.fptn.vpn.ui.theme.ThemeState
 import org.fptn.vpn.ui.theme.AppTheme
+import org.fptn.vpn.ui.common.tvFocusHighlight
 
 private const val TAG = "BackupSettingsScreen"
 
@@ -269,14 +270,16 @@ fun BackupSettingsScreen(
                     TextButton(onClick = {
                         showRestoreConfirm = null
                         restoreFromUri(context, uri)
-                    }) {
+                    },
+                        modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp),
+                    ) {
                         Text(stringResource(R.string.yes))
                     }
                 }
             },
             dismissButton = {
                 CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                    TextButton(onClick = { showRestoreConfirm = null }) {
+                    TextButton(onClick = { showRestoreConfirm = null }, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) {
                         Text(stringResource(R.string.no))
                     }
                 }
