@@ -1,12 +1,20 @@
 package org.fptn.vpn.ui.common
 
 import android.content.res.ColorStateList
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Build
+import android.util.StateSet
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -17,6 +25,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.theme.LocalThemeColors
+import org.fptn.vpn.ui.theme.ThemeColors
+import org.fptn.vpn.ui.theme.contrastRatio
 
 /**
  * Compose wrapper around the app's real `BottomNavigationView` (Home / Settings / Share),
@@ -109,6 +119,8 @@ fun BottomNavBar(
             view.itemIconTintList = tintStates
             view.itemTextColor = tintStates
             view.setItemActiveIndicatorColor(ColorStateList.valueOf(indicatorColor))
+            view.itemRippleColor = null
+            view.itemBackground = bottomNavFocusBackground(view, colors)
             view.layoutDirection = if (layoutDirection == LayoutDirection.Rtl) {
                 View.LAYOUT_DIRECTION_RTL
             } else {
@@ -138,6 +150,11 @@ fun BottomNavBar(
             val homeItem = view.findViewById<View>(R.id.menuHome)
             val settingsItem = view.findViewById<View>(R.id.menuSettings)
             val shareItem = view.findViewById<View>(R.id.menuShare)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                homeItem?.defaultFocusHighlightEnabled = false
+                settingsItem?.defaultFocusHighlightEnabled = false
+                shareItem?.defaultFocusHighlightEnabled = false
+            }
             // BottomNavigationView is a native view: its touch handling never reaches the
             // Compose root's pointer tracker, so a tap on the bar left the highlight gate ON
             // after keyboard navigation and the next screen/dialog flashed a yellow highlight.
@@ -195,4 +212,49 @@ fun BottomNavBar(
             }
         },
     )
+}
+
+private fun bottomNavFocusBackground(view: View, colors: ThemeColors): Drawable {
+    val density = view.resources.displayMetrics.density
+    val corner = 16f * density
+    val stroke = 2f * density
+    val haloWidth = 4f * density
+    val focusColor = colors.focus.copy(alpha = 1f).toArgb()
+    val haloColor = if (colors.focus.contrastRatio(colors.background) < 2f) {
+        if (colors.focus.luminance() > 0.5f) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    } else {
+        null
+    }
+    fun focusShape(alpha: Float): GradientDrawable {
+        val inset = if (haloColor == null) stroke / 2f else haloWidth / 2f + stroke / 2f
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = (corner - inset).coerceAtLeast(0f)
+            setColor(colors.focus.copy(alpha = alpha).toArgb())
+            setStroke(stroke.toInt(), focusColor)
+        }
+    }
+    fun stateDrawable(alpha: Float): Drawable {
+        val fill = focusShape(alpha)
+        val inset = if (haloColor == null) stroke / 2f else haloWidth / 2f + stroke / 2f
+        if (haloColor == null) {
+            return LayerDrawable(arrayOf<Drawable>(fill)).apply {
+                setLayerInset(0, inset.toInt(), inset.toInt(), inset.toInt(), inset.toInt())
+            }
+        }
+        val halo = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = corner
+            setColor(android.graphics.Color.TRANSPARENT)
+            setStroke(haloWidth.toInt(), haloColor)
+        }
+        return LayerDrawable(arrayOf<Drawable>(halo, fill)).apply {
+            setLayerInset(1, inset.toInt(), inset.toInt(), inset.toInt(), inset.toInt())
+        }
+    }
+    return StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), stateDrawable(0.35f))
+        addState(intArrayOf(android.R.attr.state_pressed), stateDrawable(0.5f))
+        addState(StateSet.WILD_CARD, ColorDrawable(android.graphics.Color.TRANSPARENT))
+    }
 }

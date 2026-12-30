@@ -153,54 +153,58 @@ fun ThemeScreen(
         finishEditing()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .legacyDrawableBackground(R.drawable.application_background)
-            .safeDrawingPadding(),
-    ) {
-        ThemeHeader(
-            editing = editingThemeId != null,
-            onBack = {
-                if (editingThemeId != null) {
-                    finishEditing()
-                } else {
-                    onNavigateBack()
-                }
-            },
-        )
+    val previewColors = if (editingThemeId != null) draftColors ?: dialogColors else dialogColors
 
-        val editId = editingThemeId
-        if (editId == null) {
-            ThemeListContent(
-                onOpenEditor = { id, focusName ->
-                    focusNameOnOpen = focusName
-                    draftColors = ThemeState.customThemes.firstOrNull { it.id == id }?.colors
-                    editingThemeId = id
+    CompositionLocalProvider(LocalThemeColors provides previewColors) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .legacyDrawableBackground(R.drawable.application_background)
+                .safeDrawingPadding(),
+        ) {
+            ThemeHeader(
+                editing = editingThemeId != null,
+                onBack = {
+                    if (editingThemeId != null) {
+                        finishEditing()
+                    } else {
+                        onNavigateBack()
+                    }
                 },
-                onDelete = { deleteCandidate = it },
             )
-        } else {
-            val theme = ThemeState.customThemes.firstOrNull { it.id == editId }
-            val colors = draftColors
-            if (theme == null || colors == null) {
-                LaunchedEffect(editId) {
-                    editingThemeId = null
-                    draftColors = null
-                }
+
+            val editId = editingThemeId
+            if (editId == null) {
+                ThemeListContent(
+                    onOpenEditor = { id, focusName ->
+                        focusNameOnOpen = focusName
+                        draftColors = ThemeState.customThemes.firstOrNull { it.id == id }?.colors
+                        editingThemeId = id
+                    },
+                    onDelete = { deleteCandidate = it },
+                )
             } else {
-                key(editId) {
-                    ThemeEditorContent(
-                        theme = theme,
-                        colors = colors,
-                        focusNameInitially = focusNameOnOpen,
-                        onDone = { finishEditing() },
-                        onPickColor = { field, color ->
-                            colorPickerField = field
-                            colorPickerOriginal = color
-                        },
-                        onReset = { draftColors = DefaultThemeColors },
-                    )
+                val theme = ThemeState.customThemes.firstOrNull { it.id == editId }
+                val colors = draftColors
+                if (theme == null || colors == null) {
+                    LaunchedEffect(editId) {
+                        editingThemeId = null
+                        draftColors = null
+                    }
+                } else {
+                    key(editId) {
+                        ThemeEditorContent(
+                            theme = theme,
+                            colors = colors,
+                            focusNameInitially = focusNameOnOpen,
+                            onDone = { finishEditing() },
+                            onPickColor = { field, color ->
+                                colorPickerField = field
+                                colorPickerOriginal = color
+                            },
+                            onReset = { draftColors = DefaultThemeColors },
+                        )
+                    }
                 }
             }
         }
@@ -212,29 +216,31 @@ fun ThemeScreen(
     if (field != null && editingThemeId != null) {
         val currentColors = draftColors
         if (currentColors != null) {
-            ThemeColorPickerDialog(
-                fieldLabel = stringResource(field.labelRes),
-                isHintField = field == ThemeColorField.HINT,
-                themeHintColor = currentColors.hint,
-                initialColor = colorPickerOriginal ?: field.get(currentColors),
-                onPreview = { newColor ->
-                    val latest = draftColors ?: currentColors
-                    draftColors = field.with(latest, newColor)
-                },
-                onCancel = {
-                    val original = colorPickerOriginal
-                    if (original != null) {
+            CompositionLocalProvider(LocalThemeColors provides previewColors) {
+                ThemeColorPickerDialog(
+                    fieldLabel = stringResource(field.labelRes),
+                    isHintField = field == ThemeColorField.HINT,
+                    themeHintColor = currentColors.hint,
+                    initialColor = colorPickerOriginal ?: field.get(currentColors),
+                    onPreview = { newColor ->
                         val latest = draftColors ?: currentColors
-                        draftColors = field.with(latest, original)
-                    }
-                    colorPickerField = null
-                    colorPickerOriginal = null
-                },
-                onDone = {
-                    colorPickerField = null
-                    colorPickerOriginal = null
-                },
-            )
+                        draftColors = field.with(latest, newColor)
+                    },
+                    onCancel = {
+                        val original = colorPickerOriginal
+                        if (original != null) {
+                            val latest = draftColors ?: currentColors
+                            draftColors = field.with(latest, original)
+                        }
+                        colorPickerField = null
+                        colorPickerOriginal = null
+                    },
+                    onDone = {
+                        colorPickerField = null
+                        colorPickerOriginal = null
+                    },
+                )
+            }
         } else {
             LaunchedEffect(editingThemeId) {
                 colorPickerField = null
@@ -1016,7 +1022,14 @@ private fun ThemeColorPickerDialog(
                                 val selected = color.toArgb() == selectedColor.toArgb()
                                 var swatchFocused by remember { mutableStateOf(false) }
                                 val isFirst = rowIndex == 0 && colIndex == 0
-                                val focusBorderColor = if (color.luminance() > 0.6f) Color.Black else AppTheme.colors.focus
+                                val focusColor = AppTheme.colors.focus
+                                val focusBorderColor = if (focusColor.contrastRatio(color) >= 2f) {
+                                    focusColor
+                                } else if (color.luminance() > 0.5f) {
+                                    Color.Black
+                                } else {
+                                    Color.White
+                                }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)

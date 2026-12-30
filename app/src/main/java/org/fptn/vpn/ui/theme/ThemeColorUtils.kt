@@ -1,8 +1,17 @@
 package org.fptn.vpn.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import java.util.Locale
+
+fun Color.contrastRatio(other: Color): Float {
+    val a = luminance()
+    val b = other.luminance()
+    val hi = maxOf(a, b)
+    val lo = minOf(a, b)
+    return (hi + 0.05f) / (lo + 0.05f)
+}
 
 fun Color.toThemeArgbLong(): Long = toArgb().toLong() and 0xFFFFFFFFL
 
