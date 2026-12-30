@@ -222,6 +222,7 @@ public class FptnService extends VpnService {
     private final MutableLiveData<FptnServiceState> serviceStateMutableLiveData = new MutableLiveData<>(FptnServiceState.INITIAL);
     @Getter
     private final MutableLiveData<Triple<String, String, Long>> speedAndDurationMutableLiveData = new MutableLiveData<>();
+    private volatile long lastNotificationSpeedUpdateElapsedMs;
     @Getter
     private final MutableLiveData<Pair<Long, Long>> trafficBytesLiveData = new MutableLiveData<>(new Pair<>(0L, 0L));
     @Getter
@@ -280,25 +281,31 @@ public class FptnService extends VpnService {
             boolean showSpeed = SharedPrefUtils.getShowSpeedInNotification(getApplication());
             boolean showTraffic = SharedPrefUtils.getShowTrafficInNotification(getApplication());
             if (showSpeed || showTraffic) {
-                String serverInfo = getActionConnectServerInfo();
-                updateNotificationWithMessage(
-                        context -> String.format("%s %s", context.getString(R.string.connected_to), serverInfo),
-                        context -> {
-                            StringBuilder message = new StringBuilder();
-                            if (showSpeed) {
-                                message.append(String.format(context.getString(R.string.download_upload_speed_pattern), downloadSpeed, uploadSpeed));
-                            }
-                            if (showTraffic) {
-                                if (message.length() > 0) {
-                                    message.append("\n");
+                PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                boolean screenInteractive = powerManager == null || powerManager.isInteractive();
+                long nowElapsed = SystemClock.elapsedRealtime();
+                if (screenInteractive || nowElapsed - lastNotificationSpeedUpdateElapsedMs >= 5000L) {
+                    lastNotificationSpeedUpdateElapsedMs = nowElapsed;
+                    String serverInfo = getActionConnectServerInfo();
+                    updateNotificationWithMessage(
+                            context -> String.format("%s %s", context.getString(R.string.connected_to), serverInfo),
+                            context -> {
+                                StringBuilder message = new StringBuilder();
+                                if (showSpeed) {
+                                    message.append(String.format(context.getString(R.string.download_upload_speed_pattern), downloadSpeed, uploadSpeed));
                                 }
-                                message.append(String.format(context.getString(R.string.download_upload_traffic_pattern),
-                                        Formatter.formatFileSize(context, totalDownload),
-                                        Formatter.formatFileSize(context, totalUpload)));
+                                if (showTraffic) {
+                                    if (message.length() > 0) {
+                                        message.append("\n");
+                                    }
+                                    message.append(String.format(context.getString(R.string.download_upload_traffic_pattern),
+                                            Formatter.formatFileSize(context, totalDownload),
+                                            Formatter.formatFileSize(context, totalUpload)));
+                                }
+                                return message.toString();
                             }
-                            return message.toString();
-                        }
-                );
+                    );
+                }
             }
 
             speedAndDurationMutableLiveData.postValue(new Triple<>(downloadSpeed, uploadSpeed, duration));

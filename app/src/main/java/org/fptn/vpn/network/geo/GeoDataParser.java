@@ -667,15 +667,32 @@ public final class GeoDataParser {
             int b1 = raw.read();
             int b2 = raw.read();
             raw.reset();
-            InputStream in = (b1 == 0x1F && b2 == 0x8B) ? new GZIPInputStream(raw) : raw;
-            ByteArrayOutputStream bos = new ByteArrayOutputStream(
-                    (int) Math.min(Math.max(file.length(), 64), 32 * 1024 * 1024));
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                bos.write(buffer, 0, read);
+            if (b1 == 0x1F && b2 == 0x8B) {
+                try (InputStream in = new GZIPInputStream(raw)) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream(
+                            (int) Math.min(Math.max(file.length(), 64), 32 * 1024 * 1024));
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) {
+                        bos.write(buffer, 0, read);
+                    }
+                    return bos.toByteArray();
+                }
             }
-            return bos.toByteArray();
+            long length = file.length();
+            if (length > Integer.MAX_VALUE - 8) {
+                throw new IOException("Geo file too large");
+            }
+            byte[] data = new byte[(int) length];
+            int offset = 0;
+            while (offset < data.length) {
+                int read = raw.read(data, offset, data.length - offset);
+                if (read < 0) {
+                    break;
+                }
+                offset += read;
+            }
+            return offset == data.length ? data : Arrays.copyOf(data, offset);
         }
     }
 }

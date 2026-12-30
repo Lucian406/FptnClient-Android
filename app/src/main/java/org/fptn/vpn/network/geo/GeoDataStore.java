@@ -469,11 +469,13 @@ public final class GeoDataStore {
                 return cached.index;
             }
             try {
+                long startedNs = System.nanoTime();
                 GeoFileIndex index = GeoDataParser.scan(file, type);
+                long elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L;
                 CACHE[type.ordinal()] = new CacheEntry(size, mtime, index, null);
                 XLog.tag(TAG).i("Scanned %s [categories=%d, records=%d, skipped=%d, ms=%d]",
                         file.getName(), index.totalCategories, index.totalRecords,
-                        index.skippedRecords, 0);
+                        index.skippedRecords, elapsedMs);
                 return index;
             } catch (IOException | GeoFormatException | RuntimeException | OutOfMemoryError e) {
                 String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();

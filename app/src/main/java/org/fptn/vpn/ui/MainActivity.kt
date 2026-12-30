@@ -74,7 +74,10 @@ class MainActivity : AppCompatActivity() {
         // every activity create/resume, so setting it here would be overridden right away.
 
         val requestedRoute = intent.getStringExtra(EXTRA_ROUTE)
-        val startRoute = requestedRoute?.let { validateRouteForSession(it) } ?: AppRoute.SPLASH
+        val startRoute = requestedRoute
+            ?.takeIf { it in KNOWN_ROUTES }
+            ?.let { validateRouteForSession(it) }
+            ?: AppRoute.SPLASH
         setContent {
             navController = rememberNavController()
             FptnTheme {
@@ -169,6 +172,9 @@ class MainActivity : AppCompatActivity() {
         // open when the SNI-check notification is tapped. Forward the route into the existing
         // NavHost instead of silently dropping it.
         val route = intent.getStringExtra(EXTRA_ROUTE) ?: return
+        if (route !in KNOWN_ROUTES) {
+            return
+        }
         // Same session gate as onCreate: never navigate to an authenticated route when the
         // user is not signed in. Force-route to Login instead so the Compose back stack ends up
         // at the right destination even if the app was reopened from a stale notification.
@@ -194,6 +200,7 @@ class MainActivity : AppCompatActivity() {
      * and a token in the DB.
      */
     private fun validateRouteForSession(route: String): String? {
+        if (route !in KNOWN_ROUTES) return null
         // Public destinations — always allowed.
         if (route == AppRoute.SPLASH || route == AppRoute.LOGIN) return route
 
@@ -217,6 +224,22 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_ROUTE = "route"
+
+        private val KNOWN_ROUTES = setOf(
+            AppRoute.SPLASH,
+            AppRoute.LOGIN,
+            AppRoute.UPDATE_TOKEN,
+            AppRoute.LOGS,
+            AppRoute.ROUTING_SETTINGS,
+            AppRoute.PER_APP_VPN_MODE,
+            AppRoute.BACKUP,
+            AppRoute.BYPASS_METHODS,
+            AppRoute.EXPERIMENTAL_SETTINGS,
+            AppRoute.SETTINGS,
+            AppRoute.HOME,
+            AppRoute.TOKEN_MANAGEMENT,
+            AppRoute.THEME_SETTINGS,
+        )
 
         /**
          * Intent for launch points outside the Compose graph — with no `NavController` to call

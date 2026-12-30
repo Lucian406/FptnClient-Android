@@ -167,20 +167,20 @@ fun LoginScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = if (isTv) Arrangement.Top else Arrangement.Center,
     ) {
         Image(
             painter = painterResource(R.drawable.icon_account_circle_100),
             contentDescription = null,
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(AppTheme.colors.textPrimary),
-            modifier = Modifier.size(160.dp),
+            modifier = Modifier.size(if (isTv) 72.dp else 160.dp),
         )
 
         HtmlLinkText(
             html = stringResource(R.string.telegram_bot_html),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 32.dp),
+                .padding(top = if (isTv) 12.dp else 32.dp),
             color = AppTheme.colors.textPrimary,
             fontSize = 16.sp,
             padding = PaddingValues(8.dp),
@@ -190,7 +190,7 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp, max = 140.dp)
-                .padding(top = 16.dp)
+                .padding(top = if (isTv) 8.dp else 16.dp)
                 .legacyDrawableBackground(R.drawable.round_back_white10_20)
                 .tvFocusHighlight(interactionSource = interactionSource, cornerRadius = 12.dp),
         ) {
@@ -256,7 +256,7 @@ fun LoginScreen(
             backgroundDrawable = R.drawable.round_back_secondary_100,
             textColor = AppTheme.colors.onAccent,
             onClick = ::onLogin,
-            modifier = Modifier.padding(top = 32.dp),
+            modifier = Modifier.padding(top = if (isTv) 10.dp else 32.dp),
             focusRequester = loginButtonRequester,
         )
         // TV-only: import token from .txt file
@@ -266,7 +266,7 @@ fun LoginScreen(
                 backgroundDrawable = R.drawable.round_back_secondary_100,
                 textColor = AppTheme.colors.onAccent,
                 onClick = launchFilePicker,
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = if (isTv) 10.dp else 16.dp),
             )
         }
         LegacyPillButton(
@@ -274,20 +274,22 @@ fun LoginScreen(
             backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
             textColor = AppTheme.colors.onAccent,
             onClick = { showLanguageDialog = true },
-            modifier = Modifier.padding(top = 16.dp),
+            modifier = Modifier.padding(top = if (isTv) 10.dp else 16.dp),
         )
         LegacyPillButton(
             text = stringResource(R.string.change_theme),
             backgroundDrawable = R.drawable.round_back_secondary_cancel_100,
             textColor = AppTheme.colors.onAccent,
             onClick = onNavigateThemes,
-            modifier = Modifier.padding(top = 16.dp),
+            modifier = Modifier.padding(top = if (isTv) 10.dp else 16.dp),
         )
-        Text(
-            text = errorText,
-            color = AppTheme.colors.hint,
-            modifier = Modifier.padding(start = 5.dp, top = 20.dp, end = 20.dp, bottom = 20.dp),
-        )
+        if (errorText.isNotEmpty()) {
+            Text(
+                text = errorText,
+                color = AppTheme.colors.hint,
+                modifier = Modifier.padding(start = 5.dp, top = 20.dp, end = 20.dp, bottom = 20.dp),
+            )
+        }
     }
 
     if (showLanguageDialog) {
