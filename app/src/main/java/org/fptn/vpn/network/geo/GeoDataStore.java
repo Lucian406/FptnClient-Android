@@ -936,7 +936,9 @@ public final class GeoDataStore {
                 if (conn != null) {
                     conn.disconnect();
                 }
-                return DownloadResult.error(ERROR_NETWORK, e.getMessage());
+                String detail = e.getClass().getSimpleName() + ": " + e.getMessage();
+                XLog.tag(TAG).w("Geo HTTP failed [type=%s, url=%s, error=%s]", type, current, detail);
+                return DownloadResult.error(ERROR_NETWORK, detail);
             }
         }
         return DownloadResult.error(ERROR_HTTP, "too many redirects");

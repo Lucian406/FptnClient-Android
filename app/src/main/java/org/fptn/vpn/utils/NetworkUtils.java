@@ -80,8 +80,10 @@ public class NetworkUtils {
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
                 .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-                .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+                .addTransportType(NetworkCapabilities.TRANSPORT_BLUETOOTH);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 builder.removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED);
@@ -129,7 +131,8 @@ public class NetworkUtils {
                 && hasTransport(capabilities, NetworkCapabilities.TRANSPORT_LOWPAN)) {
             return NetworkType.LOWPAN;
         }
-        if (hasTransport(capabilities, NetworkCapabilities.TRANSPORT_WIFI_AWARE)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && hasTransport(capabilities, NetworkCapabilities.TRANSPORT_WIFI_AWARE)) {
             return NetworkType.WIFI_AWARE;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE

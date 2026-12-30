@@ -176,7 +176,7 @@ fun ServerRow(
                                 painter = painterResource(
                                     if (server.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border,
                                 ),
-                                contentDescription = stringResource(R.string.favorite_server_toggle),
+                                contentDescription = if (onFavoriteToggle != null) stringResource(R.string.favorite_server_toggle) else null,
                                 colorFilter = ColorFilter.tint(if (server.isFavorite) colors.hint else colors.inputText),
                                 modifier = Modifier.size(22.dp),
                             )

@@ -37,6 +37,7 @@ import android.net.Network;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -75,8 +76,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -149,8 +148,7 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
     private final AtomicBoolean shutdownStarted = new AtomicBoolean(false);
     private volatile String pendingShutdownReason = null;
 
-    @Getter
-    private Instant connectionTime;
+    private long connectionStartElapsedRealtime;
     private ScheduledFuture<?> onFailureScheduledTask;
     @Getter
     @Setter
@@ -725,11 +723,11 @@ public class FptnConnection extends Thread implements Splitter.Bridge {
 
     private void configureConnectionTimeSpeedScheduler() {
         try {
-            connectionTime = Instant.now();
+            connectionStartElapsedRealtime = SystemClock.elapsedRealtime();
             scheduler.scheduleWithFixedDelay(() -> {
                 String downloadSpeed = downloadRate.getFormatString();
                 String uploadSpeed = uploadRate.getFormatString();
-                long durationInSeconds = (int) Duration.between(connectionTime, Instant.now()).getSeconds();
+                long durationInSeconds = (SystemClock.elapsedRealtime() - connectionStartElapsedRealtime) / 1000L;
                 sendSpeedInfoAndDurationToService(downloadSpeed, uploadSpeed, durationInSeconds,
                         totalDownloadBytes.get(), totalUploadBytes.get(),
                         downloadRate.getRateForSecond(), uploadRate.getRateForSecond());

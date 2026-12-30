@@ -79,7 +79,7 @@ public class BootReceiver extends BroadcastReceiver {
 
                 // Start VPN connection.
                 XLog.tag(TAG).i("Session valid, VPN permission granted — starting VPN");
-                FptnService.startToConnect(context);
+                FptnService.startToConnectOnBoot(context);
             } catch (Exception e) {
                 XLog.tag(TAG).e("Failed to auto-start VPN on boot: %s", e.getMessage());
             } finally {

@@ -27,9 +27,8 @@ import org.fptn.vpn.services.websocket.NativeHttpsClientImpl;
 import org.fptn.vpn.services.websocket.NativeResponse;
 import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
 
 import lombok.Getter;
 
@@ -55,11 +54,10 @@ public class NativeSpeedTestTask implements Callable<NativeSpeedTestResult> {
 
     @Override
     public NativeSpeedTestResult call() throws PVNClientException {
-        Instant start = Instant.now();
+        long startNanos = System.nanoTime();
         NativeResponse response = nativeHttpsClient.Get(GET_FILE_PATH, TIMEOUT);
         if (response.code == 200) {
-            Instant end = Instant.now();
-            long durationsMillis = Duration.between(start, end).toMillis();
+            long durationsMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
             return new NativeSpeedTestResult(serverEntity, durationsMillis);
         } else {
             throw new PVNClientException(response.errorMessage);

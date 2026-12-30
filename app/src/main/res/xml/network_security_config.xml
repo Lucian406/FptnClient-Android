@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 7.0 (API 24) ships without ISRG Root X1 in its system CA store, so GitHub's
+  Let's Encrypt certificate chain fails with "Trust anchor for certification path not found"
+  (Geo data update shows "Network error").
+  res/raw/isrg_root_x1.pem is the official Let's Encrypt root from
+  https://letsencrypt.org/certs/isrgrootx1.pem
+  (SHA-256 96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6),
+  valid until 2035-06-04. Remove this workaround when minSdk is raised above Android 7.0
+  (or replace the root before it expires).
+-->
+<network-security-config>
+    <base-config>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

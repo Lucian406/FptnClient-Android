@@ -25,7 +25,6 @@ import android.content.Intent;
 import android.graphics.drawable.Icon;
 import android.net.VpnService;
 import android.os.Build;
-import android.provider.Settings;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
@@ -102,10 +101,7 @@ public class FptnTileService extends TileService {
                 // Check notification enabled
                 if (!PermissionsUtils.checkNotificationEnabled(this)) {
                     // And if not - open main activity
-                    Intent intent = new Intent();
-                    intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent intent = PermissionsUtils.createNotificationSettingsIntent(this);
 
                     PendingIntent pendingIntent = PendingIntent.getActivity(
                             this,

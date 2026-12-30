@@ -20,11 +20,15 @@
 
 package org.fptn.vpn.utils;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationChannelGroup;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.os.Build;
 import android.service.notification.StatusBarNotification;
+
+import androidx.annotation.RequiresApi;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
@@ -35,6 +39,9 @@ import org.jetbrains.annotations.NotNull;
 
 public class NotificationUtils {
     public static void configureNotificationChannels(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
         Context localized = AppLocaleUtils.localizedContext(context);
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
@@ -87,6 +94,9 @@ public class NotificationUtils {
     }
 
     public static void updateNotificationChannelNames(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
         Context localized = AppLocaleUtils.localizedContext(context);
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (notificationManager == null) {
@@ -114,6 +124,7 @@ public class NotificationUtils {
                 R.string.geo_update_notification_group_name);
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private static void updateNotificationChannel(Context context, NotificationManager notificationManager,
                                                   @NotNull String channelId,
                                                   int channelNameRes,
@@ -136,6 +147,20 @@ public class NotificationUtils {
         notificationManager.createNotificationChannel(updated);
     }
 
+    @SuppressWarnings("deprecation")
+    public static Notification.Builder createNotificationBuilder(Context context, String channelId) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return new Notification.Builder(context, channelId);
+        }
+        Notification.Builder builder = new Notification.Builder(context);
+        if (Constants.ERROR_NOTIFICATION_CHANNEL_ID.equals(channelId)) {
+            builder.setPriority(Notification.PRIORITY_HIGH);
+        } else if (Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID.equals(channelId)) {
+            builder.setPriority(Notification.PRIORITY_LOW);
+        }
+        return builder;
+    }
+
     public static boolean isNotificationActive(Context context, int notificationId) {
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (notificationManager == null) {
@@ -149,6 +174,7 @@ public class NotificationUtils {
         return false;
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private static void createOrUpdateNotificationChannel(Context context, NotificationManager notificationManager,
                                                           @NotNull String channelId,
                                                           @NotNull String channelName,

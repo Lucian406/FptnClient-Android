@@ -125,6 +125,7 @@ public class FptnService extends VpnService {
     private static volatile FptnService instance;
 
     public static final String ACTION_CONNECT = "FptnService:CONNECT";
+    private static final String EXTRA_START_ON_BOOT = "FptnService:START_ON_BOOT";
     public static final String ACTION_DISCONNECT = "FptnService:DISCONNECT";
     public static final String ACTION_BIND = "FptnService:BIND";
     public static final String FPTN_SERVICE_POWER_LOCK = "FptnService::POWER_LOCK";
@@ -436,6 +437,18 @@ public class FptnService extends VpnService {
         }
     }
 
+    public synchronized static void startToConnectOnBoot(Context context) {
+        if (SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE) {
+            XLog.tag(TAG).w("Refusing to connect — SNI check is in progress");
+            return;
+        }
+        Intent intent = new Intent(context, FptnService.class);
+        intent.setAction(ACTION_CONNECT);
+        intent.putExtra(SELECTED_SERVER, START_FROM_TILE_AUTO);
+        intent.putExtra(EXTRA_START_ON_BOOT, true);
+        context.startService(intent);
+    }
+
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public synchronized static void startToConnectFromTile(android.service.quicksettings.TileService tileService) {
         if (SniCheckerService.getStaticState() != SniCheckerServiceState.INACTIVE) {
@@ -668,6 +681,14 @@ public class FptnService extends VpnService {
             }
             sessionEstablished = false;
             coldConnectAttempt = true;
+            if (intent.getBooleanExtra(EXTRA_START_ON_BOOT, false)) {
+                // Boot auto-start runs while Android is still switching between mobile and Wi-Fi.
+                // Use the restore-retry policy so an early failure waits/retries instead of giving up.
+                XLog.tag(TAG).i("Starting VPN on boot — using restore retry policy");
+                restoringSession = true;
+                coldConnectAttempt = false;
+                remainingFallbackBudget.set(SharedPrefUtils.getReconnectAttemptsCount(this));
+            }
 
             // Security gate (early): refuse to even start the foreground notification when there
             // are no servers AND no tokens in the DB. The downstream startConnectionAttempt has
@@ -781,6 +802,51 @@ public class FptnService extends VpnService {
     }
 
 
+    private void evaluateActiveNetworkChange(FptnConnection currentConnection, NetworkCapabilities activeNetworkCapabilities) {
+        // Variant A: Network Kill-switch takes PRIORITY over "Reconnect on network change".
+        // Triggers on network type change even if the reconnect setting is disabled,
+        // and immediately raises the blocking TUN WITHOUT attempting to reconnect.
+        if (SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(FptnService.this)) {
+            NetworkType activeNetworkType = NetworkUtils.getNetworkType(activeNetworkCapabilities);
+            if (activeNetworkType != currentConnection.getCurrentNetworkType()) {
+                isNetworkChangeInProgress = true;
+                XLog.tag(TAG).i("Network type changed [%s -> %s] — Network Kill-switch triggering BLOCKED state",
+                        currentConnection.getCurrentNetworkType(), activeNetworkType);
+                disconnectExecutor.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
+                return;
+            }
+            // No network change detected — fall through to other checks.
+        }
+
+        boolean needReconnectByNetworkType = false;
+        boolean reconnectOnChangeNetworkTypeEnabled = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(FptnService.this);
+        if (reconnectOnChangeNetworkTypeEnabled) {
+            NetworkType activeNetworkType = NetworkUtils.getNetworkType(activeNetworkCapabilities);
+            needReconnectByNetworkType = activeNetworkType != currentConnection.getCurrentNetworkType();
+            if (needReconnectByNetworkType) {
+                XLog.tag(TAG).i("Network type changed [%s -> %s] — triggering reconnect",
+                        currentConnection.getCurrentNetworkType(), activeNetworkType);
+                currentConnection.setCurrentNetworkType(activeNetworkType);
+            }
+        }
+
+        boolean needReconnectByIp = false;
+        boolean reconnectOnChangeIPEnabled = SharedPrefUtils.getReconnectOnChangeIPEnabled(FptnService.this);
+        if (reconnectOnChangeIPEnabled) {
+            String currentIPAddress = NetworkUtils.getCurrentIPAddress();
+            needReconnectByIp = !Objects.equals(currentIPAddress, currentConnection.getCurrentIPAddress());
+            if (needReconnectByIp) {
+                XLog.tag(TAG).i("External IP changed [%s -> %s] — triggering reconnect",
+                        currentConnection.getCurrentIPAddress(), currentIPAddress);
+                currentConnection.setCurrentIPAddress(currentIPAddress);
+            }
+        }
+
+        if (needReconnectByNetworkType || needReconnectByIp) {
+            currentConnection.onNetworkChanged();
+        }
+    }
+
     private synchronized void registerNetworkCallback() {
         networkCallback = new ConnectivityManager.NetworkCallback() {
             @Override
@@ -793,48 +859,7 @@ public class FptnService extends VpnService {
                 if (currentConnection != null && connectionState == ConnectionState.CONNECTED) {
                     NetworkCapabilities activeNetworkCapabilities = NetworkUtils.getUnderlyingNetworkCapabilities(connectivityManager);
                     if (activeNetworkCapabilities != null && activeNetworkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-                        // Variant A: Network Kill-switch takes PRIORITY over "Reconnect on network change".
-                        // Triggers on network type change even if the reconnect setting is disabled,
-                        // and immediately raises the blocking TUN WITHOUT attempting to reconnect.
-                        if (SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(FptnService.this)) {
-                            NetworkType activeNetworkType = NetworkUtils.getNetworkType(activeNetworkCapabilities);
-                            if (activeNetworkType != currentConnection.getCurrentNetworkType()) {
-                                isNetworkChangeInProgress = true;
-                                XLog.tag(TAG).i("Network type changed [%s -> %s] — Network Kill-switch triggering BLOCKED state",
-                                        currentConnection.getCurrentNetworkType(), activeNetworkType);
-                                disconnectExecutor.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
-                                return;
-                            }
-                            // No network change detected — fall through to other checks.
-                        }
-
-                        boolean needReconnectByNetworkType = false;
-                        boolean reconnectOnChangeNetworkTypeEnabled = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(FptnService.this);
-                        if (reconnectOnChangeNetworkTypeEnabled) {
-                            NetworkType activeNetworkType = NetworkUtils.getNetworkType(activeNetworkCapabilities);
-                            needReconnectByNetworkType = activeNetworkType != currentConnection.getCurrentNetworkType();
-                            if (needReconnectByNetworkType) {
-                                XLog.tag(TAG).i("Network type changed [%s -> %s] — triggering reconnect",
-                                        currentConnection.getCurrentNetworkType(), activeNetworkType);
-                                currentConnection.setCurrentNetworkType(activeNetworkType);
-                            }
-                        }
-
-                        boolean needReconnectByIp = false;
-                        boolean reconnectOnChangeIPEnabled = SharedPrefUtils.getReconnectOnChangeIPEnabled(FptnService.this);
-                        if (reconnectOnChangeIPEnabled) {
-                            String currentIPAddress = NetworkUtils.getCurrentIPAddress();
-                            needReconnectByIp = !Objects.equals(currentIPAddress, currentConnection.getCurrentIPAddress());
-                            if (needReconnectByIp) {
-                                XLog.tag(TAG).i("External IP changed [%s -> %s] — triggering reconnect",
-                                        currentConnection.getCurrentIPAddress(), currentIPAddress);
-                                currentConnection.setCurrentIPAddress(currentIPAddress);
-                            }
-                        }
-
-                        if (needReconnectByNetworkType || needReconnectByIp) {
-                            currentConnection.onNetworkChanged();
-                        }
+                        evaluateActiveNetworkChange(currentConnection, activeNetworkCapabilities);
                     }
                 }
             }
@@ -843,39 +868,41 @@ public class FptnService extends VpnService {
             public void onLost(@NonNull Network network) {
                 super.onLost(network);
                 // WiFi→mobile: onCapabilitiesChanged does NOT always fire for an already-validated
-                // mobile network becoming the new default, so the Variant A check above is skipped
-                // and traffic would leak via mobile. Re-check after a short settle delay: if the VPN
-                // is no longer the active network (its underlying transport died) and a non-VPN
-                // network of a different type is now active, raise the kill-switch.
-                if (!SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(FptnService.this)) {
-                    return;
-                }
+                // mobile network becoming the new default. Re-check after a short settle delay:
+                // either raise the kill-switch (if enabled) or run the reconnect-on-change logic
+                // against the new underlying network so the VPN does not sit on a dead socket.
                 FptnConnection currentConnection = activeConnection.get();
                 ConnectionState connectionState = Optional.ofNullable(serviceStateMutableLiveData.getValue())
                         .map(FptnServiceState::getConnectionState).orElse(null);
                 if (currentConnection == null || connectionState != ConnectionState.CONNECTED) {
                     return;
                 }
-                XLog.tag(TAG).i("Network lost [network=%s] — re-checking active network for kill-switch", network);
+                boolean killSwitchOnNetworkChange = SharedPrefUtils.getKillSwitchOnNetworkChangeEnabled(FptnService.this);
+                boolean reconnectOnChangeNetworkType = SharedPrefUtils.getReconnectOnChangeNetworkTypeEnabled(FptnService.this);
+                boolean reconnectOnChangeIP = SharedPrefUtils.getReconnectOnChangeIPEnabled(FptnService.this);
+                if (!killSwitchOnNetworkChange && !reconnectOnChangeNetworkType && !reconnectOnChangeIP) {
+                    return;
+                }
+                XLog.tag(TAG).i("Network lost [network=%s] — re-checking active network", network);
                 networkLostCheckHandler.removeCallbacksAndMessages(null);
                 networkLostCheckHandler.postDelayed(() -> {
                     FptnConnection conn = activeConnection.get();
                     if (conn == null) return;
                     ConnectionState st = Optional.ofNullable(serviceStateMutableLiveData.getValue())
                             .map(FptnServiceState::getConnectionState).orElse(null);
-                    if (st != ConnectionState.CONNECTED) return;
+                    if (st != ConnectionState.CONNECTED || isNetworkChangeInProgress) return;
                     NetworkCapabilities caps = NetworkUtils.getUnderlyingNetworkCapabilities(connectivityManager);
-                    if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return;
+                    if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                        if (!killSwitchOnNetworkChange) {
+                            XLog.tag(TAG).i("No active underlying network after loss — forcing reconnect");
+                            conn.onNetworkChanged();
+                        }
+                        return;
+                    }
                     // When VPN is still the active default, its capabilities carry the
                     // underlying transport, so getNetworkType() still detects a switch
                     // (e.g. Wi-Fi -> Bluetooth when Bluetooth was already available).
-                    NetworkType newType = NetworkUtils.getNetworkType(caps);
-                    if (newType != conn.getCurrentNetworkType()) {
-                        isNetworkChangeInProgress = true;
-                        XLog.tag(TAG).i("Active network changed after loss [old=%s, new=%s] — Network Kill-switch triggering BLOCKED state",
-                                conn.getCurrentNetworkType(), newType);
-                        disconnectExecutor.submit(() -> disconnect(null, DISCONNECT_REASON_NETWORK_CHANGE_BLOCKED));
-                    }
+                    evaluateActiveNetworkChange(conn, caps);
                 }, 500L);
             }
         };
@@ -1869,7 +1896,7 @@ public class FptnService extends VpnService {
         // In Api level 24 an above, there is no icon in design!!!
         Notification.Action actionDisconnect = new Notification.Action.Builder(null, context.getString(R.string.disconnect_action), disconnectPendingIntent)
                 .build();
-        Notification.Builder builder = new Notification.Builder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
+        Notification.Builder builder = NotificationUtils.createNotificationBuilder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setContentTitle(title)
                 .setContentText(message)
@@ -1891,7 +1918,7 @@ public class FptnService extends VpnService {
     }
 
     private static void notifyReconnectionFailedNotification(Context context, PendingIntent launchIntent) {
-        Notification notification = new Notification.Builder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
+        Notification notification = NotificationUtils.createNotificationBuilder(context, Constants.MAIN_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentTitle(context.getString(R.string.reconnecting_failed))
@@ -1913,7 +1940,7 @@ public class FptnService extends VpnService {
     private static void notifyErrorNotification(Context context, NotificationText messageText, PendingIntent reconnectIntent) {
         Notification.Action actionDisconnect = new Notification.Action.Builder(null, context.getString(R.string.reconnect_action), reconnectIntent)
                 .build();
-        Notification notification = new Notification.Builder(context, Constants.ERROR_NOTIFICATION_CHANNEL_ID)
+        Notification notification = NotificationUtils.createNotificationBuilder(context, Constants.ERROR_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentTitle(context.getString(R.string.error))

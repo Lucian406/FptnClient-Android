@@ -20,27 +20,25 @@
 
 package org.fptn.vpn.utils.token;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.gson.annotations.SerializedName;
 
 import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Value;
-import lombok.extern.jackson.Jacksonized;
 
 @Value
 @Builder
-@Jacksonized
 @AllArgsConstructor
 public class Token {
     Integer version;
-    @JsonProperty("service_name")
+    @SerializedName("service_name")
     String serviceName;
     String username;
     String password;
 
     List<ServerFromToken> servers;
-    @JsonProperty("censored_zone_servers")
+    @SerializedName("censored_zone_servers")
     List<ServerFromToken> censoredServers;
 }

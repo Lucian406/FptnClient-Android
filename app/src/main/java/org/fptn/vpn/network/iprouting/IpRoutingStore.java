@@ -27,6 +27,7 @@ import android.util.Base64OutputStream;
 import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.network.geo.GeoDirectives;
+import org.fptn.vpn.utils.FileUtils;
 
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
@@ -43,7 +44,6 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -97,7 +97,7 @@ public final class IpRoutingStore {
         File file = listFile(context, id);
         if (file.exists()) {
             try {
-                return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                return new String(FileUtils.readAllBytes(file), StandardCharsets.UTF_8);
             } catch (IOException e) {
                 XLog.tag(TAG).w("Failed to read %s list file: %s", id.name(), e.getMessage());
             }

@@ -22,8 +22,7 @@ package org.fptn.vpn.utils;
 
 import static org.junit.Assert.assertEquals;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
 
 import org.fptn.vpn.utils.token.TokenValidationUtils;
 import org.fptn.vpn.utils.token.Token;
@@ -33,12 +32,7 @@ import org.junit.Test;
 import java.io.IOException;
 
 public class BrotliUtilsTest {
-    private static final ObjectMapper OBJECT_MAPPER;
-
-    static {
-        OBJECT_MAPPER = new ObjectMapper();
-        OBJECT_MAPPER.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    }
+    private static final Gson GSON = new Gson();
 
     @Test
     public void testDecodeBrotliString() throws IOException, PVNClientException {
@@ -49,7 +43,7 @@ public class BrotliUtilsTest {
         String decodedToken = BrotliUtils.decodeBrotliString(compressed);
 
         //then
-        Token token = OBJECT_MAPPER.readValue(decodedToken, Token.class);
+        Token token = GSON.fromJson(decodedToken, Token.class);
         TokenValidationUtils.validate(token);
         assertEquals("user242451984", token.getUsername());
         assertEquals("CLRVpUxT", token.getPassword());

@@ -121,7 +121,7 @@ public final class GeoUpdateNotifier {
                 new Intent(app, MainActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification notification = new Notification.Builder(localized, Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID)
+        Notification notification = NotificationUtils.createNotificationBuilder(localized, Constants.GEO_UPDATE_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setContentTitle(title)
                 .setContentText(text)

@@ -49,8 +49,6 @@ import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -940,15 +938,7 @@ public final class AppRuleStore {
     }
 
     private static void replaceFile(File tmp, File target) throws IOException {
-        try {
-            Files.move(tmp.toPath(), target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            if (tmp.renameTo(target)) {
-                return;
-            }
-            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        }
+        FileUtils.replaceFile(tmp, target);
     }
 
     private static long fmix64(long k) {

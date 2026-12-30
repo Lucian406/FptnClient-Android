@@ -398,6 +398,13 @@ fun HomeScreen(
                     chosen
                 }
             }
+        } else {
+            // Keep the collapsed selected row in sync with refreshed DB entities so a
+            // favorite toggle in the dropdown updates its star without re-selecting.
+            val refreshedSelected = serverEntities.firstOrNull { it.id == selectedServer.id }
+            if (refreshedSelected != null && refreshedSelected !== selectedServer) {
+                selectedServer = refreshedSelected
+            }
         }
 
         previousConnectionState = connectionState
@@ -746,10 +753,7 @@ fun HomeScreen(
 
 private fun openNotificationSettings(context: Context) {
     try {
-        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-        intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        context.startActivity(intent)
+        context.startActivity(PermissionsUtils.createNotificationSettingsIntent(context))
     } catch (e: Exception) {
         PermissionsUtils.openMiuiBackgroundSettings(context)
     }

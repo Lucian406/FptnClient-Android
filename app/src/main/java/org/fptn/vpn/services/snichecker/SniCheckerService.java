@@ -631,7 +631,7 @@ public class SniCheckerService extends Service {
                 : new Notification.Action.Builder(null, getString(R.string.pause_sni_checking_button_label), pausePendingIntent).build();
         Notification.Action actionStopChecking = new Notification.Action.Builder(null, getString(R.string.stop_sni_checking_button_label), stopPendingIntent)
                 .build();
-        Notification.Builder builder = new Notification.Builder(getLocalizedContext(), Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
+        Notification.Builder builder = NotificationUtils.createNotificationBuilder(getLocalizedContext(), Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_sql_server_24)
                 .setContentTitle(title)
                 .setContentText(message)
@@ -666,7 +666,7 @@ public class SniCheckerService extends Service {
         String message = found
                 ? context.getString(R.string.sni_found_message) + sni
                 : context.getString(R.string.sni_not_found_message);
-        return new Notification.Builder(context, Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
+        return NotificationUtils.createNotificationBuilder(context, Constants.SNI_CHECKER_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_logo)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentTitle(title)

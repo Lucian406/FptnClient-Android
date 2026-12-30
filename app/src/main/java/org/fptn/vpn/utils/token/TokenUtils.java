@@ -22,8 +22,9 @@ package org.fptn.vpn.utils.token;
 
 import com.elvishew.xlog.XLog;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.io.BaseEncoding;
+
+import com.google.gson.Gson;
 
 import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.utils.BrotliUtils;
@@ -33,19 +34,13 @@ import org.fptn.vpn.vpnclient.exception.PVNClientException;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
 public final class TokenUtils {
     private static final String TAG = TokenUtils.class.getSimpleName();
 
-    private static final ObjectMapper OBJECT_MAPPER;
-
-    static {
-        OBJECT_MAPPER = new ObjectMapper();
-        OBJECT_MAPPER.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    }
+    private static final Gson GSON = new Gson();
 
     private TokenUtils() {
     }
@@ -86,10 +81,10 @@ public final class TokenUtils {
             if (token.contains("fptnb:")) {
                 decodedToken = BrotliUtils.decodeBrotliString(clearedToken);
             } else {
-                decodedToken = new String(Base64.getDecoder().decode(clearedToken));
+                decodedToken = new String(BaseEncoding.base64().decode(clearedToken));
             }
 
-            Token fptnToken = OBJECT_MAPPER.readValue(decodedToken, Token.class);
+            Token fptnToken = GSON.fromJson(decodedToken, Token.class);
             TokenValidationUtils.validate(fptnToken);
 
             String username = fptnToken.getUsername();
