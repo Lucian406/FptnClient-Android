@@ -679,4 +679,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="theme_nebula_name">星云</string>
     <string name="theme_copper_name">铜色</string>
     <string name="theme_solarized_light_name">日光浅色</string>
+    <string name="file_picker_unavailable">系统文件选择器不可用</string>
+    <string name="no_app_to_open_link">未找到可打开此链接的应用</string>
+    <string name="no_app_to_share">未找到可分享的应用</string>
+    <string name="no_app_to_handle_action">未找到可处理此操作的应用</string>
 </resources>

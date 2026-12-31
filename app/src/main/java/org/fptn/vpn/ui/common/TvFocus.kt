@@ -44,6 +44,7 @@ private const val TV_FOCUS_MIN_CONTRAST = 2.0f
  */
 object LastFocusedElement {
     var requester: FocusRequester? = null
+    var nativeRestore: (() -> Boolean)? = null
 }
 
 /**
@@ -125,6 +126,7 @@ fun Modifier.tvFocusHighlight(
             isFocused = state.hasFocus
             if (state.hasFocus) {
                 LastFocusedElement.requester = actualRequester
+                LastFocusedElement.nativeRestore = null
                 DialogFocusRestore.onGain(actualRequester)
             } else {
                 // No navigation key and no pointer input ran since the last focus change
@@ -161,6 +163,7 @@ fun Modifier.tvFocusHighlight(
                 is FocusInteraction.Focus -> {
                     isFocused = true
                     LastFocusedElement.requester = requester
+                    LastFocusedElement.nativeRestore = null
                     DialogFocusRestore.onGain(requester)
                 }
                 is FocusInteraction.Unfocus -> {

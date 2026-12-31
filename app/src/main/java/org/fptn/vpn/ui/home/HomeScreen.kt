@@ -86,12 +86,13 @@ import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.findActivity
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.CountryFlags
+import org.fptn.vpn.utils.openUrlSafely
+import org.fptn.vpn.utils.startActivitySafely
 import org.fptn.vpn.utils.PermissionsUtils
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.utils.isTv
 import androidx.compose.ui.platform.LocalConfiguration
 import org.fptn.vpn.vpnclient.exception.ErrorCode
-import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.activity.compose.BackHandler
@@ -421,12 +422,7 @@ fun HomeScreen(
                     duration = SnackbarDuration.Long,
                 )
                 if (result == SnackbarResult.ActionPerformed) {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            context.getString(R.string.telegram_bot_link).toUri()
-                        )
-                    )
+                    context.openUrlSafely(context.getString(R.string.telegram_bot_link))
                 }
             }
 
@@ -692,8 +688,9 @@ fun HomeScreen(
             onOk = { showVpnSetupErrorDialog = false },
             onOpenVpnSettings = {
                 showVpnSetupErrorDialog = false
-                context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                context.startActivitySafely(Intent(Settings.ACTION_VPN_SETTINGS))
             },
+            showOpenVpnSettings = !isTv,
         )
     }
 

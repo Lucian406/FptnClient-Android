@@ -103,7 +103,11 @@ fun VpnSwitchDialog(onSwitch: () -> Unit, onCancel: () -> Unit) {
 }
 
 @Composable
-fun VpnSetupErrorDialog(onOk: () -> Unit, onOpenVpnSettings: () -> Unit) {
+fun VpnSetupErrorDialog(
+    onOk: () -> Unit,
+    onOpenVpnSettings: () -> Unit,
+    showOpenVpnSettings: Boolean = true,
+) {
     val dialogDensity = LocalDensity.current
     AlertDialog(
         modifier = Modifier
@@ -125,10 +129,14 @@ fun VpnSetupErrorDialog(onOk: () -> Unit, onOpenVpnSettings: () -> Unit) {
                 TextButton(onClick = onOk, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(android.R.string.ok)) }
             }
         },
-        dismissButton = {
-            CompositionLocalProvider(LocalDensity provides dialogDensity) {
-                TextButton(onClick = onOpenVpnSettings, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.open_vpn_settings)) }
+        dismissButton = if (showOpenVpnSettings) {
+            {
+                CompositionLocalProvider(LocalDensity provides dialogDensity) {
+                    TextButton(onClick = onOpenVpnSettings, modifier = Modifier.tvFocusHighlight(cornerRadius = 20.dp)) { Text(stringResource(R.string.open_vpn_settings)) }
+                }
             }
+        } else {
+            null
         },
     )
 }

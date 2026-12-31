@@ -54,6 +54,8 @@ import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 import org.fptn.vpn.utils.backup.SettingsBackupManager
+import org.fptn.vpn.utils.launchFilePickerSafely
+import org.fptn.vpn.utils.startShareChooserSafely
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -171,7 +173,7 @@ fun BackupSettingsScreen(
                         textColor = AppTheme.colors.onAccent,
                         bold = true,
                         contentPadding = 12.dp,
-                        onClick = { onSaveToFile(createFileLauncher) },
+                        onClick = { context.launchFilePickerSafely { onSaveToFile(createFileLauncher) } },
                         modifier = Modifier
                             .weight(1f)
                             .padding(end = 8.dp),
@@ -219,7 +221,7 @@ fun BackupSettingsScreen(
                     textColor = AppTheme.colors.onAccent,
                     bold = true,
                     contentPadding = 12.dp,
-                    onClick = { onLoadFromFile(openFileLauncher) },
+                    onClick = { context.launchFilePickerSafely { onLoadFromFile(openFileLauncher) } },
                 )
             }
         }
@@ -351,7 +353,7 @@ private fun onShare(context: android.content.Context) {
 
             XLog.tag(TAG).i("Sharing settings backup [file=%s]", backupFile.name)
             ContextCompat.getMainExecutor(context).execute {
-                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.backup_share_button)))
+                context.startShareChooserSafely(Intent.createChooser(shareIntent, context.getString(R.string.backup_share_button)))
             }
         } catch (e: Exception) {
             XLog.tag(TAG).e("Failed to share settings backup: %s", e.message)

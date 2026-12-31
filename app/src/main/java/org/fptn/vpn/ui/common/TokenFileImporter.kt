@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
+import org.fptn.vpn.utils.launchFilePickerSafely
 import java.io.FileNotFoundException
 import java.io.IOException
 import org.fptn.vpn.ui.theme.AppTheme
@@ -122,8 +123,8 @@ fun rememberTokenFilePicker(
     // text/plain first so well-behaved pickers filter; */* fallback for TV file managers
     // that don't set MIME correctly.
     val mimeFilter = arrayOf("text/plain", "*/*")
-    return remember(launcher) {
-        { launcher.launch(mimeFilter) }
+    return remember(launcher, context) {
+        { context.launchFilePickerSafely { launcher.launch(mimeFilter) } }
     }
 }
 

@@ -143,14 +143,47 @@ fun BottomNavBar(
                 isVisible = !hideShareButton
             }
 
+            val homeItem = view.findViewById<View>(R.id.menuHome)
+            val settingsItem = view.findViewById<View>(R.id.menuSettings)
+            val shareItem = view.findViewById<View>(R.id.menuShare)
+
+            // BottomNavigationView keeps disabled menu items focusable on API 24, so D-pad
+            // navigation could land on a greyed-out Settings tab with no action on Center.
+            // Disable focusability alongside the menu item state so focus search skips it.
+            homeItem?.apply {
+                isFocusable = homeEnabled
+                isFocusableInTouchMode = false
+            }
+            settingsItem?.apply {
+                isFocusable = settingsEnabled
+                isFocusableInTouchMode = false
+            }
+            shareItem?.apply {
+                isFocusable = !hideShareButton
+                isFocusableInTouchMode = false
+            }
+
+            // Native bottom-nav items are outside Compose's focus tree, so record a native
+            // focus restorer for ClearFocusAfterDialog/DialogFocusRestore (e.g. closing Share
+            // must return focus to the Share tab rather than to the last Compose element).
+            fun registerNativeFocusRestore(item: View?) {
+                item?.setOnFocusChangeListener { v, hasFocus ->
+                    if (hasFocus) {
+                        LastFocusedElement.requester = null
+                        LastFocusedElement.nativeRestore = { v.requestFocus() }
+                    }
+                }
+            }
+            registerNativeFocusRestore(homeItem)
+            registerNativeFocusRestore(settingsItem)
+            registerNativeFocusRestore(shareItem)
+
             // Material's BottomNavigationView leaves the middle item out of horizontal
             // focus search: RIGHT from Home and LEFT from Share jump over Settings straight
             // to each other (setting nextFocus*Id does not help — the widget's own focus
             // search ignores it). Intercept LEFT/RIGHT on the item views and move focus to the
-            // intended neighbor so D-pad/keyboard can reach every tab.
-            val homeItem = view.findViewById<View>(R.id.menuHome)
-            val settingsItem = view.findViewById<View>(R.id.menuSettings)
-            val shareItem = view.findViewById<View>(R.id.menuShare)
+            // intended neighbor so D-pad/keyboard can reach every tab. When Settings is
+            // disabled (VPN active), skip it and move directly between Home and Share.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 homeItem?.defaultFocusHighlightEnabled = false
                 settingsItem?.defaultFocusHighlightEnabled = false
@@ -173,7 +206,7 @@ fun BottomNavBar(
                 target != null && target.isShown && target.isFocusable && target.requestFocus()
             homeItem?.setOnKeyListener { _, keyCode, event ->
                 event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
-                    focusNeighbor(settingsItem)
+                    (focusNeighbor(settingsItem) || focusNeighbor(shareItem))
             }
             settingsItem?.setOnKeyListener { _, keyCode, event ->
                 event.action == KeyEvent.ACTION_DOWN && when (keyCode) {
@@ -184,7 +217,7 @@ fun BottomNavBar(
             }
             shareItem?.setOnKeyListener { _, keyCode, event ->
                 event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT &&
-                    focusNeighbor(settingsItem)
+                    (focusNeighbor(settingsItem) || focusNeighbor(homeItem))
             }
 
             view.setOnItemSelectedListener { item ->

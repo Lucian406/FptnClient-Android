@@ -56,6 +56,8 @@ import com.elvishew.xlog.XLog
 import kotlinx.coroutines.launch
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.AppLanguageState
+import org.fptn.vpn.ui.common.tvHideKeyboardOnFocus
+import org.fptn.vpn.ui.common.tvTextFieldBackHandler
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.HtmlLinkText
 import org.fptn.vpn.ui.common.LanguageDialog
@@ -202,6 +204,8 @@ fun LoginScreen(
                     .align(Alignment.TopStart)
                     .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp)
                     .textFieldFocusKeys()
+                    .tvHideKeyboardOnFocus()
+                    .tvTextFieldBackHandler()
                     .focusProperties {
                         down = loginButtonRequester
                     },

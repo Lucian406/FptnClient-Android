@@ -13,7 +13,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextStyle
@@ -22,6 +22,7 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.fptn.vpn.utils.openUrlSafely
 
 /**
  * Renders an HTML string (as produced by `Html.fromHtml(..., FROM_HTML_MODE_LEGACY)`) with
@@ -43,7 +44,7 @@ fun HtmlLinkText(
         annotated.getLinkAnnotations(0, annotated.length)
             .firstNotNullOfOrNull { range -> (range.item as? LinkAnnotation.Url)?.url }
     }
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val effectiveFontSize = if (fontSize != TextUnit.Unspecified) fontSize else 14.sp
     val effectiveLineHeight = if (effectiveFontSize.value >= 16f) 22.sp else 17.sp
     Text(
@@ -58,7 +59,7 @@ fun HtmlLinkText(
                             || event.key == Key.DirectionCenter)
                     && firstUrl != null
                 ) {
-                    uriHandler.openUri(firstUrl)
+                    context.openUrlSafely(firstUrl)
                     true
                 } else {
                     false

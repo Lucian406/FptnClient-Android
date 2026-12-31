@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import org.fptn.vpn.R
+import org.fptn.vpn.utils.launchFilePickerSafely
 import org.fptn.vpn.services.snichecker.SniImportError
 import org.fptn.vpn.ui.theme.AppTheme
 import androidx.compose.ui.unit.dp
@@ -76,8 +77,8 @@ fun rememberSniFilePicker(
     // text/plain first so well-behaved pickers filter; */* fallback so .sni files (no standard
     // MIME type) and TV file managers that don't set MIME correctly stay selectable.
     val mimeFilter = arrayOf("text/plain", "*/*")
-    return remember(launcher) {
-        { launcher.launch(mimeFilter) }
+    return remember(launcher, context) {
+        { context.launchFilePickerSafely { launcher.launch(mimeFilter) } }
     }
 }
 

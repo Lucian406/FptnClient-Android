@@ -66,6 +66,7 @@ import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.PermissionsUtils
+import org.fptn.vpn.utils.startActivitySafely
 import org.fptn.vpn.utils.SharedPrefUtils
 import org.fptn.vpn.utils.XLogInitializer
 import org.fptn.vpn.utils.isTv
@@ -594,13 +595,13 @@ private fun requestBatteryOptimizationExemption(context: android.content.Context
     SharedPrefUtils.saveBatteryOptimizationRequested(context, true)
     val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
     intent.data = Uri.parse("package:" + context.packageName)
-    context.startActivity(intent)
+    context.startActivitySafely(intent)
 }
 
 private fun requestBackgroundDataTransferPermission(context: android.content.Context) {
     val intent = Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS)
     intent.data = Uri.parse("package:" + context.packageName)
-    context.startActivity(intent)
+    context.startActivitySafely(intent)
 }
 
 @Composable

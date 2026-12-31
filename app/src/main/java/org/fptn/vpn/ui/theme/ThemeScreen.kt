@@ -58,6 +58,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -73,6 +74,8 @@ import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.textFieldFocusKeys
+import org.fptn.vpn.ui.common.tvHideKeyboardOnFocus
+import org.fptn.vpn.ui.common.tvTextFieldBackHandler
 import org.fptn.vpn.ui.common.trackFocusHighlightNavKeys
 import org.fptn.vpn.ui.common.trackFocusHighlightPointer
 import org.fptn.vpn.ui.common.tvFocusHighlight
@@ -604,10 +607,9 @@ private fun ThemeEditorContent(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val isTv = remember { context.isTv() }
-    val firstColorRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     var nameInput by remember(theme.id) { mutableStateOf(theme.customName.orEmpty()) }
     var nameError by remember(theme.id) { mutableStateOf(false) }
-    var nameFocused by remember { mutableStateOf(false) }
     val nameFocusRequester = remember { FocusRequester() }
     val nameInteractions = remember { MutableInteractionSource() }
 
@@ -621,23 +623,7 @@ private fun ThemeEditorContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .onPreviewKeyEvent { event ->
-                if (nameFocused && event.type == KeyEventType.KeyDown) {
-                    when (event.key) {
-                        Key.DirectionDown -> {
-                            firstColorRequester.requestFocus()
-                            true
-                        }
-                        Key.DirectionUp -> {
-                            focusManager.moveFocus(FocusDirection.Up)
-                            true
-                        }
-                        else -> false
-                    }
-                } else {
-                    false
-                }
-            }
+            .tvTextFieldBackHandler(onDone)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
@@ -660,6 +646,25 @@ private fun ThemeEditorContent(
                 .fillMaxWidth()
                 .legacyDrawableBackground(R.drawable.round_back_white10_20)
                 .tvFocusHighlight(interactionSource = nameInteractions, cornerRadius = 8.dp)
+                .onPreviewKeyEvent { event ->
+                    if (isTv && event.type == KeyEventType.KeyDown) {
+                        when (event.key) {
+                            Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                            Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                                keyboardController?.show()
+                                true
+                            }
+                            Key.Back, Key.Escape -> {
+                                onDone()
+                                true
+                            }
+                            else -> false
+                        }
+                    } else {
+                        false
+                    }
+                }
                 .padding(12.dp),
         ) {
             BasicTextField(
@@ -679,11 +684,8 @@ private fun ThemeEditorContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(nameFocusRequester)
-                    .textFieldFocusKeys()
-                    .onFocusChanged { nameFocused = it.isFocused }
-                    .focusProperties {
-                        if (isTv) down = firstColorRequester
-                    },
+                    .tvHideKeyboardOnFocus()
+                    .textFieldFocusKeys(verticalArrows = !isTv),
                 textStyle = TextStyle(
                     color = AppTheme.colors.inputText,
                     fontSize = 16.sp,
@@ -750,12 +752,11 @@ private fun ThemeEditorContent(
                 .legacyDrawableBackground(R.drawable.round_settings_back_white10_20)
                 .padding(4.dp),
         ) {
-            ThemeColorField.entries.forEachIndexed { index, field ->
+            ThemeColorField.entries.forEach { field ->
                 ThemeColorRow(
                     label = stringResource(field.labelRes),
                     color = field.get(colors),
                     onClick = { onPickColor(field, field.get(colors)) },
-                    focusRequester = if (index == 0) firstColorRequester else null,
                 )
             }
         }
@@ -784,12 +785,11 @@ private fun ThemeColorRow(
     label: String,
     color: Color,
     onClick: () -> Unit,
-    focusRequester: FocusRequester? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvFocusHighlight(cornerRadius = 12.dp, requester = focusRequester)
+            .tvFocusHighlight(cornerRadius = 12.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -839,7 +839,6 @@ private fun ThemeColorPickerDialog(
     var selectedColor by remember { mutableStateOf(initialColor) }
     var hexInput by remember { mutableStateOf(initialColor.toHexString()) }
     var hexError by remember { mutableStateOf(false) }
-    var hexFocused by remember { mutableStateOf(false) }
     var swatchFocusedOnce by remember { mutableStateOf(false) }
     val hexInteractions = remember { MutableInteractionSource() }
     val scrollState = rememberScrollState()
@@ -886,23 +885,6 @@ private fun ThemeColorPickerDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onPreviewKeyEvent { event ->
-                            if (hexFocused && event.type == KeyEventType.KeyDown) {
-                                when (event.key) {
-                                    Key.DirectionDown -> {
-                                        applyRequester.requestFocus()
-                                        true
-                                    }
-                                    Key.DirectionUp -> {
-                                        firstSwatchRequester.requestFocus()
-                                        true
-                                    }
-                                    else -> false
-                                }
-                            } else {
-                                false
-                            }
-                        }
                         .heightIn(max = 600.dp)
                         .verticalScroll(scrollState),
                 ) {
@@ -963,7 +945,25 @@ private fun ThemeColorPickerDialog(
                                 },
                                 modifier = Modifier
                                     .focusRequester(hexRequester)
-                                    .onFocusChanged { hexFocused = it.isFocused }
+                                    .tvHideKeyboardOnFocus()
+                                    .tvTextFieldBackHandler(onCancel)
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown) {
+                                            when (event.key) {
+                                                Key.DirectionDown -> {
+                                                    runCatching { applyRequester.requestFocus() }
+                                                    true
+                                                }
+                                                Key.DirectionUp -> {
+                                                    runCatching { firstSwatchRequester.requestFocus() }
+                                                    true
+                                                }
+                                                else -> false
+                                            }
+                                        } else {
+                                            false
+                                        }
+                                    }
                                     .focusProperties {
                                         canFocus = !isTv || swatchFocusedOnce
                                         up = firstSwatchRequester

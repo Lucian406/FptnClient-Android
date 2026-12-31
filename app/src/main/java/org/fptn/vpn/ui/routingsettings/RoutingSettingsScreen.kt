@@ -88,6 +88,8 @@ import org.fptn.vpn.ui.common.ShareDialog
 import org.fptn.vpn.ui.common.legacyDrawableBackground
 import org.fptn.vpn.ui.common.rememberPrivateDnsState
 import org.fptn.vpn.ui.common.textFieldFocusKeys
+import org.fptn.vpn.ui.common.tvHideKeyboardOnFocus
+import org.fptn.vpn.ui.common.tvTextFieldBackHandler
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.SharedPrefUtils
 import java.net.Inet6Address
@@ -850,6 +852,8 @@ fun RoutingSettingsScreen(
                                 }
                             }
                             .textFieldFocusKeys()
+                            .tvHideKeyboardOnFocus()
+                            .tvTextFieldBackHandler()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                     Text(
@@ -903,6 +907,8 @@ fun RoutingSettingsScreen(
                                 }
                             }
                             .textFieldFocusKeys()
+                            .tvHideKeyboardOnFocus()
+                            .tvTextFieldBackHandler()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                 }
@@ -1157,6 +1163,8 @@ fun RoutingSettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .textFieldFocusKeys()
+                            .tvHideKeyboardOnFocus()
+                            .tvTextFieldBackHandler()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                 }
@@ -1216,6 +1224,8 @@ fun RoutingSettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .textFieldFocusKeys()
+                            .tvHideKeyboardOnFocus()
+                            .tvTextFieldBackHandler()
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                     Text(
@@ -1261,6 +1271,8 @@ fun RoutingSettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .textFieldFocusKeys()
+                            .tvHideKeyboardOnFocus()
+                            .tvTextFieldBackHandler()
                         .tvFocusHighlight(cornerRadius = 8.dp),
                 )
                 Text(

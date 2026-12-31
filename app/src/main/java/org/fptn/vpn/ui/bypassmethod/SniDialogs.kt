@@ -38,6 +38,8 @@ import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.textFieldFocusKeys
+import org.fptn.vpn.ui.common.tvHideKeyboardOnFocus
+import org.fptn.vpn.ui.common.tvTextFieldBackHandler
 import org.fptn.vpn.ui.input.HidDpadWindowEffect
 import org.fptn.vpn.ui.common.tvFocusHighlight
 import org.fptn.vpn.utils.isTv
@@ -192,6 +194,10 @@ fun EditSniDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .textFieldFocusKeys()
+                            .tvHideKeyboardOnFocus()
+                            .tvTextFieldBackHandler {
+                                if (expanded) expanded = false else onDismiss()
+                            }
                             .tvFocusHighlight(cornerRadius = 8.dp),
                     )
                     DropdownMenu(

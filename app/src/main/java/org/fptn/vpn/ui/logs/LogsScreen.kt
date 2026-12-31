@@ -58,7 +58,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.first
 import org.fptn.vpn.R
+import org.fptn.vpn.utils.startShareChooserSafely
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
+import org.fptn.vpn.ui.common.tvTextFieldBackHandler
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.ShareDialog
@@ -251,6 +253,7 @@ fun LogsScreen(
                                     .fillMaxSize()
                                     .padding(horizontal = 4.dp)
                                     .textFieldFocusKeys(verticalArrows = false)
+                                    .tvTextFieldBackHandler()
                                     .tvFocusHighlight(cornerRadius = 8.dp),
                                 keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
                                 textStyle = TextStyle(
@@ -373,5 +376,5 @@ private fun sendLogFile(context: Context, file: File?) {
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, context.getString(R.string.send_log_file)))
+    context.startShareChooserSafely(Intent.createChooser(intent, context.getString(R.string.send_log_file)))
 }

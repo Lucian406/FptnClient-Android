@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.theme.AppTheme
 import org.fptn.vpn.utils.isTv
+import org.fptn.vpn.utils.startShareChooserSafely
 
 /**
  * Compose port of `CustomBottomNavigationListener.createShareDialog()`: a QR code for
@@ -153,7 +154,7 @@ private fun shareViaMessage(context: android.content.Context) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, shareMessage)
     }
-    context.startActivity(Intent.createChooser(shareIntent, shareTitle))
+    context.startShareChooserSafely(Intent.createChooser(shareIntent, shareTitle))
 }
 
 private fun generateQrCode(text: String, width: Int, height: Int): Bitmap {

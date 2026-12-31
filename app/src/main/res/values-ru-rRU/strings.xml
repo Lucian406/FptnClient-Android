@@ -667,4 +667,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="theme_nebula_name">Туманность</string>
     <string name="theme_copper_name">Медь</string>
     <string name="theme_solarized_light_name">Соляризация (светлая)</string>
+    <string name="file_picker_unavailable">Системный файловый диалог недоступен</string>
+    <string name="no_app_to_open_link">Не найдено приложение для открытия ссылки</string>
+    <string name="no_app_to_share">Не найдено приложение для отправки</string>
+    <string name="no_app_to_handle_action">Не найдено приложение для выполнения действия</string>
 </resources>

@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
+import org.fptn.vpn.utils.launchFilePickerSafely
 import org.fptn.vpn.network.iprouting.IpRoutingIndex
 import org.fptn.vpn.network.iprouting.IpRoutingStore
 import java.io.IOException
@@ -307,7 +308,7 @@ fun IpListDialog(
                     ListActionButton(
                         text = stringResource(R.string.token_import_from_file),
                         enabled = actionsEnabled,
-                        onClick = { launchFilePicker.launch(arrayOf("text/plain", "*/*")) },
+                        onClick = { context.launchFilePickerSafely { launchFilePicker.launch(arrayOf("text/plain", "*/*")) } },
                         modifier = Modifier.focusRequester(importRowRequester),
                     )
                     Spacer(Modifier.height(8.dp))

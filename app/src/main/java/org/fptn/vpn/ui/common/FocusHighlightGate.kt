@@ -109,6 +109,7 @@ object DialogFocusRestore {
     private val RETRY_DELAYS_MS = longArrayOf(60L, 150L, 300L, 600L, 1000L, 1600L)
 
     private var pendingRequester: FocusRequester? = null
+    private var pendingNativeRestore: (() -> Boolean)? = null
     private var armedAt = 0L
     private var enforceCount = 0
     private var lastNavKeyAt = 0L
@@ -120,7 +121,7 @@ object DialogFocusRestore {
     private var hostObserver: ViewTreeObserver? = null
 
     private val windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
-        if (focused && pendingRequester != null) {
+        if (focused && (pendingRequester != null || pendingNativeRestore != null)) {
             // Posted, not run inline: the steal may execute within the same dispatch as this
             // callback, and a posted re-assert always lands after that dispatch completes.
             handler.post { reassert() }
@@ -131,9 +132,11 @@ object DialogFocusRestore {
     internal fun arm(
         requester: FocusRequester?,
         view: View?,
+        nativeRestore: (() -> Boolean)? = null,
     ) {
         clearGuard()
         pendingRequester = requester
+        pendingNativeRestore = nativeRestore
         armedAt = SystemClock.uptimeMillis()
         enforceCount = 0
         // Capture the observer arm-time: view.viewTreeObserver returns the live observer of
@@ -180,16 +183,16 @@ object DialogFocusRestore {
      * focus; runs before [onNavKey] cancels the guard.
      */
     internal fun preKeyReassert() {
-        val target = pendingRequester ?: return
+        if (pendingRequester == null && pendingNativeRestore == null) return
         if (SystemClock.uptimeMillis() - armedAt > RESTORE_WINDOW_MS) {
             clearGuard()
             return
         }
-        runCatching { target.requestFocus() }
+        requestPending()
     }
 
     private fun reassert() {
-        val target = pendingRequester ?: return
+        if (pendingRequester == null && pendingNativeRestore == null) return
         if (SystemClock.uptimeMillis() - armedAt > RESTORE_WINDOW_MS) {
             clearGuard()
             return
@@ -199,7 +202,16 @@ object DialogFocusRestore {
             clearGuard()
             return
         }
-        runCatching { target.requestFocus() }
+        requestPending()
+    }
+
+    private fun requestPending() {
+        val requester = pendingRequester
+        if (requester != null) {
+            runCatching { requester.requestFocus() }
+        } else {
+            runCatching { pendingNativeRestore?.invoke() }
+        }
     }
 
     /**
@@ -208,18 +220,18 @@ object DialogFocusRestore {
      * focus back on the opener (bounded retries).
      */
     internal fun onGain(requester: FocusRequester) {
-        val target = pendingRequester ?: return
+        if (pendingRequester == null && pendingNativeRestore == null) return
         val now = SystemClock.uptimeMillis()
         if (now - armedAt > RESTORE_WINDOW_MS) {
             clearGuard()
             return
         }
-        if (requester == target) return
+        if (pendingRequester != null && requester == pendingRequester) return
         if (lastNavKeyAt >= armedAt) return
         if (enforceCount >= MAX_ENFORCE) return
         enforceCount++
         handler.post {
-            runCatching { target.requestFocus() }
+            requestPending()
         }
     }
 
@@ -248,6 +260,7 @@ object DialogFocusRestore {
 
     private fun clearGuard() {
         pendingRequester = null
+        pendingNativeRestore = null
         hostObserver?.let { observer ->
             // The observer dies when the view detaches; a dead one can no longer hold the
             // listener, so skipping the removal for it is safe.
@@ -373,9 +386,12 @@ fun ClearFocusAfterDialog(dialogOpen: Boolean) {
     // The element that held focus when the dialog opened. Snapshotted at open because focus
     // may move INSIDE the dialog while it is up (e.g. its own highlighted rows).
     val opener = remember { mutableStateOf<FocusRequester?>(null) }
+    val nativeOpener = remember { mutableStateOf<(() -> Boolean)?>(null) }
     DisposableEffect(dialogOpen) {
         if (dialogOpen) {
-            opener.value = LastFocusedElement.requester
+            val native = LastFocusedElement.nativeRestore
+            nativeOpener.value = native
+            opener.value = if (native != null) null else LastFocusedElement.requester
             DialogFocusRestore.cancel()
         }
         val wasOpen = dialogOpen
@@ -397,9 +413,14 @@ fun ClearFocusAfterDialog(dialogOpen: Boolean) {
             // enforcement, see DialogFocusRestore), until the user navigates or taps on the
             // screen itself.
             val requester = opener.value
-            DialogFocusRestore.arm(requester, view)
+            val nativeRestore = nativeOpener.value
+            DialogFocusRestore.arm(requester, view, nativeRestore)
             Handler(Looper.getMainLooper()).post {
-                runCatching { requester?.requestFocus() }
+                if (nativeRestore != null) {
+                    runCatching { nativeRestore() }
+                } else {
+                    runCatching { requester?.requestFocus() }
+                }
             }
             // Phone: the gate already reflects the last input modality - dialog surfaces
             // track pointer presses too, so a keyboard-opened/keyboard-closed dialog keeps

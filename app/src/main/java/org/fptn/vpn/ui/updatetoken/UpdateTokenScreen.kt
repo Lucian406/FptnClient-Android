@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import org.fptn.vpn.ui.common.AlertDialog
+import org.fptn.vpn.ui.common.tvHideKeyboardOnFocus
+import org.fptn.vpn.ui.common.tvTextFieldBackHandler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -217,7 +219,9 @@ fun UpdateTokenScreen(
                         .fillMaxWidth()
                         .align(Alignment.TopStart)
                         .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 76.dp)
-                        .textFieldFocusKeys(),
+                        .textFieldFocusKeys()
+                        .tvHideKeyboardOnFocus()
+                        .tvTextFieldBackHandler(onDoneNavigateSettings),
                     textStyle = TextStyle(color = AppTheme.colors.inputText, fontSize = 16.sp),
                     singleLine = false,
                     maxLines = 5,

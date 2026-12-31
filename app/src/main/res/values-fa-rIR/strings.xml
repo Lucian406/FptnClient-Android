@@ -669,4 +669,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="theme_nebula_name">سحابی</string>
     <string name="theme_copper_name">مس</string>
     <string name="theme_solarized_light_name">سولاریزه روشن</string>
+    <string name="file_picker_unavailable">انتخابگر فایل سیستم در دسترس نیست</string>
+    <string name="no_app_to_open_link">برنامه‌ای برای باز کردن این پیوند پیدا نشد</string>
+    <string name="no_app_to_share">برنامه‌ای برای اشتراک‌گذاری پیدا نشد</string>
+    <string name="no_app_to_handle_action">برنامه‌ای برای انجام این عملیات پیدا نشد</string>
 </resources>

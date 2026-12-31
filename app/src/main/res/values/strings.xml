@@ -760,4 +760,8 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="theme_nebula_name">Nebula</string>
     <string name="theme_copper_name">Copper</string>
     <string name="theme_solarized_light_name">Solarized Light</string>
+    <string name="file_picker_unavailable">System file picker is unavailable</string>
+    <string name="no_app_to_open_link">No app found to open this link</string>
+    <string name="no_app_to_share">No app found to share</string>
+    <string name="no_app_to_handle_action">No app found to handle this action</string>
 </resources>
