@@ -138,6 +138,7 @@ fun ExperimentalSettingsScreen(
     var useSystemFontSize by remember { mutableStateOf(FontScaleState.useSystem) }
     var fontScaleProgress by remember { mutableFloatStateOf(FontScaleState.index.toFloat()) }
     var autoStartOnBoot by remember { mutableStateOf(SharedPrefUtils.getAutoStartOnBoot(context)) }
+    var keepDeviceAwake by remember { mutableStateOf(SharedPrefUtils.getKeepDeviceAwake(context)) }
 
     fun resetToDefault() {
         killSwitchEnabled = false
@@ -215,6 +216,9 @@ fun ExperimentalSettingsScreen(
 
         autoStartOnBoot = false
         SharedPrefUtils.saveAutoStartOnBoot(context, false)
+
+        keepDeviceAwake = false
+        SharedPrefUtils.saveKeepDeviceAwake(context, false)
 
         ShareButtonState.set(context, false)
 
@@ -696,6 +700,19 @@ fun ExperimentalSettingsScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            ExperimentalCard(paddingBottom = 8.dp) {
+                CardTitle(stringResource(R.string.keep_device_awake_title))
+                CardDescription(stringResource(R.string.keep_device_awake_description))
+                SwitchRow(
+                    text = stringResource(R.string.keep_device_awake_enable),
+                    checked = keepDeviceAwake,
+                    onCheckedChange = {
+                        keepDeviceAwake = it
+                        SharedPrefUtils.saveKeepDeviceAwake(context, it)
+                    },
                 )
             }
 

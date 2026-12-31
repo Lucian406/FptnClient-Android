@@ -577,6 +577,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="auto_start_on_boot_hint_before">On some devices (</string>
     <string name="auto_start_on_boot_hint_oems">Xiaomi, Huawei, Samsung and others</string>
     <string name="auto_start_on_boot_hint_after">) you need to manually allow auto-start in device settings</string>
+    <string name="keep_device_awake_title">Keep device awake</string>
+    <string name="keep_device_awake_description">Hold a CPU wakelock while the VPN is connected. Helps when Xiaomi/HyperOS and other firmware stop the VPN in the background. May prevent the device from sleeping and drain the battery.</string>
+    <string name="keep_device_awake_enable">Keep device awake while VPN is connected</string>
 
     <!-- Share button -->
     <string name="share_button_title">Share button</string>

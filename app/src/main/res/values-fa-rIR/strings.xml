@@ -486,6 +486,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="auto_start_on_boot_hint_before">در برخی دستگاه‌ها (</string>
     <string name="auto_start_on_boot_hint_oems">شیائومی، هواوی، سامسونگ و غیره</string>
     <string name="auto_start_on_boot_hint_after">) باید شروع خودکار را به طور دستی در تنظیمات دستگاه اجازه دهید</string>
+    <string name="keep_device_awake_title">روشن نگه داشتن دستگاه</string>
+    <string name="keep_device_awake_description">تا زمانی که VPN متصل است، پردازنده را فعال نگه می‌دارد (wakelock). اگر Xiaomi/HyperOS و سایر نسخه‌های سیستم‌عامل VPN را در پس‌زمینه متوقف می‌کنند، کمک می‌کند. ممکن است مانع خوابیدن دستگاه شود و باتری را مصرف کند.</string>
+    <string name="keep_device_awake_enable">روشن نگه داشتن دستگاه هنگام اتصال VPN</string>
 
     <!-- Share button -->
     <string name="share_button_title">دکمه اشتراک‌گذاری</string>

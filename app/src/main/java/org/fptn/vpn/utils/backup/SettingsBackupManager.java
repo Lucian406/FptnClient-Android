@@ -138,6 +138,7 @@ public final class SettingsBackupManager {
         Boolean useSystemFontSize;
         Integer fontScaleIndex;
         Boolean autoStartOnBoot;
+        Boolean keepDeviceAwake;
         Boolean favoritesEnabled;
         Boolean autoFavoritesEnabled;
         Boolean autoFallbackFavoritesEnabled;
@@ -244,6 +245,7 @@ public final class SettingsBackupManager {
         settings.useSystemFontSize = SharedPrefUtils.getUseSystemFontSize(context);
         settings.fontScaleIndex = SharedPrefUtils.getFontScaleIndex(context);
         settings.autoStartOnBoot = SharedPrefUtils.getAutoStartOnBoot(context);
+        settings.keepDeviceAwake = SharedPrefUtils.getKeepDeviceAwake(context);
         settings.favoritesEnabled = SharedPrefUtils.getFavoritesEnabled(context);
         settings.autoFavoritesEnabled = SharedPrefUtils.getAutoFavoritesEnabled(context);
         settings.autoFallbackFavoritesEnabled = SharedPrefUtils.getAutoFallbackFavoritesEnabled(context);
@@ -502,6 +504,9 @@ public final class SettingsBackupManager {
         }
         if (settings.autoStartOnBoot != null) {
             SharedPrefUtils.saveAutoStartOnBoot(context, settings.autoStartOnBoot);
+        }
+        if (settings.keepDeviceAwake != null) {
+            SharedPrefUtils.saveKeepDeviceAwake(context, settings.keepDeviceAwake);
         }
         if (settings.favoritesEnabled != null) {
             SharedPrefUtils.saveFavoritesEnabled(context, settings.favoritesEnabled);

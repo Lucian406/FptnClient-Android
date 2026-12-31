@@ -714,6 +714,18 @@ public class SharedPrefUtils {
         XLog.tag(TAG).d("Saved " + Constants.AUTO_START_ON_BOOT_PREF_KEY + " = " + enabled);
     }
 
+    /* Keep device awake while VPN is connected */
+    public static boolean getKeepDeviceAwake(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        return sharedPreferences.getBoolean(Constants.KEEP_DEVICE_AWAKE_PREF_KEY, false);
+    }
+
+    public static void saveKeepDeviceAwake(Context context, boolean enabled) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit().putBoolean(Constants.KEEP_DEVICE_AWAKE_PREF_KEY, enabled).apply();
+        XLog.tag(TAG).d("Saved " + Constants.KEEP_DEVICE_AWAKE_PREF_KEY + " = " + enabled);
+    }
+
     /* Token freshness reminder */
 
     public static long getTokenUpdatedDate(Context context) {

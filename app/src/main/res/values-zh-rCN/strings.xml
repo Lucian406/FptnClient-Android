@@ -496,6 +496,9 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="auto_start_on_boot_hint_before">在某些设备上（</string>
     <string name="auto_start_on_boot_hint_oems">小米、华为、三星等</string>
     <string name="auto_start_on_boot_hint_after">）您需要在设备设置中手动允许自动启动</string>
+    <string name="keep_device_awake_title">保持设备唤醒</string>
+    <string name="keep_device_awake_description">VPN 连接期间保持 CPU 唤醒（wakelock）。适用于小米/HyperOS 及其他会在后台停止 VPN 的固件。可能会阻止设备休眠并增加耗电。</string>
+    <string name="keep_device_awake_enable">VPN 连接时保持设备唤醒</string>
 
     <!-- Share button -->
     <string name="share_button_title">分享按钮</string>

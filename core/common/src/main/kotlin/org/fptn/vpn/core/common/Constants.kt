@@ -129,6 +129,7 @@ object Constants {
     const val REMOTE_LISTS_LAST_SYNC_DATE_PREF_KEY: String = "REMOTE_LISTS_LAST_SYNC_DATE_V1"
     const val AUTO_START_ON_BOOT_PREF_KEY: String = "AUTO_START_ON_BOOT_V1"
     const val HIDE_SHARE_BUTTON_PREF_KEY: String = "HIDE_SHARE_BUTTON_V1"
+    const val KEEP_DEVICE_AWAKE_PREF_KEY: String = "KEEP_DEVICE_AWAKE_V1"
 
     // App-wide font scale override (active only when USE_SYSTEM_FONT_SIZE_PREF_KEY == false).
     // Index into FONT_SCALE_VALUES; default = 1 (= 1.0f, matches system).

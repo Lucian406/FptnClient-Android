@@ -37,6 +37,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.res.Resources;
@@ -243,6 +244,7 @@ public class FptnService extends VpnService {
     // after the user already stopped the VPN.
     private volatile boolean connectionRequested = false;
     private PowerManager.WakeLock wakeLock;
+    private SharedPreferences.OnSharedPreferenceChangeListener keepDeviceAwakePrefListener;
 
     private Observer<FptnServiceState> serviceStateObserver;
 
@@ -653,6 +655,14 @@ public class FptnService extends VpnService {
         serviceStateMutableLiveData.observeForever(serviceStateObserver);
         //send initial value
         FptnTileService.getServiceStateMutableLiveData().setValue(serviceStateMutableLiveData.getValue().getConnectionState());
+
+        keepDeviceAwakePrefListener = (prefs, key) -> {
+            if (Constants.KEEP_DEVICE_AWAKE_PREF_KEY.equals(key)) {
+                handleKeepDeviceAwakePreferenceChanged();
+            }
+        };
+        getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE)
+                .registerOnSharedPreferenceChangeListener(keepDeviceAwakePrefListener);
     }
 
     @Override
@@ -821,6 +831,12 @@ public class FptnService extends VpnService {
         }
 
         disconnect();
+        releasePowerLock();
+        if (keepDeviceAwakePrefListener != null) {
+            getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE)
+                    .unregisterOnSharedPreferenceChangeListener(keepDeviceAwakePrefListener);
+            keepDeviceAwakePrefListener = null;
+        }
 
         restoreHandler.removeCallbacksAndMessages(null);
         networkLostCheckHandler.removeCallbacksAndMessages(null);
@@ -980,6 +996,7 @@ public class FptnService extends VpnService {
 
         String serverInfo = getActionConnectServerInfo(); // capture before teardown nulls the connection
         pendingServerId = serverId;
+        releasePowerLock();
         updateNotificationWithMessage(text(R.string.waiting_for_network), raw(serverInfo));
         setActiveConnection(null);
         serviceStateMutableLiveData.postValue(FptnServiceState.builder()
@@ -1654,6 +1671,7 @@ public class FptnService extends VpnService {
         }
     }
 
+    @SuppressLint("WakelockTimeout")
     private synchronized void acquirePowerLock() {
         // release previous power lock
         releasePowerLock();
@@ -1661,7 +1679,12 @@ public class FptnService extends VpnService {
         PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
         try {
             wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, FPTN_SERVICE_POWER_LOCK);
-            wakeLock.acquire(5000);
+            if (SharedPrefUtils.getKeepDeviceAwake(this)) {
+                wakeLock.acquire();
+                XLog.tag(TAG).i("Power lock acquired [mode=keep-awake]");
+            } else {
+                wakeLock.acquire(5000);
+            }
         } catch (Exception e) {
             XLog.tag(TAG).e("Can't acquire power lock!", e);
         }
@@ -1674,6 +1697,26 @@ public class FptnService extends VpnService {
             } catch (Exception e) {
                 XLog.tag(TAG).e("Can't release power lock!", e);
             }
+        }
+    }
+
+    private synchronized void handleKeepDeviceAwakePreferenceChanged() {
+        boolean keepAwake = SharedPrefUtils.getKeepDeviceAwake(this);
+        FptnServiceState current = serviceStateMutableLiveData.getValue();
+        ConnectionState state = current != null ? current.getConnectionState() : ConnectionState.DISCONNECTED;
+        boolean holdable = connectionRequested
+                && state != ConnectionState.WAITING_FOR_NETWORK
+                && state != ConnectionState.BLOCKED;
+        if (keepAwake) {
+            if (holdable) {
+                acquirePowerLock();
+            } else {
+                releasePowerLock();
+            }
+        } else if (holdable && state != ConnectionState.CONNECTED) {
+            acquirePowerLock();
+        } else {
+            releasePowerLock();
         }
     }
 
