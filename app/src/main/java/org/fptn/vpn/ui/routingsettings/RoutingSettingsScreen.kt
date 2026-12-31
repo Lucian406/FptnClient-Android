@@ -618,7 +618,7 @@ fun RoutingSettingsScreen(
                     onCheckedChange = { checked ->
                         val newStrategy = if (checked) {
                             if (domainCheckStrategy == DomainCheckStrategy.DOMAIN_ONLY) {
-                                DomainCheckStrategy.DOMAIN_THEN_IP
+                                DomainCheckStrategy.ALWAYS_IP
                             } else {
                                 domainCheckStrategy
                             }

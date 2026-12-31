@@ -1,0 +1,12 @@
+# Built-in Direct IP list (one rule per line)
+import_geoip:ru
+import_geoip:by
+import_geoip:kz
+import_geoip:am
+import_geoip:az
+import_geoip:kg
+import_geoip:md
+import_geoip:tj
+import_geoip:uz
+import_geoip:tm
+import_geoip:ir

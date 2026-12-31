@@ -436,12 +436,12 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="sni_reality_radio_button_label_additional_info">Requires a real existing domain (otherwise errors may occur)</string>
     <string name="connecting_auto">Selecting the best server...</string>
 
-    <string name="settings_per_app_russian_notice"><![CDATA[For security, known spy apps always bypass the VPN. Full list of <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">excluded apps</a> is on GitHub.]]></string>
+    <string name="settings_per_app_russian_notice"><![CDATA[For security, known spy apps always bypass the VPN. Full list of <a href="https://github.com/Lucian406/FptnClient-Android/blob/develop/app/src/main/res/raw/always_excluded_apps.txt">excluded apps</a> is on GitHub.]]></string>
     <string name="per_app_vpn_mode_title">Per-app VPN mode</string>
     <string name="per_app_vpn_mode_info">Only allowed apps, or all apps except selected</string>
     <string name="routing_settings_title">Routing settings</string>
     <string name="routing_settings_info">Domains, IP, split tunneling, blacklist, geo data and DNS</string>
-    <string name="routing_domains_github_notice"><![CDATA[Full list of <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">domains</a> is on GitHub.]]></string>
+    <string name="routing_domains_github_notice"><![CDATA[Full list of <a href="https://github.com/Lucian406/FptnClient-Android/blob/develop/app/src/main/res/raw/split_tunnel_domains.txt">domains</a> is on GitHub.]]></string>
     <string name="per_app_vpn_settings_title">Tunneling settings</string>
     <string name="all_app_mode_radio_button_label">Disabled</string>
     <string name="all_app_mode_radio_button_label_additional_info">All apps use the VPN</string>

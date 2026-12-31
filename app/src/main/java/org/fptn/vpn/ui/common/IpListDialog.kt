@@ -114,7 +114,7 @@ fun IpListDialog(
                     ruleCount = index.ruleCount(),
                     intervalCount = index.intervalCount(),
                     sourceEntryCount = index.sourceEntryCount(),
-                    fileBytes = IpRoutingStore.listFile(context, listId).length(),
+                    fileBytes = IpRoutingStore.resolveListFile(context, listId)?.length() ?: 0L,
                 )
             }.getOrElse {
                 IpListStats(ruleCount = 0, intervalCount = 0, sourceEntryCount = 0, fileBytes = 0)

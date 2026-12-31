@@ -70,7 +70,7 @@ public final class TrafficPolicy {
         this.ipRoutingPolicy = ipRoutingPolicy != null ? ipRoutingPolicy : IpRoutingPolicy.empty();
         this.modePriority = modePriority != null ? modePriority : ModePriority.BLACKLIST;
         this.domainCheckStrategy = domainCheckStrategy != null
-                ? domainCheckStrategy : DomainCheckStrategy.DOMAIN_THEN_IP;
+                ? domainCheckStrategy : DomainCheckStrategy.ALWAYS_IP;
         this.blockUdpVpn = blockUdpVpn;
         this.blockUdpSplitTunnel = blockUdpSplitTunnel;
     }

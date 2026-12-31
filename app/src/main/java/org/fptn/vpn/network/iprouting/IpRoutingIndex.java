@@ -136,15 +136,10 @@ public final class IpRoutingIndex {
             CACHE.set(slot, null);
         }
         for (IpRoutingStore.ListId id : IpRoutingStore.ListId.values()) {
-            File index = IpRoutingStore.indexFile(context, id);
-            if (index.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                index.delete();
-            }
-            File tmp = new File(index.getParentFile(), index.getName() + ".tmp");
-            if (tmp.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                tmp.delete();
+            deleteIndexFile(IpRoutingStore.indexFile(context, id));
+            File defaultIndex = IpRoutingStore.defaultIndexFile(context, id);
+            if (defaultIndex != null) {
+                deleteIndexFile(defaultIndex);
             }
         }
     }
@@ -161,11 +156,30 @@ public final class IpRoutingIndex {
     public static IpRoutingIndex loadOrBuild(Context context, IpRoutingStore.ListId id,
                                              IndexBuildListener listener) {
         int slot = id.ordinal();
-        File raw = IpRoutingStore.listFile(context, id);
-        if (!raw.exists()) {
+        File custom = IpRoutingStore.listFile(context, id);
+        File raw = custom.exists() ? custom : IpRoutingStore.ensureDefaultFile(context, id);
+        if (raw == null || !raw.exists()) {
             return EMPTY;
         }
-        return loadOrBuildFromFile(context, slot, raw, IpRoutingStore.indexFile(context, id), listener);
+        File indexFile = raw.equals(custom)
+                ? IpRoutingStore.indexFile(context, id)
+                : IpRoutingStore.defaultIndexFile(context, id);
+        return loadOrBuildFromFile(context, slot, raw, indexFile, listener);
+    }
+
+    private static void deleteIndexFile(File index) {
+        if (index == null) {
+            return;
+        }
+        if (index.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            index.delete();
+        }
+        File tmp = new File(index.getParentFile(), index.getName() + ".tmp");
+        if (tmp.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+        }
     }
 
     private static IpRoutingIndex loadOrBuildFromFile(Context context, int slot, File raw, File indexFile,

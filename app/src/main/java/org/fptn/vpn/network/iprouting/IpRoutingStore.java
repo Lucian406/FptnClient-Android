@@ -21,11 +21,13 @@
 package org.fptn.vpn.network.iprouting;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.util.Base64;
 import android.util.Base64OutputStream;
 
 import com.elvishew.xlog.XLog;
 
+import org.fptn.vpn.R;
 import org.fptn.vpn.network.geo.GeoDirectives;
 import org.fptn.vpn.utils.FileUtils;
 
@@ -44,6 +46,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -60,15 +63,21 @@ public final class IpRoutingStore {
     public static final int BACKUP_PLAIN_MAX_BYTES = 256 * 1024;
 
     public enum ListId {
-        DIRECT("ip_routing_direct.txt", "ip_routing_direct.idx"),
-        BLOCKED("ip_routing_blocked.txt", "ip_routing_blocked.idx");
+        DIRECT("ip_routing_direct.txt", "ip_routing_direct.idx",
+                "ip_routing_direct.default.txt", "ip_routing_direct.default.idx"),
+        BLOCKED("ip_routing_blocked.txt", "ip_routing_blocked.idx", null, null);
 
         final String listFileName;
         final String indexFileName;
+        final String defaultFileName;
+        final String defaultIndexFileName;
 
-        ListId(String listFileName, String indexFileName) {
+        ListId(String listFileName, String indexFileName,
+               String defaultFileName, String defaultIndexFileName) {
             this.listFileName = listFileName;
             this.indexFileName = indexFileName;
+            this.defaultFileName = defaultFileName;
+            this.defaultIndexFileName = defaultIndexFileName;
         }
     }
 
@@ -82,6 +91,8 @@ public final class IpRoutingStore {
         }
     }
 
+    private static final Object DEFAULT_LOCK = new Object();
+
     private IpRoutingStore() {
     }
 
@@ -93,6 +104,90 @@ public final class IpRoutingStore {
         return new File(context.getFilesDir(), id.indexFileName);
     }
 
+    public static File defaultFile(Context context, ListId id) {
+        return id.defaultFileName == null ? null : new File(context.getFilesDir(), id.defaultFileName);
+    }
+
+    public static File defaultIndexFile(Context context, ListId id) {
+        return id.defaultIndexFileName == null ? null : new File(context.getFilesDir(), id.defaultIndexFileName);
+    }
+
+    /** Materializes the bundled default list when missing or changed. */
+    public static File ensureDefaultFile(Context context, ListId id) {
+        if (id.defaultFileName == null) {
+            return null;
+        }
+        File file = defaultFile(context, id);
+        byte[] raw;
+        try {
+            raw = readRawResource(context, R.raw.ip_routing_direct);
+        } catch (IOException | Resources.NotFoundException e) {
+            XLog.tag(TAG).w("Failed to read built-in %s list: %s", id.name(), e.getMessage());
+            return file.exists() ? file : null;
+        }
+        if (file.exists() && file.length() == raw.length) {
+            try {
+                if (Arrays.equals(FileUtils.readAllBytes(file), raw)) {
+                    return file;
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        synchronized (DEFAULT_LOCK) {
+            if (file.exists() && file.length() == raw.length) {
+                try {
+                    if (Arrays.equals(FileUtils.readAllBytes(file), raw)) {
+                        return file;
+                    }
+                } catch (IOException ignored) {
+                }
+            }
+            File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+            try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 64 * 1024)) {
+                out.write(raw);
+                out.flush();
+            } catch (IOException e) {
+                XLog.tag(TAG).w("Failed to materialize default %s list: %s", id.name(), e.getMessage());
+                tmp.delete();
+                return file.exists() ? file : null;
+            }
+            replaceFile(tmp, file);
+            File defaultIndex = defaultIndexFile(context, id);
+            if (defaultIndex != null) {
+                defaultIndex.delete();
+                new File(defaultIndex.getParentFile(), defaultIndex.getName() + ".tmp").delete();
+            }
+            IpRoutingIndex.invalidate(id);
+            return file;
+        }
+    }
+
+    /** Built-in list used when the user has not stored a custom one. */
+    public static String defaultText(Context context, ListId id) {
+        if (id.defaultFileName == null) {
+            return "";
+        }
+        File file = ensureDefaultFile(context, id);
+        if (file != null && file.exists()) {
+            try {
+                return new String(FileUtils.readAllBytes(file), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                XLog.tag(TAG).w("Failed to read default %s list: %s", id.name(), e.getMessage());
+            }
+        }
+        return "";
+    }
+
+    /** File currently backing the list: the custom file, or the built-in default. */
+    public static File resolveListFile(Context context, ListId id) {
+        File custom = listFile(context, id);
+        if (custom.exists()) {
+            return custom;
+        }
+        File def = ensureDefaultFile(context, id);
+        return def != null && def.exists() ? def : null;
+    }
+
     public static String readText(Context context, ListId id) {
         File file = listFile(context, id);
         if (file.exists()) {
@@ -102,7 +197,7 @@ public final class IpRoutingStore {
                 XLog.tag(TAG).w("Failed to read %s list file: %s", id.name(), e.getMessage());
             }
         }
-        return "";
+        return defaultText(context, id);
     }
 
     public static void writeText(Context context, ListId id, String text) {
@@ -113,6 +208,16 @@ public final class IpRoutingStore {
 
     public static void clear(Context context, ListId id) {
         writeText(context, id, "");
+    }
+
+    /** Removes the custom list so the built-in default applies again. */
+    public static void resetToDefault(Context context, ListId id) {
+        File file = listFile(context, id);
+        if (file.exists()) {
+            file.delete();
+        }
+        deleteIndex(context, id);
+        IpRoutingIndex.invalidate(id);
     }
 
     /** True when the stored list is large enough to be gzip+base64 in backups. */
@@ -205,7 +310,8 @@ public final class IpRoutingStore {
     public static String exportForBackup(Context context, ListId id) {
         File file = listFile(context, id);
         if (!file.exists()) {
-            return null;
+            String def = defaultText(context, id);
+            return def.isEmpty() ? null : def;
         }
         if (file.length() <= BACKUP_PLAIN_MAX_BYTES) {
             return readText(context, id);
@@ -278,6 +384,18 @@ public final class IpRoutingStore {
         if (!tmp.renameTo(target)) {
             tmp.delete();
             XLog.tag(TAG).e("Failed to replace %s", target.getName());
+        }
+    }
+
+    private static byte[] readRawResource(Context context, int resId) throws IOException {
+        try (InputStream in = context.getResources().openRawResource(resId);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
         }
     }
 

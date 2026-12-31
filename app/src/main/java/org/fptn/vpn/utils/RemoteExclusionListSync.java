@@ -53,7 +53,7 @@ public final class RemoteExclusionListSync {
     private static final String TAG = "RemoteExclusionListSync";
 
     private static final String APPS_URL =
-            "https://raw.githubusercontent.com/fptn-project/FptnClient-Android/refs/heads/develop/app/src/main/res/raw/always_excluded_apps.txt";
+            "https://raw.githubusercontent.com/Lucian406/FptnClient-Android/refs/heads/develop/app/src/main/res/raw/always_excluded_apps.txt";
 
     private static final long MIN_SYNC_INTERVAL_MILLIS = TimeUnit.HOURS.toMillis(6);
     private static final int TIMEOUT_MILLIS = 15_000;

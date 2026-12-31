@@ -353,7 +353,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="per_app_vpn_mode_info">فقط برنامه‌های مجاز، یا همه جز انتخاب‌شده‌ها</string>
     <string name="routing_settings_title">تنظیمات مسیریابی</string>
     <string name="routing_settings_info">دامنه‌ها، IP، تونل تقسیم‌شده، لیست سیاه، داده‌های جغرافیایی و DNS</string>
-    <string name="routing_domains_github_notice"><![CDATA[فهرست کامل <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/split_tunnel_domains.xml">دامنه‌ها</a> در GitHub در دسترس است.]]></string>
+    <string name="routing_domains_github_notice"><![CDATA[فهرست کامل <a href="https://github.com/Lucian406/FptnClient-Android/blob/develop/app/src/main/res/raw/split_tunnel_domains.txt">دامنه‌ها</a> در GitHub در دسترس است.]]></string>
     <string name="per_app_vpn_settings_title">تنظیمات تونل‌سازی</string>
     <string name="all_app_mode_radio_button_label">تمام برنامه‌ها مجاز هستند</string>
     <string name="all_app_mode_radio_button_label_additional_info">تمام برنامه‌ها از VPN استفاده می‌کنند</string>
@@ -463,7 +463,7 @@ https://play.google.com/store/apps/details?id=org.fptn.vpn
     <string name="connection_strategy_rolling">تونل چرخشی</string>
     <string name="connection_strategy_dual">تونل چرخشی دوگانه</string>
     <string name="connection_strategy_triple">تونل چرخشی سه‌گانه</string>
-    <string name="settings_per_app_russian_notice"><![CDATA[به منظور امنیت، برنامه‌های جاسوس شناخته‌شده همیشه خارج از VPN کار می‌کنند. فهرست کامل <a href="https://github.com/fptn-project/FptnClient-Android/blob/develop/app/src/main/res/values/always_excluded_apps.xml">برنامه‌های حذف‌شده</a> در GitHub در دسترس است.]]></string>
+    <string name="settings_per_app_russian_notice"><![CDATA[به منظور امنیت، برنامه‌های جاسوس شناخته‌شده همیشه خارج از VPN کار می‌کنند. فهرست کامل <a href="https://github.com/Lucian406/FptnClient-Android/blob/develop/app/src/main/res/raw/always_excluded_apps.txt">برنامه‌های حذف‌شده</a> در GitHub در دسترس است.]]></string>
     <string name="token_management_title">مدیریت توکن‌ها</string>
     <string name="token_management_description">توکن‌های FPTN خود را مدیریت کنید. قابلیت مشاهده سرورها را تغییر دهید</string>
     <string name="token_add">افزودن توکن</string>

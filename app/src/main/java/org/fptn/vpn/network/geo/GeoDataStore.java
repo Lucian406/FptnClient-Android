@@ -315,19 +315,19 @@ public final class GeoDataStore {
     public static GeoAutoUpdateMode getAutoUpdateMode(Context context) {
         String value = prefs(context).getString(Constants.GEO_AUTO_UPDATE_PREF_KEY, null);
         if (value == null) {
-            return GeoAutoUpdateMode.NEVER;
+            return GeoAutoUpdateMode.EVERY_6_HOURS;
         }
         try {
             return GeoAutoUpdateMode.valueOf(value);
         } catch (IllegalArgumentException e) {
-            return GeoAutoUpdateMode.NEVER;
+            return GeoAutoUpdateMode.EVERY_6_HOURS;
         }
     }
 
     public static void saveAutoUpdateMode(Context context, GeoAutoUpdateMode mode) {
         prefs(context).edit()
                 .putString(Constants.GEO_AUTO_UPDATE_PREF_KEY,
-                        (mode == null ? GeoAutoUpdateMode.NEVER : mode).name())
+                        (mode == null ? GeoAutoUpdateMode.EVERY_6_HOURS : mode).name())
                 .apply();
     }
 

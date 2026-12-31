@@ -999,12 +999,12 @@ public class SharedPrefUtils {
                 return value;
             }
         }
-        return DomainCheckStrategy.DOMAIN_THEN_IP;
+        return DomainCheckStrategy.ALWAYS_IP;
     }
 
     public static void saveDomainCheckStrategy(Context context, DomainCheckStrategy strategy) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
-        DomainCheckStrategy value = strategy != null ? strategy : DomainCheckStrategy.DOMAIN_THEN_IP;
+        DomainCheckStrategy value = strategy != null ? strategy : DomainCheckStrategy.ALWAYS_IP;
         sharedPreferences.edit().putString(Constants.DOMAIN_CHECK_STRATEGY_PREF_KEY, value.name()).apply();
         XLog.tag(TAG).d("Saved " + Constants.DOMAIN_CHECK_STRATEGY_PREF_KEY + " = " + value);
     }
