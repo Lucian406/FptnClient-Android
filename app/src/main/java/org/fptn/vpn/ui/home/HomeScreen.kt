@@ -140,7 +140,11 @@ fun HomeScreen(
 
     val serviceState by viewModel.serviceStateMutableLiveData.observeAsState(FptnServiceState.INITIAL)
     val connectionState = serviceState.connectionState
-    val serverEntities = remember { androidx.compose.runtime.mutableStateListOf<ServerEntity>() }
+    val serverEntities = remember {
+        androidx.compose.runtime.mutableStateListOf<ServerEntity>().apply {
+            viewModel.serverDtoListLiveData.value?.let { addAll(it) }
+        }
+    }
 
     var serverListVersion by remember { mutableIntStateOf(0) }
 
@@ -162,9 +166,11 @@ fun HomeScreen(
     val uploadTraffic by viewModel.uploadTrafficLiveData.observeAsState("0 B")
     val speedSample by viewModel.speedSampleLiveData.observeAsState(null)
 
-    var selectedServer by remember { mutableStateOf(ServerEntity.AUTO) }
+    val initialSelectedServer = remember { SharedPrefUtils.getLastSelectedServerSnapshot(context) }
+    var selectedServer by remember { mutableStateOf(initialSelectedServer ?: ServerEntity.AUTO) }
     var pendingReselect by remember { mutableStateOf(false) }
     var serverSelectionInitialized by remember { mutableStateOf(false) }
+    val showSelectedServer = serverSelectionInitialized || initialSelectedServer != null
     // Sticky "are we showing the connected layout" flag: flips on CONNECTED/DISCONNECTED/BLOCKED,
     // left untouched on transitional states (CONNECTING, RECONNECTING, ...) — mirrors the legacy
     // observer's `switch` with a no-op `default`, so e.g. a silent RECONNECTING episode keeps
@@ -227,7 +233,7 @@ fun HomeScreen(
     }
 
     fun connectVpn() {
-        SharedPrefUtils.saveLastSelectedServerId(context, selectedServer.id)
+        SharedPrefUtils.saveLastSelectedServer(context, selectedServer)
         val intent = VpnService.prepare(context)
         if (intent != null) {
             vpnPermissionLauncher.launch(intent)
@@ -364,9 +370,11 @@ fun HomeScreen(
 
         if (isInitialSelection) {
             val lastId = SharedPrefUtils.getLastSelectedServerId(context)
-            selectedServer = serverEntities.firstOrNull { it.id == lastId }
+            val resolved = serverEntities.firstOrNull { it.id == lastId }
                 ?: serverEntities.firstOrNull { it.isSelected }
                   ?: serverEntities[0]
+            selectedServer = resolved
+            SharedPrefUtils.saveLastSelectedServerSnapshot(context, resolved)
             serverSelectionInitialized = true
             return@LaunchedEffect
         }
@@ -405,6 +413,7 @@ fun HomeScreen(
             val refreshedSelected = serverEntities.firstOrNull { it.id == selectedServer.id }
             if (refreshedSelected != null && refreshedSelected !== selectedServer) {
                 selectedServer = refreshedSelected
+                SharedPrefUtils.saveLastSelectedServerSnapshot(context, refreshedSelected)
             }
         }
 
@@ -600,14 +609,14 @@ fun HomeScreen(
                                     }
                                     Text(text = connectedInfo, color = AppTheme.colors.textPrimary, maxLines = 2)
                                 }
-                            } else {
+                            } else if (showSelectedServer) {
                                 ServerDropdown(
                                     servers = serverEntities,
                                     selected = selectedServer,
                                     onSelect = { server ->
                                         selectedServer = server
                                         pendingReselect = false
-                                        SharedPrefUtils.saveLastSelectedServerId(context, server.id)
+                                        SharedPrefUtils.saveLastSelectedServer(context, server)
                                         viewModel.saveSelectedServerToDatabase(server.id)
                                     },
                                     showFavorite = SharedPrefUtils.getFavoritesEnabled(context),
@@ -615,6 +624,13 @@ fun HomeScreen(
                                         viewModel.toggleFavorite(server.id)
                                     },
                                     enabled = !activeState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 36.dp)
+                                        .padding(top = 16.dp),
+                                )
+                            } else {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 36.dp)

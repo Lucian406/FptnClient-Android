@@ -219,6 +219,9 @@ public final class SniStore {
                                 if (trimmed.isEmpty() || trimmed.startsWith("#")) {
                                     continue;
                                 }
+                                if (SniFilter.isGeoDirective(trimmed)) {
+                                    continue;
+                                }
                                 if (strict && containsSeparator(trimmed)) {
                                     deleteQuietly(temp);
                                     return new ImportResult(0, SniImportError.SITES_NOT_ONE_PER_LINE);
@@ -291,7 +294,7 @@ public final class SniStore {
                                 continue;
                             }
                             String trimmed = sni.trim();
-                            if (trimmed.isEmpty()) {
+                            if (trimmed.isEmpty() || SniFilter.isGeoDirective(trimmed)) {
                                 continue;
                             }
                             writer.write(trimmed);

@@ -42,6 +42,7 @@ import org.fptn.vpn.enums.SniSpoofingMode;
 import org.fptn.vpn.services.snichecker.SniCheckerService;
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState;
 import org.fptn.vpn.services.snichecker.SniImportError;
+import org.fptn.vpn.services.snichecker.SniFilter;
 import org.fptn.vpn.services.snichecker.SniStore;
 import org.fptn.vpn.ui.home.HomeActivityViewModel;
 import org.fptn.vpn.utils.AppLocaleUtils;
@@ -193,6 +194,10 @@ public class BypassMethodsViewModel extends AndroidViewModel {
     }
 
     public void validateAndSetSni(String newSni) {
+        if (SniFilter.isGeoDirective(newSni)) {
+            XLog.tag(TAG).w("Refusing to save geo directive as SNI [value=%s]", newSni);
+            return;
+        }
         String cleanedNewSni = newSni
                 .trim()
                 .replaceAll("(?i)^https?://", "")
@@ -203,7 +208,7 @@ public class BypassMethodsViewModel extends AndroidViewModel {
                 .replaceAll("[^a-zA-Zа-яА-Я0-9.-]", "")
                 .replaceAll("^\\.+|\\.+$", "")
                 .toLowerCase(java.util.Locale.ROOT);
-        if (!cleanedNewSni.isBlank()) {
+        if (!cleanedNewSni.isBlank() && !SniFilter.isGeoDirective(cleanedNewSni)) {
             setNewSni(cleanedNewSni);
         }
     }

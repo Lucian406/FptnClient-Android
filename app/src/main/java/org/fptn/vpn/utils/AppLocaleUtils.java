@@ -21,6 +21,8 @@
 package org.fptn.vpn.utils;
 
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.LocaleList;
@@ -44,6 +46,28 @@ public final class AppLocaleUtils {
         configuration.setLocales(new LocaleList(locale));
         configuration.setLayoutDirection(locale);
         return context.createConfigurationContext(configuration);
+    }
+
+    /**
+     * Wraps an Activity context with a resources view configured for the in-app language while
+     * keeping the Activity as the base context. Compose's LocalContext is replaced with this
+     * wrapper so stringResource, Compose dialogs and AndroidView (e.g. BottomNavigationView) all
+     * resolve strings from the same configuration even when the platform didn't recreate the
+     * Activity after an in-app language change or an APK update.
+     */
+    public static Context localizedContextWrapper(Context base, Configuration configuration) {
+        Context localized = base.createConfigurationContext(configuration);
+        return new ContextWrapper(base) {
+            @Override
+            public Resources getResources() {
+                return localized.getResources();
+            }
+
+            @Override
+            public AssetManager getAssets() {
+                return localized.getAssets();
+            }
+        };
     }
 
     private static Locale resolveLocale(Context context) {

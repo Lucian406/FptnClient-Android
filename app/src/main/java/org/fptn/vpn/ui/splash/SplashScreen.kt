@@ -22,10 +22,13 @@ import com.elvishew.xlog.XLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
+import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.database.AppDatabase
+import org.fptn.vpn.database.entity.ServerEntity
 import org.fptn.vpn.services.snichecker.SniCheckerService
 import org.fptn.vpn.services.snichecker.SniCheckerServiceState
 import org.fptn.vpn.ui.theme.AppTheme
+import org.fptn.vpn.utils.SharedPrefUtils
 
 /**
  * Compose replacement for the old `SplashActivity`.
@@ -49,7 +52,22 @@ fun SplashScreen(
         val (serverCount, tokenCount) = withContext(Dispatchers.IO) {
             try {
                 val db = AppDatabase.getInstance(context)
-                Pair(db.serverDAO().getCountSync(), db.tokenDAO().getCount())
+                val servers = db.serverDAO().getCountSync()
+                val tokens = db.tokenDAO().getCount()
+                if (servers > 0 && tokens > 0) {
+                    val lastId = SharedPrefUtils.getLastSelectedServerId(context)
+                    val visibleServers = db.serverDAO().getVisibleServerList()
+                    val selected = when {
+                        lastId == Constants.SELECTED_SERVER_ID_AUTO -> ServerEntity.AUTO
+                        else -> visibleServers.firstOrNull { it.id == lastId }
+                            ?: visibleServers.firstOrNull { it.isSelected }
+                            ?: ServerEntity.AUTO
+                    }
+                    SharedPrefUtils.saveLastSelectedServerSnapshot(context, selected)
+                } else {
+                    SharedPrefUtils.clearLastSelectedServerSnapshot(context)
+                }
+                Pair(servers, tokens)
             } catch (t: Throwable) {
                 XLog.tag("Splash").e("Failed to read session state: %s", t.message)
                 Pair(0, 0)

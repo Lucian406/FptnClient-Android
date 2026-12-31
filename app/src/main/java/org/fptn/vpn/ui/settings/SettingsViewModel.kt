@@ -30,6 +30,7 @@ import org.fptn.vpn.core.common.Constants
 import org.fptn.vpn.database.AppDatabase
 import org.fptn.vpn.services.snichecker.SniCheckerService
 import org.fptn.vpn.services.vpn.FptnService
+import org.fptn.vpn.utils.SharedPrefUtils
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -64,6 +65,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
             appDatabase.serverDAO().deleteAll()
             appDatabase.tokenDAO().deleteAll()
+            SharedPrefUtils.saveLastSelectedServerId(getApplication(), Constants.SELECTED_SERVER_ID_AUTO)
+            SharedPrefUtils.clearLastSelectedServerSnapshot(getApplication())
         }
     }
 }

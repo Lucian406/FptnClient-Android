@@ -185,6 +185,7 @@ fun RoutingSettingsScreen(
     var dnsLinkIpv6 by remember { mutableStateOf<List<String>>(emptyList()) }
     var dnsLinkHost by remember { mutableStateOf<String?>(null) }
     var dnsLinkUpdatedAt by remember { mutableStateOf<Long?>(null) }
+    var dnsLinkResolvedInput by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -252,6 +253,7 @@ fun RoutingSettingsScreen(
                     dnsLinkIpv6 = outcome.result.ipv6
                     dnsLinkHost = outcome.result.host
                     dnsLinkUpdatedAt = System.currentTimeMillis()
+                    dnsLinkResolvedInput = input
                 }
                 DnsLinkResolver.Outcome.EmptyInput -> dnsLinkError = R.string.dns_link_error_empty
                 DnsLinkResolver.Outcome.InvalidLink -> dnsLinkError = R.string.dns_link_error_invalid
@@ -1249,11 +1251,13 @@ fun RoutingSettingsScreen(
                         if (dnsLinkError != null) {
                             dnsLinkError = null
                         }
-                        if (dnsLinkHost != null || dnsLinkIpv4.isNotEmpty() || dnsLinkIpv6.isNotEmpty()) {
+                        val hasResults = dnsLinkHost != null || dnsLinkIpv4.isNotEmpty() || dnsLinkIpv6.isNotEmpty()
+                        if (hasResults && value.isNotEmpty() && value.trim() != dnsLinkResolvedInput) {
                             dnsLinkIpv4 = emptyList()
                             dnsLinkIpv6 = emptyList()
                             dnsLinkHost = null
                             dnsLinkUpdatedAt = null
+                            dnsLinkResolvedInput = null
                         }
                     },
                     enabled = !dnsLinkLoading,
@@ -1350,7 +1354,7 @@ fun RoutingSettingsScreen(
                                     R.string.dns_link_updated,
                                     formatDnsLinkTime(dnsLinkUpdatedAt!!),
                                 ),
-                                color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
+                                color = if (dnsLinkLoading) AppTheme.colors.hint else AppTheme.colors.accent,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                                 modifier = Modifier.weight(1f),
@@ -1358,16 +1362,15 @@ fun RoutingSettingsScreen(
                         } else {
                             Box(modifier = Modifier.weight(1f))
                         }
-                        Text(
-                            text = stringResource(R.string.dns_link_refresh),
-                            color = AppTheme.colors.textPrimary.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            textDecoration = TextDecoration.Underline,
+                        Icon(
+                            painter = painterResource(R.drawable.ic_refresh_24),
+                            contentDescription = stringResource(R.string.dns_link_refresh),
+                            tint = AppTheme.colors.textPrimary.copy(alpha = if (dnsLinkLoading) 0.4f else 0.7f),
                             modifier = Modifier
                                 .tvFocusHighlight(cornerRadius = 8.dp)
                                 .clickable(enabled = !dnsLinkLoading) { resolveDnsLink() }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .size(24.dp),
                         )
                     }
                 }

@@ -122,6 +122,9 @@ class MainActivity : AppCompatActivity() {
                         setLayoutDirection(locale)
                     }
                 }
+                val localizedContext = remember(appContext, localizedConfiguration) {
+                    AppLocaleUtils.localizedContextWrapper(appContext, localizedConfiguration)
+                }
                 val layoutDirection = if (localizedConfiguration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
                     LayoutDirection.Rtl
                 } else {
@@ -150,6 +153,7 @@ class MainActivity : AppCompatActivity() {
                     LocalDensity provides effectiveDensity,
                     LocalConfiguration provides localizedConfiguration,
                     LocalLayoutDirection provides layoutDirection,
+                    LocalContext provides localizedContext,
                 ) {
                     // Root-level focus-highlight bookkeeping (see FocusHighlightGate): the
                     // tunneling key hook and the pointer hook observe every event of the app

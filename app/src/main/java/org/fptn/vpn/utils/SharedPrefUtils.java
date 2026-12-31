@@ -29,6 +29,7 @@ import com.elvishew.xlog.XLog;
 
 import org.fptn.vpn.R;
 import org.fptn.vpn.core.common.Constants;
+import org.fptn.vpn.database.entity.ServerEntity;
 import org.fptn.vpn.enums.AppLanguage;
 import org.fptn.vpn.enums.BypassCensorshipMethod;
 import org.fptn.vpn.enums.ConnectionStrategy;
@@ -50,6 +51,11 @@ public class SharedPrefUtils {
     private static final String LAST_GEO_UPDATE_ERROR_CODE_PREF_KEY = "last_geo_update_error_code";
     private static final String SELECTED_THEME_PREF_KEY = "selected_theme_id";
     private static final String CUSTOM_THEMES_PREF_KEY = "custom_themes_json";
+    private static final String LAST_SELECTED_SERVER_SNAPSHOT_ID_PREF_KEY = "LAST_SELECTED_SERVER_SNAPSHOT_ID_V1";
+    private static final String LAST_SELECTED_SERVER_SNAPSHOT_NAME_PREF_KEY = "LAST_SELECTED_SERVER_SNAPSHOT_NAME_V1";
+    private static final String LAST_SELECTED_SERVER_SNAPSHOT_COUNTRY_PREF_KEY = "LAST_SELECTED_SERVER_SNAPSHOT_COUNTRY_V1";
+    private static final String LAST_SELECTED_SERVER_SNAPSHOT_CENSURED_PREF_KEY = "LAST_SELECTED_SERVER_SNAPSHOT_CENSURED_V1";
+    private static final String LAST_SELECTED_SERVER_SNAPSHOT_FAVORITE_PREF_KEY = "LAST_SELECTED_SERVER_SNAPSHOT_FAVORITE_V1";
 
     /* SNI */
     public static String getSniHostname(Context context) {
@@ -595,7 +601,82 @@ public class SharedPrefUtils {
     public static void saveLastSelectedServerId(Context context, int serverId) {
         SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
         sharedPreferences.edit().putInt(Constants.LAST_SELECTED_SERVER_ID_PREF_KEY, serverId).apply();
+        if (serverId == Constants.SELECTED_SERVER_ID_AUTO) {
+            saveLastSelectedServerSnapshot(context, ServerEntity.AUTO);
+        }
         XLog.tag(TAG).d("Saved " + Constants.LAST_SELECTED_SERVER_ID_PREF_KEY + " = " + serverId);
+    }
+
+    public static void saveLastSelectedServer(Context context, ServerEntity server) {
+        if (server == null) {
+            return;
+        }
+        saveLastSelectedServerId(context, server.getId());
+        saveLastSelectedServerSnapshot(context, server);
+    }
+
+    public static void saveLastSelectedServerSnapshot(Context context, ServerEntity server) {
+        if (server == null) {
+            return;
+        }
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = sharedPreferences.edit();
+        editor.putInt(LAST_SELECTED_SERVER_SNAPSHOT_ID_PREF_KEY, server.getId());
+        if (server.getId() == Constants.SELECTED_SERVER_ID_AUTO || server.IsAuto()) {
+            editor.remove(LAST_SELECTED_SERVER_SNAPSHOT_NAME_PREF_KEY);
+            editor.remove(LAST_SELECTED_SERVER_SNAPSHOT_COUNTRY_PREF_KEY);
+            editor.remove(LAST_SELECTED_SERVER_SNAPSHOT_CENSURED_PREF_KEY);
+            editor.remove(LAST_SELECTED_SERVER_SNAPSHOT_FAVORITE_PREF_KEY);
+        } else {
+            editor.putString(LAST_SELECTED_SERVER_SNAPSHOT_NAME_PREF_KEY, server.getName() == null ? "" : server.getName());
+            editor.putString(LAST_SELECTED_SERVER_SNAPSHOT_COUNTRY_PREF_KEY, server.getCountryCode() == null ? "" : server.getCountryCode());
+            editor.putBoolean(LAST_SELECTED_SERVER_SNAPSHOT_CENSURED_PREF_KEY, server.isCensured());
+            editor.putBoolean(LAST_SELECTED_SERVER_SNAPSHOT_FAVORITE_PREF_KEY, server.isFavorite());
+        }
+        editor.apply();
+    }
+
+    public static ServerEntity getLastSelectedServerSnapshot(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        int snapshotId = sharedPreferences.getInt(LAST_SELECTED_SERVER_SNAPSHOT_ID_PREF_KEY, Integer.MIN_VALUE);
+        if (snapshotId == Integer.MIN_VALUE) {
+            return null;
+        }
+        if (snapshotId == Constants.SELECTED_SERVER_ID_AUTO) {
+            return ServerEntity.AUTO;
+        }
+        String name = sharedPreferences.getString(LAST_SELECTED_SERVER_SNAPSHOT_NAME_PREF_KEY, null);
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        String countryCode = sharedPreferences.getString(LAST_SELECTED_SERVER_SNAPSHOT_COUNTRY_PREF_KEY, null);
+        if (countryCode != null && countryCode.isEmpty()) {
+            countryCode = null;
+        }
+        return ServerEntity.builder()
+                .id(snapshotId)
+                .selected(false)
+                .name(name)
+                .username("")
+                .host("")
+                .port(0)
+                .countryCode(countryCode)
+                .censured(sharedPreferences.getBoolean(LAST_SELECTED_SERVER_SNAPSHOT_CENSURED_PREF_KEY, false))
+                .tokenId(0)
+                .sortIndex(0)
+                .favorite(sharedPreferences.getBoolean(LAST_SELECTED_SERVER_SNAPSHOT_FAVORITE_PREF_KEY, false))
+                .build();
+    }
+
+    public static void clearLastSelectedServerSnapshot(Context context) {
+        SharedPreferences sharedPreferences = context.getSharedPreferences(Constants.APPLICATION_SHARED_PREFERENCES, Context.MODE_PRIVATE);
+        sharedPreferences.edit()
+                .remove(LAST_SELECTED_SERVER_SNAPSHOT_ID_PREF_KEY)
+                .remove(LAST_SELECTED_SERVER_SNAPSHOT_NAME_PREF_KEY)
+                .remove(LAST_SELECTED_SERVER_SNAPSHOT_COUNTRY_PREF_KEY)
+                .remove(LAST_SELECTED_SERVER_SNAPSHOT_CENSURED_PREF_KEY)
+                .remove(LAST_SELECTED_SERVER_SNAPSHOT_FAVORITE_PREF_KEY)
+                .apply();
     }
 
     /* App-wide font scale override (null = use system font scale) */

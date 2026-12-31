@@ -57,6 +57,11 @@ public class SniChecker {
     public boolean checkSni(String sni) {
         XLog.tag(TAG).d("Checking SNI [sni=%s]", sni);
 
+        if (SniFilter.isGeoDirective(sni)) {
+            XLog.tag(TAG).w("Refusing to check geo directive as SNI [sni=%s]", sni);
+            return false;
+        }
+
         if (nativeHandle == 0) {
             XLog.tag(TAG).e("Cannot check SNI — native handle is null [sni=%s]", sni);
             return false;

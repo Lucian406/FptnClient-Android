@@ -36,6 +36,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.ServerEntity
+import org.fptn.vpn.services.snichecker.SniFilter
 import org.fptn.vpn.ui.common.ServerDropdown
 import org.fptn.vpn.ui.common.textFieldFocusKeys
 import org.fptn.vpn.ui.common.tvHideKeyboardOnFocus
@@ -270,7 +271,7 @@ private fun readSniRawFile(context: Context, rawResId: Int): List<String> {
             BufferedReader(InputStreamReader(inputStream)).useLines { lines ->
                 lines.forEach { line ->
                     val trimmed = line.trim()
-                    if (trimmed.isNotEmpty() && !trimmed.startsWith("#")) {
+                    if (SniFilter.isAllowedSniLine(trimmed)) {
                         list.add(trimmed)
                     }
                 }

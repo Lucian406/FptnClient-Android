@@ -125,6 +125,12 @@ fun PerAppVpnModeScreen(
         }
     }
 
+    LaunchedEffect(sortMode) {
+        if (displayApps.isNotEmpty()) {
+            listState.scrollToItem(0)
+        }
+    }
+
     LaunchedEffect(displayApps, pendingFocusPackage) {
         val packageName = pendingFocusPackage ?: return@LaunchedEffect
         val index = displayApps.indexOfFirst { it.packageName == packageName }
