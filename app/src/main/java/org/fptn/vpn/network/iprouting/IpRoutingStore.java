@@ -206,6 +206,42 @@ public final class IpRoutingStore {
         IpRoutingIndex.invalidate(id);
     }
 
+    /**
+     * Replaces the list from a file without materializing its text in memory.
+     * Tries a same-filesystem rename first so a large editor result is moved in
+     * O(1), then falls back to a streaming copy.
+     */
+    public static boolean writeFromFile(Context context, ListId id, File source) {
+        File target = listFile(context, id);
+        File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+        boolean moved = false;
+        if (source != null && source.exists() && source.renameTo(tmp)) {
+            moved = true;
+        }
+        if (!moved) {
+            if (source == null || !source.exists()) {
+                return false;
+            }
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 64 * 1024)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                }
+                out.flush();
+            } catch (IOException e) {
+                XLog.tag(TAG).e("Failed to write %s from file: %s", id.name(), e.getMessage());
+                tmp.delete();
+                return false;
+            }
+        }
+        replaceFile(tmp, target);
+        deleteIndex(context, id);
+        IpRoutingIndex.invalidate(id);
+        return target.exists();
+    }
+
     public static void clear(Context context, ListId id) {
         writeText(context, id, "");
     }

@@ -327,6 +327,57 @@ public final class DomainListStore {
         DomainListIndex.invalidate(id);
     }
 
+    /** File currently backing the list: the custom file, or the built-in default. */
+    public static File resolveListFile(Context context, ListId id) {
+        ensureMigrated(context);
+        File custom = listFile(context, id);
+        if (custom.exists()) {
+            return custom;
+        }
+        if (id == ListId.BLACKLIST) {
+            return null;
+        }
+        File def = ensureDefaultFile(context, id);
+        return def != null && def.exists() ? def : null;
+    }
+
+    /**
+     * Replaces the list from a file without materializing its text in memory.
+     * Tries a same-filesystem rename first so a large editor result is moved in
+     * O(1), then falls back to a streaming copy.
+     */
+    public static boolean writeFromFile(Context context, ListId id, File source) {
+        ensureMigrated(context);
+        File target = listFile(context, id);
+        File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+        boolean moved = false;
+        if (source != null && source.exists() && source.renameTo(tmp)) {
+            moved = true;
+        }
+        if (!moved) {
+            if (source == null || !source.exists()) {
+                return false;
+            }
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 64 * 1024)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                }
+                out.flush();
+            } catch (IOException e) {
+                XLog.tag(TAG).e("Failed to write %s from file: %s", id.name(), e.getMessage());
+                tmp.delete();
+                return false;
+            }
+        }
+        replaceFile(tmp, target);
+        deleteIndex(context, id);
+        DomainListIndex.invalidate(id);
+        return target.exists();
+    }
+
     /** Removes the custom list so the built-in default applies again. */
     public static void resetToDefault(Context context, ListId id) {
         ensureMigrated(context);

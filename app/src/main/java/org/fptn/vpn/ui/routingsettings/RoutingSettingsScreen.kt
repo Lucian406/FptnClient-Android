@@ -1065,7 +1065,7 @@ fun RoutingSettingsScreen(
                 if (lastUpdated > 0) {
                     Text(
                         text = stringResource(R.string.geo_data_updated_at, formatGeoTime(lastUpdated)),
-                        color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
+                        color = if (geoBusy) AppTheme.colors.hint else AppTheme.colors.accent,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),

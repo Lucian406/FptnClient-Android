@@ -3,6 +3,7 @@ package org.fptn.vpn.ui.common
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -31,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -57,8 +62,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -83,12 +94,19 @@ enum class ListDirectiveKind {
     IP,
 }
 
-private data class TokenRange(val start: Int, val end: Int, val text: String)
+internal data class TokenRange(val start: Int, val end: Int, val text: String)
 
-private data class DirectiveSuggestion(
+internal data class DirectiveSuggestion(
     val replacement: String?,
     val label: String,
     val detail: String?,
+)
+
+private data class SmallSearchMatch(
+    val query: String,
+    val start: Int,
+    val end: Int,
+    val lineNumber: Int,
 )
 
 /**
@@ -118,15 +136,26 @@ fun MultilineTextInputDialog(
     val context = LocalContext.current
     val textFieldState = remember { TextFieldState(initialText) }
     val textScrollState = rememberScrollState()
-    val text = textFieldState.text.toString()
 
     var geositeCategories by remember { mutableStateOf<List<CategoryInfo>>(emptyList()) }
     var geoipCategories by remember { mutableStateOf<List<CategoryInfo>>(emptyList()) }
     var categoriesLoaded by remember { mutableStateOf(false) }
     var suppressSuggestions by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var lastKnownInputText by remember { mutableStateOf(initialText) }
+    var searchState by remember { mutableStateOf<PhraseSearchState>(PhraseSearchState.Idle) }
+    var currentMatch by remember { mutableStateOf<SmallSearchMatch?>(null) }
     val inputTransformation = remember {
         InputTransformation {
-            suppressSuggestions = false
+            val newText = asCharSequence().toString()
+            if (newText != lastKnownInputText) {
+                lastKnownInputText = newText
+                suppressSuggestions = false
+                if (searchState !is PhraseSearchState.Idle || currentMatch != null) {
+                    searchState = PhraseSearchState.Idle
+                    currentMatch = null
+                }
+            }
         }
     }
     LaunchedEffect(directiveKind) {
@@ -167,13 +196,24 @@ fun MultilineTextInputDialog(
     val fieldFocusRequester = remember { FocusRequester() }
     val firstButtonFocusRequester = remember { FocusRequester() }
     val scrollbarFocusRequester = remember { FocusRequester() }
+    val outerScrollbarFocusRequester = remember { FocusRequester() }
+    val searchFieldFocusRequester = remember { FocusRequester() }
+    val jumpFieldFocusRequester = remember { FocusRequester() }
+    val goFocusRequester = remember { FocusRequester() }
+    var jumpLineText by remember { mutableStateOf("") }
+    var jumpFieldFocused by remember { mutableStateOf(false) }
+    var openingJumpKeyboard by remember { mutableStateOf(false) }
+    val lineNumberLayoutProvider = remember { arrayOfNulls<() -> TextLayoutResult?>(1) }
     LaunchedEffect(Unit) {
         screenFocusManager.clearFocus()
     }
 
     LaunchedEffect(importedText) {
         if (importedText != null) {
+            lastKnownInputText = importedText
             textFieldState.setTextAndPlaceCursorAtEnd(importedText)
+            currentMatch = null
+            searchState = PhraseSearchState.Idle
         }
     }
 
@@ -194,7 +234,7 @@ fun MultilineTextInputDialog(
         emptyList()
     } else {
         computeDirectiveSuggestions(
-            text = text,
+            text = textFieldState.text,
             selection = textFieldState.selection,
             kind = directiveKind,
             geositeCategories = geositeCategories,
@@ -204,12 +244,95 @@ fun MultilineTextInputDialog(
         )
     }
 
+    fun startSmallSearch(forward: Boolean, fromCurrentMatch: Boolean) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) {
+            currentMatch = null
+            searchState = PhraseSearchState.Idle
+            return
+        }
+        val text = textFieldState.text.toString()
+        val existing = currentMatch?.takeIf { it.query == query }
+        val start = if (fromCurrentMatch && existing != null) {
+            if (forward) existing.end else existing.start
+        } else {
+            textFieldState.selection.start.coerceIn(0, text.length)
+        }
+        val foundStart = if (forward) {
+            val after = findNextOccurrence(text, query, start)
+            if (after >= 0) after else findNextOccurrence(text, query, 0)
+        } else {
+            val before = findPrevOccurrence(text, query, start)
+            if (before >= 0) before else findPrevOccurrence(text, query, text.length)
+        }
+        if (foundStart >= 0) {
+            val line = lineNumberAtOffset(text, foundStart)
+            val match = SmallSearchMatch(query, foundStart, foundStart + query.length, line)
+            currentMatch = match
+            searchState = PhraseSearchState.Found(line)
+            textFieldState.edit {
+                selection = TextRange(match.start, match.end)
+            }
+            if (!isTv) {
+                runCatching { fieldFocusRequester.requestFocus() }
+            }
+        } else {
+            currentMatch = null
+            searchState = PhraseSearchState.NotFound
+        }
+    }
+
+    fun jumpToLine() {
+        val requestedLine = jumpLineText.trim().toIntOrNull()?.coerceAtLeast(1) ?: return
+        val text = textFieldState.text
+        val totalLines = countNewlines(text, 0, text.length) + 1
+        val targetLine = requestedLine.coerceAtMost(totalLines)
+        var targetOffset = 0
+        var line = 1
+        while (line < targetLine && targetOffset < text.length) {
+            val next = text.indexOf('\n', targetOffset)
+            if (next == -1) break
+            targetOffset = next + 1
+            line++
+        }
+        targetOffset = targetOffset.coerceIn(0, text.length)
+        textFieldState.edit {
+            selection = TextRange(targetOffset)
+        }
+        jumpLineText = ""
+        val layout = lineNumberLayoutProvider[0]?.invoke()
+        val targetScroll = if (layout != null) {
+            val visualLine = layout.getLineForOffset(targetOffset.coerceAtMost(text.length))
+            layout.getLineTop(visualLine).toInt().coerceIn(0, textScrollState.maxValue)
+        } else {
+            0
+        }
+        coroutineScope.launch {
+            runCatching { textScrollState.scrollTo(targetScroll) }
+        }
+        if (isTv) {
+            runCatching { jumpFieldFocusRequester.requestFocus() }
+        }
+    }
+
+    val countFormat = remember { NumberFormat.getIntegerInstance() }
+    val searchStatusText = when (val state = searchState) {
+        PhraseSearchState.Idle -> null
+        is PhraseSearchState.Searching -> stringResource(R.string.large_list_editor_searching)
+        is PhraseSearchState.Found -> stringResource(
+            R.string.large_list_editor_search_found,
+            countFormat.format(state.lineNumber.toLong()),
+        )
+        PhraseSearchState.NotFound -> stringResource(R.string.large_list_editor_search_not_found)
+    }
+
     val dialogDensity = LocalDensity.current
     val configuration = LocalConfiguration.current
     val maxDialogContentHeight = (configuration.screenHeightDp * 0.6f).dp
     val hasHardwareKeyboard = configuration.keyboard != Configuration.KEYBOARD_NOKEYS
     val scrollControlEnabled = isTv || hasHardwareKeyboard
     var showKeyboardOnFocus by remember { mutableStateOf(!scrollControlEnabled) }
+    var showJumpKeyboardOnFocus by remember { mutableStateOf(!scrollControlEnabled) }
     val scrollbarKeyModifier = Modifier.onPreviewKeyEvent { event ->
         if (!scrollControlEnabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         val step = (textScrollState.viewportSize / 3).coerceAtLeast(1)
@@ -226,7 +349,10 @@ fun MultilineTextInputDialog(
                 runCatching { fieldFocusRequester.requestFocus() }
                 true
             }
-            Key.DirectionRight -> true
+            Key.DirectionRight -> {
+                runCatching { outerScrollbarFocusRequester.requestFocus() }
+                true
+            }
             else -> false
         }
     }
@@ -243,6 +369,15 @@ fun MultilineTextInputDialog(
         text = {
             CompositionLocalProvider(LocalDensity provides dialogDensity) {
                 val dialogFocusManager = LocalFocusManager.current
+                val dialogKeyboardController = LocalSoftwareKeyboardController.current
+                LaunchedEffect(isTv, jumpFieldFocused) {
+                    if (isTv && jumpFieldFocused && !openingJumpKeyboard) {
+                        delay(80)
+                        dialogKeyboardController?.hide()
+                        delay(150)
+                        dialogKeyboardController?.hide()
+                    }
+                }
                 // Remote/hardware keyboard: Right at the end of the text enters scroll mode by
                 // moving focus to the scrollbar; Up/Down then scroll the text and Left returns
                 // to the field. The scrollbar is a real focus target so the yellow focus
@@ -264,11 +399,118 @@ fun MultilineTextInputDialog(
                     if (event.key != Key.DirectionRight) return@onPreviewKeyEvent false
                     if (textScrollState.maxValue <= 0) return@onPreviewKeyEvent false
                     val selection = textFieldState.selection
-                    if (selection.start != selection.end || selection.end != text.length) return@onPreviewKeyEvent false
+                    if (selection.start != selection.end || selection.end != textFieldState.text.length) return@onPreviewKeyEvent false
                     runCatching { scrollbarFocusRequester.requestFocus() }
                     true
                 }
-                ScrollableDialogContent(maxHeight = maxDialogContentHeight) {
+                ScrollableDialogContent(
+                    maxHeight = maxDialogContentHeight,
+                    scrollbarFocusRequester = outerScrollbarFocusRequester,
+                    scrollbarLeftFocusRequester = scrollbarFocusRequester,
+                ) {
+                    if (!showPasteClearIcons) {
+                        PhraseSearchControls(
+                            query = searchQuery,
+                            onQueryChange = { value ->
+                                searchQuery = value.replace('\n', ' ').replace('\r', ' ')
+                                currentMatch = null
+                                searchState = PhraseSearchState.Idle
+                            },
+                            onFind = {
+                                startSmallSearch(
+                                    forward = true,
+                                    fromCurrentMatch = currentMatch?.query == searchQuery.trim(),
+                                )
+                            },
+                            onPrev = {
+                                startSmallSearch(
+                                    forward = false,
+                                    fromCurrentMatch = currentMatch?.query == searchQuery.trim(),
+                                )
+                            },
+                            onNext = {
+                                startSmallSearch(
+                                    forward = true,
+                                    fromCurrentMatch = currentMatch?.query == searchQuery.trim(),
+                                )
+                            },
+                            enabled = true,
+                            searching = false,
+                            statusText = searchStatusText,
+                            showMatchNavigation = searchQuery.isNotBlank() ||
+                                searchState !is PhraseSearchState.Idle,
+                            onSearchFieldBack = onDismiss,
+                            searchFieldRequester = searchFieldFocusRequester,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = jumpLineText,
+                                onValueChange = { value ->
+                                    jumpLineText = value.filter { it.isDigit() }.take(9)
+                                },
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.large_list_editor_jump_hint),
+                                        fontSize = 13.sp,
+                                        lineHeight = 17.sp,
+                                    )
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    showKeyboardOnFocus = showJumpKeyboardOnFocus,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(jumpFieldFocusRequester)
+                                    .onFocusChanged { jumpFieldFocused = it.isFocused }
+                                    .textFieldFocusKeys()
+                                    .tvTextFieldBackHandler(onDismiss)
+                                    .onPreviewKeyEvent { event ->
+                                        if (isTv && event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.DirectionCenter || event.key == Key.Enter)
+                                        ) {
+                                            openingJumpKeyboard = true
+                                            showJumpKeyboardOnFocus = true
+                                            dialogFocusManager.clearFocus()
+                                            coroutineScope.launch {
+                                                delay(50)
+                                                runCatching { jumpFieldFocusRequester.requestFocus() }
+                                                delay(300)
+                                                showJumpKeyboardOnFocus = false
+                                                delay(500)
+                                                openingJumpKeyboard = false
+                                            }
+                                            true
+                                        } else if (isTv && event.type == KeyEventType.KeyDown &&
+                                            event.key == Key.DirectionRight
+                                        ) {
+                                            runCatching { goFocusRequester.requestFocus() }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    .tvFocusHighlight(cornerRadius = 8.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(
+                                onClick = { jumpToLine() },
+                                enabled = jumpLineText.isNotBlank(),
+                                modifier = Modifier
+                                    .focusRequester(goFocusRequester)
+                                    .tvFocusHighlight(cornerRadius = 20.dp),
+                            ) {
+                                Text(stringResource(R.string.large_list_editor_jump_button))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
                     if (showPasteClearIcons) {
                         // Token mode: OutlinedTextField + paste/clear buttons below, end-aligned.
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -350,6 +592,35 @@ fun MultilineTextInputDialog(
                         // Default mode: plain OutlinedTextField (domain lists, etc.) plus an
                         // inline suggestion list while a geo directive is being typed.
                         Column(modifier = Modifier.fillMaxWidth()) {
+                        val listText = textFieldState.text
+                        val totalLines = countNewlines(listText, 0, listText.length) + 1
+                        val maxLineDigits = totalLines.coerceAtLeast(1).toString().length.coerceAtLeast(2)
+                        val lineNumberStyle = TextStyle(
+                            color = AppTheme.colors.textPrimary.copy(alpha = 0.55f),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        val lineNumberDividerColor = AppTheme.colors.textPrimary.copy(alpha = 0.12f)
+                        val lineNumberMeasurer = rememberTextMeasurer()
+                        val lineNumberDensity = LocalDensity.current
+                        val numberColumnWidth = remember(
+                            maxLineDigits,
+                            lineNumberStyle,
+                            lineNumberMeasurer,
+                            lineNumberDensity,
+                        ) {
+                            val widthPx = lineNumberMeasurer.measure(
+                                text = "9".repeat(maxLineDigits),
+                                style = lineNumberStyle,
+                                density = lineNumberDensity,
+                            ).size.width
+                            with(lineNumberDensity) { widthPx.toDp() }
+                        }
+                        val gutterLeftPadding = 10.dp
+                        val gutterRightPadding = 10.dp
+                        val gutterWidth = gutterLeftPadding + numberColumnWidth + gutterRightPadding
+                        val fieldContentPadding = OutlinedTextFieldDefaults.contentPadding(start = gutterWidth)
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 OutlinedTextField(
                                     state = textFieldState,
@@ -360,15 +631,84 @@ fun MultilineTextInputDialog(
                                     ),
                                     scrollState = textScrollState,
                                     inputTransformation = inputTransformation,
+                                    onTextLayout = { getResult -> lineNumberLayoutProvider[0] = getResult },
+                                    contentPadding = fieldContentPadding,
                                     keyboardOptions = KeyboardOptions(showKeyboardOnFocus = showKeyboardOnFocus),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(end = if (isTv) 14.dp else 10.dp)
                                         .focusRequester(fieldFocusRequester)
                                         .textFieldFocusKeys(verticalArrows = false)
+                                        .onPreviewKeyEvent { event ->
+                                            if (!isTv || event.type != KeyEventType.KeyDown ||
+                                                event.key != Key.DirectionUp
+                                            ) {
+                                                return@onPreviewKeyEvent false
+                                            }
+                                            val text = textFieldState.text
+                                            val selection = textFieldState.selection
+                                            if (selection.collapsed &&
+                                                (selection.start <= 0 ||
+                                                    text.lastIndexOf('\n', selection.start - 1) == -1)
+                                            ) {
+                                                runCatching { jumpFieldFocusRequester.requestFocus() }
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
                                         .tvFocusHighlight(cornerRadius = 8.dp)
                                         .then(enterScrollModeModifier),
                                 )
+                                Canvas(modifier = Modifier.matchParentSize()) {
+                                    val layoutResult = lineNumberLayoutProvider[0]?.invoke() ?: return@Canvas
+                                    val text = textFieldState.text
+                                    val scrollOffset = textScrollState.value
+                                    val topInset = fieldContentPadding.calculateTopPadding().toPx()
+                                    val bottomInset = fieldContentPadding.calculateBottomPadding().toPx()
+                                    clipRect(
+                                        left = 0f,
+                                        top = topInset,
+                                        right = size.width,
+                                        bottom = (size.height - bottomInset).coerceAtLeast(topInset),
+                                    ) {
+                                        val dividerX = (gutterWidth - 4.dp).toPx()
+                                        drawLine(
+                                            color = lineNumberDividerColor,
+                                            start = Offset(dividerX, 0f),
+                                            end = Offset(dividerX, size.height),
+                                            strokeWidth = 1.dp.toPx(),
+                                        )
+                                        val numberRightX = (gutterLeftPadding + numberColumnWidth).toPx()
+                                        for (visualLine in 0 until layoutResult.lineCount) {
+                                            val lineStart = layoutResult.getLineStart(visualLine)
+                                            if (lineStart > 0 &&
+                                                (lineStart > text.length || text[lineStart - 1] != '\n')
+                                            ) {
+                                                continue
+                                            }
+                                            val logicalLine = 1 + countNewlines(
+                                                text,
+                                                0,
+                                                lineStart.coerceAtMost(text.length),
+                                            )
+                                            val numberLayout = lineNumberMeasurer.measure(
+                                                text = logicalLine.toString(),
+                                                style = lineNumberStyle,
+                                                density = this,
+                                            )
+                                            val baseline = layoutResult.getLineBaseline(visualLine)
+                                            val top = topInset - scrollOffset + baseline - numberLayout.firstBaseline
+                                            drawText(
+                                                textLayoutResult = numberLayout,
+                                                topLeft = Offset(
+                                                    numberRightX - numberLayout.size.width,
+                                                    top,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
                                 Box(
                                     modifier = Modifier.matchParentSize(),
                                 ) {
@@ -411,7 +751,7 @@ fun MultilineTextInputDialog(
                                             suggestion = suggestion,
                                             onClick = {
                                                 val replacement = suggestion.replacement
-                                                val token = currentToken(text, textFieldState.selection)
+                                                val token = currentToken(textFieldState.text, textFieldState.selection)
                                                 if (replacement != null && token != null) {
                                                     val cursor = token.start + replacement.length
                                                     textFieldState.edit {
@@ -419,6 +759,8 @@ fun MultilineTextInputDialog(
                                                         selection = TextRange(cursor)
                                                     }
                                                     suppressSuggestions = true
+                                                    currentMatch = null
+                                                    searchState = PhraseSearchState.Idle
                                                     runCatching { fieldFocusRequester.requestFocus() }
                                                 }
                                             },
@@ -448,7 +790,7 @@ fun MultilineTextInputDialog(
                     }
                     TextButton(
                         onClick = {
-                            onSave(text)
+                            onSave(textFieldState.text.toString())
                             onDismiss()
                         },
                         modifier = (if (isTv && !showPasteClearIcons) Modifier.focusRequester(firstButtonFocusRequester) else Modifier)
@@ -470,7 +812,7 @@ fun MultilineTextInputDialog(
 }
 
 @Composable
-private fun DirectiveSuggestionRow(
+internal fun DirectiveSuggestionRow(
     suggestion: DirectiveSuggestion,
     onClick: () -> Unit,
 ) {
@@ -503,7 +845,7 @@ private fun DirectiveSuggestionRow(
     }
 }
 
-private fun currentToken(text: String, selection: TextRange): TokenRange? {
+internal fun currentToken(text: CharSequence, selection: TextRange): TokenRange? {
     val cursor = selection.start.coerceIn(0, text.length)
     var start = cursor
     while (start > 0 && text[start - 1] != '\n' && text[start - 1] != ',') {
@@ -527,8 +869,8 @@ private fun currentToken(text: String, selection: TextRange): TokenRange? {
     return TokenRange(tokenStart, tokenEnd, text.substring(tokenStart, tokenEnd))
 }
 
-private fun computeDirectiveSuggestions(
-    text: String,
+internal fun computeDirectiveSuggestions(
+    text: CharSequence,
     selection: TextRange,
     kind: ListDirectiveKind,
     geositeCategories: List<CategoryInfo>,

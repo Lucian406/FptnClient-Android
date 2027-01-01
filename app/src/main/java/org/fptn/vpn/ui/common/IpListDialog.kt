@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
 import org.fptn.vpn.utils.launchFilePickerSafely
@@ -47,9 +49,9 @@ import java.io.IOException
 import java.text.NumberFormat
 import org.fptn.vpn.ui.theme.AppTheme
 
-/** Lists above this many rules are managed through file import instead of the text field. */
-private const val IP_EDIT_TEXT_MAX_RULES = 5_000
-private const val IP_EDIT_TEXT_MAX_BYTES = 512L * 1024L
+/** Lists above this size open the file-backed paged editor instead of a single text field. */
+private const val IP_EDIT_TEXT_MAX_RULES = 1_000
+private const val IP_EDIT_TEXT_MAX_BYTES = 128L * 1024L
 
 private sealed interface IpImportResult {
     data class Success(val imported: Long, val skipped: Long) : IpImportResult
@@ -91,6 +93,7 @@ fun IpListDialog(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var showTextEditor by remember { mutableStateOf(false) }
+    var showLargeTextEditor by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<DomainImportError?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
@@ -100,6 +103,7 @@ fun IpListDialog(
     val editRowRequester = remember { FocusRequester() }
     val importRowRequester = remember { FocusRequester() }
     val clearRowRequester = remember { FocusRequester() }
+    val coroutineScope = rememberCoroutineScope()
     var initialFocusRequested by remember { mutableStateOf(false) }
 
     LaunchedEffect(listId, refreshKey) {
@@ -185,8 +189,8 @@ fun IpListDialog(
     // Nested dialogs are separate windows: when one closes, put focus back on
     // the row that opened it instead of letting the framework pick the first
     // focusable element of the list dialog.
-    LaunchedEffect(showTextEditor) {
-        if (showTextEditor) {
+    LaunchedEffect(showTextEditor, showLargeTextEditor) {
+        if (showTextEditor || showLargeTextEditor) {
             textEditorWasOpen = true
         } else if (textEditorWasOpen) {
             textEditorWasOpen = false
@@ -312,24 +316,17 @@ fun IpListDialog(
                         modifier = Modifier.focusRequester(importRowRequester),
                     )
                     Spacer(Modifier.height(8.dp))
-                    val tooLarge = current != null && (current.sourceEntryCount > IP_EDIT_TEXT_MAX_RULES
-                            || current.fileBytes > IP_EDIT_TEXT_MAX_BYTES)
-                    val canEdit = current != null && !tooLarge && !importing
+                    val useLargeEditor = current != null &&
+                        (current.sourceEntryCount > IP_EDIT_TEXT_MAX_RULES ||
+                            current.fileBytes > IP_EDIT_TEXT_MAX_BYTES)
                     ListActionButton(
                         text = stringResource(R.string.domain_list_edit_text),
-                        enabled = canEdit,
-                        onClick = { showTextEditor = true },
+                        enabled = current != null && !importing,
+                        onClick = {
+                            if (useLargeEditor) showLargeTextEditor = true else showTextEditor = true
+                        },
                         modifier = Modifier.focusRequester(editRowRequester),
                     )
-                    if (tooLarge) {
-                        Text(
-                            text = stringResource(R.string.domain_list_edit_too_large),
-                            color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                        )
-                    }
                     Spacer(Modifier.height(8.dp))
                     ListActionButton(
                         text = stringResource(R.string.domain_list_clear),
@@ -363,11 +360,28 @@ fun IpListDialog(
             hint = stringResource(R.string.ip_list_hint),
             initialText = remember { IpRoutingStore.readText(context, listId) },
             onSave = { text ->
-                IpRoutingStore.writeText(context, listId, text)
-                refreshKey++
+                coroutineScope.launch {
+                    withContext(Dispatchers.IO) {
+                        IpRoutingStore.writeText(context, listId, text)
+                    }
+                    refreshKey++
+                }
             },
             onDismiss = { showTextEditor = false },
             directiveKind = ListDirectiveKind.IP,
+        )
+    }
+
+    if (showLargeTextEditor) {
+        val sourceFile = remember { IpRoutingStore.resolveListFile(context, listId) }
+        LargeListTextEditorDialog(
+            title = title,
+            hint = stringResource(R.string.ip_list_hint),
+            sourceFile = sourceFile,
+            directiveKind = ListDirectiveKind.IP,
+            onSave = { file -> IpRoutingStore.writeFromFile(context, listId, file) },
+            onSaved = { refreshKey++ },
+            onDismiss = { showLargeTextEditor = false },
         )
     }
 

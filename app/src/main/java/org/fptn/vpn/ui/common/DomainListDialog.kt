@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fptn.vpn.R
 import org.fptn.vpn.utils.launchFilePickerSafely
@@ -47,8 +49,9 @@ import java.io.IOException
 import java.text.NumberFormat
 import org.fptn.vpn.ui.theme.AppTheme
 
-/** Lists above this many rules are managed through file import instead of the text field. */
-private const val EDIT_TEXT_MAX_RULES = 5_000
+/** Lists above this size open the file-backed paged editor instead of a single text field. */
+private const val EDIT_TEXT_MAX_RULES = 1_000
+private const val EDIT_TEXT_MAX_BYTES = 128L * 1024L
 
 enum class DomainImportError {
     CANCELLED,
@@ -68,6 +71,7 @@ private data class DomainListStats(
     val wildcardCount: Int,
     val regexCount: Int,
     val sourceEntryCount: Int,
+    val fileBytes: Long,
 ) {
     val total: Int get() = exactCount + exactOnlyCount + wildcardCount + regexCount
 }
@@ -100,6 +104,7 @@ fun DomainListDialog(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var showTextEditor by remember { mutableStateOf(false) }
+    var showLargeTextEditor by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<DomainImportError?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
@@ -109,6 +114,7 @@ fun DomainListDialog(
     val editRowRequester = remember { FocusRequester() }
     val importRowRequester = remember { FocusRequester() }
     val clearRowRequester = remember { FocusRequester() }
+    val coroutineScope = rememberCoroutineScope()
     var initialFocusRequested by remember { mutableStateOf(false) }
 
     LaunchedEffect(listId, refreshKey) {
@@ -124,6 +130,7 @@ fun DomainListDialog(
                 wildcardCount = index.wildcardCount(),
                 regexCount = index.regexCount(),
                 sourceEntryCount = index.sourceEntryCount(),
+                fileBytes = DomainListStore.resolveListFile(context, listId)?.length() ?: 0L,
             )
         }
         loadingProgress = 0
@@ -191,8 +198,8 @@ fun DomainListDialog(
     // Nested dialogs are separate windows: when the text editor closes, put focus
     // back on the row that opened it instead of letting the framework pick the
     // first focusable element of the list dialog.
-    LaunchedEffect(showTextEditor) {
-        if (showTextEditor) {
+    LaunchedEffect(showTextEditor, showLargeTextEditor) {
+        if (showTextEditor || showLargeTextEditor) {
             textEditorWasOpen = true
         } else if (textEditorWasOpen) {
             textEditorWasOpen = false
@@ -311,22 +318,16 @@ fun DomainListDialog(
                         modifier = Modifier.focusRequester(importRowRequester),
                     )
                     Spacer(Modifier.height(8.dp))
-                    val canEdit = current != null && current.sourceEntryCount <= EDIT_TEXT_MAX_RULES && !importing
+                    val useLargeEditor = current != null &&
+                        (current.sourceEntryCount > EDIT_TEXT_MAX_RULES || current.fileBytes > EDIT_TEXT_MAX_BYTES)
                     ListActionButton(
                         text = stringResource(R.string.domain_list_edit_text),
-                        enabled = canEdit,
-                        onClick = { showTextEditor = true },
+                        enabled = current != null && !importing,
+                        onClick = {
+                            if (useLargeEditor) showLargeTextEditor = true else showTextEditor = true
+                        },
                         modifier = Modifier.focusRequester(editRowRequester),
                     )
-                    if (current != null && current.sourceEntryCount > EDIT_TEXT_MAX_RULES) {
-                        Text(
-                            text = stringResource(R.string.domain_list_edit_too_large),
-                            color = AppTheme.colors.textPrimary.copy(alpha = 0.7f),
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                        )
-                    }
                     Spacer(Modifier.height(8.dp))
                     ListActionButton(
                         text = stringResource(R.string.reset_default_button),
@@ -369,11 +370,28 @@ fun DomainListDialog(
             hint = stringResource(R.string.blacklist_hint),
             initialText = remember { DomainListStore.readText(context, listId) },
             onSave = { text ->
-                DomainListStore.writeText(context, listId, text)
-                refreshKey++
+                coroutineScope.launch {
+                    withContext(Dispatchers.IO) {
+                        DomainListStore.writeText(context, listId, text)
+                    }
+                    refreshKey++
+                }
             },
             onDismiss = { showTextEditor = false },
             directiveKind = ListDirectiveKind.DOMAIN,
+        )
+    }
+
+    if (showLargeTextEditor) {
+        val sourceFile = remember { DomainListStore.resolveListFile(context, listId) }
+        LargeListTextEditorDialog(
+            title = title,
+            hint = stringResource(R.string.blacklist_hint),
+            sourceFile = sourceFile,
+            directiveKind = ListDirectiveKind.DOMAIN,
+            onSave = { file -> DomainListStore.writeFromFile(context, listId, file) },
+            onSaved = { refreshKey++ },
+            onDismiss = { showLargeTextEditor = false },
         )
     }
 
