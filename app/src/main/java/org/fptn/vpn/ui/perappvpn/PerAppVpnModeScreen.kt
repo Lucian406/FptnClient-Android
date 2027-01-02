@@ -101,15 +101,18 @@ fun PerAppVpnModeScreen(
     var focusedPackage by remember { mutableStateOf<String?>(null) }
     var pendingFocusPackage by remember { mutableStateOf<String?>(null) }
     var pendingFocusRequest by remember { mutableStateOf(false) }
+    var pendingScrollIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingScrollOffset by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
     }
 
     // derivedStateOf tracks the Compose-state isAllowed/isDisallowed flags read by isActive,
-    // so toggling an app re-sorts the list immediately in ENABLED_FIRST mode. The toggled
-    // row is then scrolled into view and, when it had D-pad focus, focus is restored by
-    // package name (not by index) so same-labelled apps cannot swap under the user.
+    // so toggling an app re-sorts the list immediately in ENABLED_FIRST mode. When the toggle
+    // came from D-pad/keyboard focus, the moved row is scrolled into view and focus is restored
+    // by package name (not by index) so same-labelled apps cannot swap under the user. Touch
+    // toggles keep the viewport in place instead of following the row to the top of the list.
     val displayApps by remember(apps, mode, searchQuery, sortMode) {
         derivedStateOf {
             val filtered = apps.filter {
@@ -131,31 +134,42 @@ fun PerAppVpnModeScreen(
         }
     }
 
-    LaunchedEffect(displayApps, pendingFocusPackage) {
-        val packageName = pendingFocusPackage ?: return@LaunchedEffect
-        val index = displayApps.indexOfFirst { it.packageName == packageName }
-        if (index < 0) {
+    LaunchedEffect(displayApps, pendingFocusPackage, pendingScrollIndex) {
+        val packageName = pendingFocusPackage
+        if (packageName != null) {
+            val index = displayApps.indexOfFirst { it.packageName == packageName }
+            if (index < 0) {
+                pendingFocusPackage = null
+                pendingFocusRequest = false
+                return@LaunchedEffect
+            }
+            val requester = focusRequesters.getOrPut(packageName) { FocusRequester() }
+            listState.scrollToItem(index)
+            if (pendingFocusRequest) {
+                repeat(3) {
+                    withFrameNanos { }
+                    if (runCatching { requester.requestFocus() }.isSuccess) {
+                        pendingFocusPackage = null
+                        pendingFocusRequest = false
+                        return@LaunchedEffect
+                    }
+                }
+            }
             pendingFocusPackage = null
             pendingFocusRequest = false
             return@LaunchedEffect
         }
-        val requester = focusRequesters.getOrPut(packageName) { FocusRequester() }
-        listState.scrollToItem(index)
-        if (pendingFocusRequest) {
-            repeat(3) {
-                withFrameNanos { }
-                if (runCatching { requester.requestFocus() }.isSuccess) {
-                    pendingFocusPackage = null
-                    pendingFocusRequest = false
-                    return@LaunchedEffect
-                }
-            }
-        }
-        pendingFocusPackage = null
-        pendingFocusRequest = false
+        val restoreIndex = pendingScrollIndex ?: return@LaunchedEffect
+        pendingScrollIndex = null
+        val targetIndex = restoreIndex.coerceIn(0, (displayApps.size - 1).coerceAtLeast(0))
+        listState.scrollToItem(targetIndex, pendingScrollOffset)
     }
 
     fun onToggle(app: AppInfo) {
+        val hadFocus = focusedPackage == app.packageName
+        val wasTopVisible = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key == app.packageName
+        val topIndex = listState.firstVisibleItemIndex
+        val topOffset = listState.firstVisibleItemScrollOffset
         when (mode) {
             PerAppVpnMode.ONLY_ALLOWED -> app.isAllowed = !app.isAllowed
             PerAppVpnMode.EXCEPT_DISALLOWED -> app.isDisallowed = !app.isDisallowed
@@ -163,8 +177,13 @@ fun PerAppVpnModeScreen(
         }
         viewModel.saveAppRule(app)
         if (sortMode == PerAppSortMode.ENABLED_FIRST && mode != PerAppVpnMode.OFF) {
-            pendingFocusPackage = app.packageName
-            pendingFocusRequest = focusedPackage == app.packageName
+            if (hadFocus) {
+                pendingFocusPackage = app.packageName
+                pendingFocusRequest = true
+            } else if (wasTopVisible) {
+                pendingScrollIndex = topIndex
+                pendingScrollOffset = topOffset
+            }
         }
     }
 
