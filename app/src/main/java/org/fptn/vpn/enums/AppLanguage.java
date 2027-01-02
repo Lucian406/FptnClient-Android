@@ -27,6 +27,7 @@ public enum AppLanguage {
     ENGLISH("en", R.string.language_english),
     RUSSIAN("ru-RU", R.string.language_russian),
     CHINESE("zh-CN", R.string.language_chinese),
+    CHINESE_TRADITIONAL("zh-TW", R.string.language_chinese_traditional),
     PERSIAN("fa-IR", R.string.language_persian);
 
     private final String languageTag;

@@ -1,0 +1,704 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_version">版本 1.0.0 </string>
+
+    <string name="select_server">選擇伺服器</string>
+    <string name="connection_time">連線時間</string>
+    <string name="state_disconnect">已斷開</string>
+
+    <string name="login_button">登入</string>
+    <string name="paste_button">貼上</string>
+    <string name="clear_button">清除</string>
+    <string name="logout_button">退出</string>
+    <string name="update_token_button">更新令牌</string>
+
+    <string name="menu_home">主頁</string>
+    <string name="menu_settings">設定</string>
+    <string name="menu_share">分享</string>
+
+    <string name="your_servers">您的 VPN 伺服器</string>
+
+    <string name="reconnect_on_change_ip_settings_title">更換 IP 時重新連線?</string>
+
+    <string name="settings_token_info_html">
+        <![CDATA[
+        可用伺服器清單已加密儲存在令牌中。
+        <br/>
+        請輸入與目前令牌 <b>使用者名稱相同</b> 的令牌以取代其伺服器清單。帶有 <b>新使用者名稱</b> 的令牌須透過 <b>令牌管理</b> 新增。
+        <br/>
+        令牌類似於密碼:更新後,之前使用過該令牌的裝置將無法繼續使用。
+        <br/><br/>
+        請透過 <a href="https://t.me/fptn_bot">@fptn_bot</a> 使用 <b><font color="#03DAC5">/token</font></b> 指令取得新令牌。
+        ]]>
+    </string>
+
+    <string name="share_title">分享方式</string>
+    <string name="share_message">FPTN 是一款非商業 VPN,是用於突破審查的志願專案。
+https://play.google.com/store/apps/details?id=org.fptn.vpn
+    </string>
+    <string name="info_message_html">
+        <![CDATA[
+        FPTN 是完全自主開發的 VPN 技術——從零開始建構,包括核心協定、伺服器端實作和跨平台用戶端。這是一個非商業、開源的專案,由志工開發,旨在突破審查。
+        <br/><br/>
+        我們的<a href="https://storage.googleapis.com/fptn.org/index.html">網站</a>
+        <br/><br/>
+        我們的社群:<br/>
+        - <a href="https://t.me/fpnt_project_global">英語社群</a><br/>
+        - <a href="https://t.me/fptn_project">俄語社群</a><br/>
+        - <a href="https://t.me/fptn_project_iran">波斯語社群</a>
+        <br/><br/>
+        應用程式位於 <a href="https://play.google.com/store/apps/details?id=org.fptn.vpn">Google Play 商店</a>
+        <br/><br/>
+        您可以透過 <a href="https://boosty.to/fptn/donate">Boosty</a> 支援我們
+        ]]>
+    </string>
+
+    <string name="connecting">FptnVPN 正在連線...</string>
+    <string name="connected">FptnVPN 已連線</string>
+    <string name="disconnected">FptnVPN 已斷開</string>
+    <string name="disconnect_reason_vpn_revoked">已斷開: 另一個 VPN 應用程式接管了連線</string>
+    <string name="disconnect_reason_vpn_conflict">已斷開: 檢測到 VPN 衝突</string>
+    <string name="disconnect_reason_system_revoked">已斷開: VPN 被系統撤銷</string>
+    <string name="disconnect_reason_closed_unexpectedly">已斷開: 連線意外關閉</string>
+    <string name="disconnect_reason_unexpected_error">已斷開: 意外錯誤</string>
+    <string name="disconnect_reason_network_change_blocked">網路型別已切換</string>
+    <string name="error">連線時發生錯誤!</string>
+    <string name="paste_your_token">點選貼上令牌</string>
+    <string name="running">FptnVPN 正在執行</string>
+    <string name="reconnection">FptnVPN 正在重新連線...</string>
+
+    <string name="vpn_permission_warning">執行 FptnVPN 需要相應權限!</string>
+
+    <string name="cannot_connect_sni_check_active">無法連線: SNI 搜尋進行中</string>
+    <string name="cannot_start_sni_check_vpn_active">無法啟動 SNI 搜尋: VPN 已連線</string>
+
+
+    <string name="dialog_logout_title">確認操作</string>
+    <string name="dialog_logout_message">您確定要退出嗎?</string>
+    <string name="yes">是</string>
+    <string name="no">否</string>
+
+    <string name="cancel_button">取消</string>
+    <string name="save_button">儲存</string>
+
+    <string name="server_label">伺服器:</string>
+
+    <string name="telegram_bot_html">
+        <![CDATA[
+        使用 Telegram 機器人 <a href="https://t.me/fptn_bot">@fptn_bot</a> 取得令牌
+        ]]>
+    </string>
+
+    <string name="notification_channel_name">已連線時</string>
+    <string name="notification_group_name">主要</string>
+    <string name="errors_notification_group_name">錯誤</string>
+    <string name="error_notification_channel_name">發生錯誤時</string>
+    <string name="sni_checker_notification_channel_name">SNI 檢查器</string>
+    <string name="sni_checker_notification_group_name">SNI 檢查器</string>
+
+    <string name="disconnect_action">斷開</string>
+    <string name="reconnect_action">重新連線</string>
+
+    <string name="token_was_updated">令牌已更新!</string>
+    <string name="token_reminder_title">更新您的令牌</string>
+    <string name="token_reminder_message"><![CDATA[您的令牌已長時間未更新。<br/><br/>請透過 <a href="https://t.me/fptn_bot">@fptn_bot</a> 使用 <b><font color="#03DAC5">/token</font></b> 指令取得新令牌,然後貼上到此處。]]></string>
+    <string name="token_reminder_update">更新令牌</string>
+    <string name="token_reminder_later">稍後</string>
+    <string name="token_saving_failed">連結格式無效!</string>
+
+    <string name="connect_failed_help_title">無法連線</string>
+    <string name="connect_failed_help_message">請更改繞過封鎖的方法,或如果超過三天未更新令牌,請取得新令牌。</string>
+    <string name="connect_failed_help_message_token_stale">請更改繞過封鎖的方法,或取得新令牌——您的令牌已超過三天未更新。</string>
+    <string name="connect_failed_help_get_token">取得令牌</string>
+    <string name="connect_failed_help_bypass">更改繞過方法</string>
+    <string name="connect_failed_help_skip">跳過</string>
+
+    <!--Error codes strings-->
+    <string name="server_list_is_empty">伺服器清單為空</string>
+    <string name="favorite_server_toggle">切換伺服器收藏</string>
+    <string name="find_fastest_server_timeout">查詢最快伺服器的時間已過。</string>
+    <string name="all_servers_are_unreachable">所有伺服器目前無法連線。</string>
+    <string name="no_favorite_servers">尚未新增任何收藏伺服器。</string>
+    <string name="connect_to_server_error">伺服器不可用!請嘗試使用其他伺服器。</string>
+    <string name="dns_server_error">網路錯誤: 無法從伺服器取得 DNS 資訊。</string>
+    <string name="vpn_interface_error">無法建立 VPN 介面。</string>
+    <string name="ciphers_error">支援的加密演算法清單為空。</string>
+    <string name="waiting_for_network">等待網路...</string>
+    <string name="no_active_internet_connections">未連線到網際網路。</string>
+    <string name="reconnecting_failed">重新連線失敗。</string>
+
+    <string name="access_token_error">認證錯誤!請確保在設定中使用的是最新的存取令牌。</string>
+
+    <string name="ssl_context_init_failed">SSL 上下文初始化失敗!</string>
+
+    <string name="unknown_error">發生未知錯誤!我們不知道發生了什麼,這很可怕。</string>
+
+    <string name="grant">授予</string>
+    <string name="deny">拒絕</string>
+
+    <string name="connecting_to">"正在連線到 "</string>
+    <string name="connected_to">"已連線到 "</string>
+    <string name="reconnection_to">"重新連線到 "</string>
+    <string name="try_number">"重新連線: 第 "</string>
+    <string name="try_number_fallback">"搜尋伺服器: 第 "</string>
+    <string name="download_upload_speed_pattern">下載: %s 上傳: %s</string>
+    <string name="download_upload_traffic_pattern">已接收: %s 已傳送: %s</string>
+    <string name="refresh_token">重新整理令牌...</string>
+    <string name="close_button_text">關閉</string>
+    <string name="share_via_message">透過訊息分享</string>
+    <string name="sni_text_description">SNI —— 連線 VPN 伺服器時傳送的網站位址。請指定一個在您所在國家無需 VPN 即可存取的常用網站</string>
+    <string name="your_current_sni">目前 SNI:</string>
+    <string name="default_sni">samsung.com</string>
+    <string name="sni_text_view_hint">新 SNI</string>
+    <string name="reset_default_button">恢復預設</string>
+    <string name="access_token_format">令牌格式無效!請檢查輸入是否正確。</string>
+    <string name="warning">警告</string>
+
+    <string name="battery_optimization_request_dialog_title">停用電池最佳化</string>
+    <string name="battery_optimization_request_dialog_text">為獲得穩定連線,請授予停用電池最佳化的權限。</string>
+    <string name="background_setup_title">可靠的背景執行</string>
+    <string name="background_setup_text">為穩定執行,請設定以下選項:</string>
+    <string name="background_setup_notifications_title">啟用通知</string>
+    <string name="background_setup_battery_title">電池使用</string>
+    <string name="background_setup_battery_desc">設定為"無限制"</string>
+    <string name="background_setup_pin_title">在"安全"中鎖定應用程式</string>
+    <string name="background_setup_pin_desc">安全 → 加速 → ⚙ → 鎖定的應用程式</string>
+    <string name="background_setup_done">繼續</string>
+    <string name="background_setup_later">稍後</string>
+
+    <string name="required_permissions">所需權限:</string>
+    <string name="granted_text">已授予</string>
+    <string name="denied_text">已拒絕</string>
+
+    <string name="show_notification_label">強制通知</string>
+
+
+    <string name="background_data_request_dialog_title">背景資料傳輸</string>
+    <string name="background_data_request_dialog_text">為獲得穩定連線,請授予停用背景資料限制的權限。</string>
+    <string name="permission_warning_text">請在設定螢幕上授予所有權限以獲得穩定的連線</string>
+
+
+
+    <string name="sponsors_text">感謝我們的贊助者 ❤️</string>
+
+
+    <string name="experimental_features_label">附加設定</string>
+    <string name="experimental_features_info">透過附加設定微調連線行為</string>
+    <string name="reconnect_on_change">以下情況重新連線:</string>
+    <string name="reconnect_on_change_network_type">網路型別變更</string>
+    <string name="reconnect_on_change_ip_address">IP 位址變更</string>
+
+    <string name="reconnection_on_failure_attempts">失敗時重新連線嘗試次數:</string>
+    <string name="attempts_count">嘗試次數:</string>
+    <string name="delay_between_attempts">間隔時間:</string>
+
+    <string name="delay_between_attempts_seconds">"%d 秒"</string>
+    <string name="reconnect_attempts_text">"%d"</string>
+
+    <string name="another_settings">其他設定:</string>
+    <string name="quick_settings_tile_title">通知列快速開關</string>
+    <string name="quick_settings_tile_description">在 Android 快速設定面板中新增 VPN 開關,無需開啟應用程式即可控制 VPN</string>
+    <string name="quick_settings_tile_button">新增到快速設定</string>
+    <string name="tile_already_added">磁貼已新增</string>
+    <string name="tile_added_successfully">磁貼新增成功</string>
+    <string name="tile_addition_failed">磁貼新增失敗!</string>
+
+    <string name="settings_reset_server_title">伺服器選擇:</string>
+    <string name="settings_reset_server_on_disconnect">斷開後重置所選伺服器</string>
+    <string name="settings_reset_server_on_exception">僅在連線錯誤時重置伺服器</string>
+    <string name="favorites_settings_title">收藏伺服器:</string>
+    <string name="favorites_settings_description">在清單中收藏伺服器：收藏項將置頂顯示在伺服器選單中，自動模式將只在收藏的伺服器中選擇</string>
+    <string name="favorites_enable">啟用收藏伺服器</string>
+    <string name="favorites_auto_only">自動模式（僅限收藏伺服器）</string>
+    <string name="favorites_auto_fallback">自動切換到收藏伺服器</string>
+    <string name="favorites_auto_fallback_requires_fallback">請在“自動切換到可用伺服器”區域開啟“連線中斷時切換伺服器”</string>
+    <string name="searching_for_server">正在搜尋伺服器...</string>
+    <string name="custom_dns_vpn_title">VPN 自訂 DNS:</string>
+    <string name="custom_dns_vpn_description">用於 VPN 內的 DNS 查詢。分流隧道網域使用網路 DNS，該 DNS 可能被運營商過濾。</string>
+    <string name="private_dns_status">系統私人 DNS：%1$s</string>
+    <string name="private_dns_mode_off">關閉</string>
+    <string name="private_dns_mode_automatic">自動</string>
+    <string name="private_dns_mode_on">開啟</string>
+    <string name="private_dns_warning_custom_dns">系統私人 DNS 已開啟——VPN 自訂 DNS 將不會被使用。\n請關閉私人 DNS。</string>
+    <string name="private_dns_warning_blacklist">系統私人 DNS 已開啟。當黑名單網域規則生效時，DoT/DoH 會被封鎖，DNS 可能無法運作。\n請關閉私人 DNS。</string>
+    <string name="private_dns_warning_ad_block">系統私人 DNS 已開啟——廣告攔截將無法運作。\n請關閉私人 DNS。</string>
+    <string name="custom_dns_vpn_enable">啟用 VPN 自訂 DNS</string>
+    <string name="custom_dns_vpn_ipv4_title">VPN 自訂 IPv4 DNS:</string>
+    <string name="custom_dns_vpn_ipv4_enable">啟用 VPN 自訂 IPv4 DNS</string>
+    <string name="custom_dns_vpn_ipv4_hint">DNS IPv4 位址 (例如 8.8.8.8)</string>
+    <string name="custom_dns_vpn_ipv4_invalid">無效的 IPv4 位址</string>
+    <string name="custom_dns_vpn_ipv6_title">VPN 自訂 IPv6 DNS:</string>
+    <string name="custom_dns_vpn_ipv6_enable">啟用 VPN 自訂 IPv6 DNS</string>
+    <string name="custom_dns_vpn_ipv6_hint">DNS IPv6 位址 (例如 2001:4860:4860::8888)</string>
+    <string name="custom_dns_vpn_ipv6_invalid">無效的 IPv6 位址</string>
+    <string name="custom_dns_vpn_ipv6_note">僅在 VPN 隧道支援 IPv6 時有效。</string>
+    <string name="dns_link_title">從連結取得 DNS IP:</string>
+    <string name="dns_link_description">貼上 DNS 連結或主機名稱，解析 IPv4 和 IPv6，然後將位址複製到上方欄位。</string>
+    <string name="dns_link_hint">https://dns.google/dns-query</string>
+    <string name="dns_link_button">取得 IP</string>
+    <string name="dns_link_loading">正在解析...</string>
+    <string name="dns_link_refresh">重新整理</string>
+    <string name="dns_link_ipv4_label">IPv4:</string>
+    <string name="dns_link_ipv6_label">IPv6:</string>
+    <string name="dns_link_copy">複製</string>
+    <string name="dns_link_copied">已複製</string>
+    <string name="dns_link_updated">更新時間: %1$s</string>
+    <string name="dns_link_resolved_host">主機: %1$s</string>
+    <string name="dns_link_error_empty">請輸入連結或主機名稱</string>
+    <string name="dns_link_error_invalid">連結或主機名稱無效</string>
+    <string name="dns_link_error_resolve">無法解析 IP 位址</string>
+    <string name="dns_link_error_timeout">解析超時</string>
+    <string name="reset_to_default_button">恢復預設</string>
+    <string name="reset_to_default_success">進階設定已恢復為預設值</string>
+
+    <string name="ad_block_title">廣告攔截:</string>
+    <string name="ad_block_description">在 DNS 層級為所有應用程式攔截廣告和追蹤器</string>
+    <string name="ad_block_enable">攔截廣告和追蹤器</string>
+
+    <string name="split_tunnel_title">分流 (Split Tunneling):</string>
+    <string name="split_tunnel_description">清單中網域的流量不經過 VPN 隧道。</string>
+    <string name="split_tunnel_list_link">開啟網域與規則清單</string>
+
+    <string name="blacklist_title">黑名單</string>
+    <string name="blacklist_description">攔截所列網域及其子網域。\n網域黑名單中有規則時會封鎖 DoH/DoT（私人 DNS）。</string>
+    <string name="blacklist_list_link">開啟網域與規則清單</string>
+    <string name="blacklist_hint">.cn\n*google*\nkaspersky*.com\n*-ads.test</string>
+    <string name="domain_ip_rules_title">網域與 IP</string>
+    <string name="domain_rules_info">支援整個網域區域 (TLD，例如 .cn 或 cn —— 帶點或不帶) 和任何語言的網域 (IDN)。\n支援萬用字元模式 (*)：\n*google* 符合任何包含 google 的網域 (google.com、mail.google.com)。\nkaspersky*.com —— kaspersky1.com 及類似網域。\n*-ads.test —— my-ads.test 及其子網域。\n請謹慎使用此功能：錯誤設定可能導致應用程式無法正常運作。\n地理指令：import_geosite:CATEGORY（來自 geosite.dat 的網域）。</string>
+    <string name="split_tunnel_mode_enable">啟用分流</string>
+    <string name="split_tunnel_mode_description">主開關控制網域分流和直連 IP。</string>
+    <string name="split_tunnel_domains_rules_enable">啟用網域與規則清單</string>
+    <string name="blacklist_mode_enable">啟用黑名單</string>
+    <string name="blacklist_mode_description">主開關控制網域黑名單和 IP 封鎖。</string>
+    <string name="blacklist_domains_rules_enable">啟用網域與規則清單</string>
+    <string name="mode_priority_title">模式優先順序</string>
+    <string name="mode_priority_description">如果網域或 IP 同時符合兩種模式，將依所選模式生效。例如，優先“黑名單”時，被封鎖的 IP 優先於分流網域。</string>
+    <string name="mode_priority_blacklist_description">先檢查黑名單和被封鎖的 IP</string>
+    <string name="mode_priority_split_tunnel">分流</string>
+    <string name="mode_priority_split_tunnel_description">先檢查分流和直連 IP</string>
+    <string name="mode_priority_hint_none">要設定優先順序，請啟用黑名單或分流</string>
+    <string name="mode_priority_hint_one">要設定優先順序，請啟用兩種模式</string>
+    <string name="mode_priority_hint_empty_mode">所選模式中未啟用任何規則</string>
+    <string name="mode_empty_hint">請至少啟用該模式的一項功能</string>
+    <string name="domain_check_title">網域檢查</string>
+    <string name="domain_check_description">決定是否對網域檢查 IP 規則。\n關閉 — “僅依網域”：不對網域檢查 IP 規則。\n開啟 — 選擇順序：“先網域，後 IP”或“一律依 IP”。\n範例：黑名單中的網域會立即被封鎖；如果網域不在清單中，“先網域，後 IP”會檢查其 IP 位址，而“一律依 IP”會先檢查 IP 位址。</string>
+    <string name="domain_check_enable">檢查 IP 位址</string>
+    <string name="domain_check_domain_only">僅按網域</string>
+    <string name="domain_check_domain_only_description">不解析 IP 位址</string>
+    <string name="domain_check_domain_then_ip">先網域，後 IP</string>
+    <string name="domain_check_domain_then_ip_description">如果網域不符合，則檢查 IP 位址</string>
+    <string name="domain_check_always_ip">始終按 IP</string>
+    <string name="domain_check_always_ip_description">始終解析 IP 位址</string>
+    <string name="domain_check_hint_no_ip_rules">未啟用 IP 規則 — 僅可使用“僅依網域”</string>
+    <string name="domain_check_hint_no_rules">要檢查網域，請啟用黑名單或分流規則</string>
+    <string name="domain_check_hint_domain_only">IP 規則不適用於網域 — 僅適用於 IP 位址</string>
+    <string name="domain_check_hint_always_ip">IP 規則優先於網域規則 — 請檢查模式優先順序</string>
+    <string name="domain_check_hint_no_domain_rules">未啟用網域規則 — 不使用網域檢查</string>
+    <string name="udp_block_title">UDP 封鎖</string>
+    <string name="udp_block_vpn_enable">封鎖 VPN 中的 UDP</string>
+    <string name="udp_block_vpn_description">封鎖經過 VPN 的 UDP 流量，DNS（埠 53）除外。QUIC 也會被封鎖。可能導致 WebRTC、遊戲和語音/視訊通話無法使用。</string>
+    <string name="udp_block_split_tunnel_enable">封鎖分流中的 UDP</string>
+    <string name="udp_block_split_tunnel_description">封鎖直接經過分流的 UDP 流量，DNS（埠 53）除外。可能導致 WebRTC、遊戲和語音/視訊通話無法使用。</string>
+    <string name="udp_block_split_tunnel_disabled_hint">啟用分流後可用</string>
+    <string name="udp_block_warning">嚴格模式：WebRTC、遊戲和語音/視訊通話可能停止運作。DNS（埠 53）仍然允許。</string>
+
+    <string name="speed_notification_title">通知:</string>
+    <string name="speed_notification_enable">狀態列顯示連線速度</string>
+    <string name="traffic_notification_enable">狀態列顯示連線流量</string>
+
+    <string name="connect_failed_help_settings_title">連線失敗提示:</string>
+    <string name="connect_failed_help_settings_description">若連線連續失敗兩次,將彈出對話方塊,建議更改繞過方法或取得新令牌</string>
+    <string name="connect_failed_help_enable">連線失敗後顯示提示</string>
+
+    <string name="home_screen_settings_title">主螢幕:</string>
+    <string name="show_traffic_chart_label">顯示速度圖表</string>
+    <string name="show_country_flags_label">顯示伺服器國家旗幟</string>
+    <string name="orientation_settings_title">螢幕方向:</string>
+    <string name="allow_landscape_label">自動旋轉螢幕</string>
+
+    <string name="kill_switch_title">Kill-switch (流量阻斷開關):</string>
+    <string name="kill_switch_description">在無 VPN 時攔截流量。當重新連線嘗試用盡或連線意外斷開時觸發</string>
+    <string name="kill_switch_enable">無 VPN 時攔截流量</string>
+    <string name="kill_switch_system_hint">僅在應用程式執行時有效。如需完整保護,請在 Android 設定中同時啟用 Always-on VPN</string>
+    <string name="kill_switch_system_button">開啟 Android VPN 設定</string>
+    <string name="kill_switch_blocked">Kill-switch 已觸發: 流量已攔截</string>
+    <string name="kill_switch_network_change_enable">在不同網路型別之間切換時攔截流量</string>
+    <string name="kill_switch_network_change_description">在網路之間切換時立即攔截所有流量: Wi-Fi、行動網路、乙太網、藍芽、USB、衛星、LoWPAN、Wi-Fi Aware、Thread</string>
+    <string name="kill_switch_infinite_warning">警告: 當重連嘗試為無限次時,連線斷開時 Kill-switch 不會觸發 —— 僅在不同網路型別之間切換時生效: Wi-Fi、行動網路、乙太網、藍芽、USB、衛星、LoWPAN、Wi-Fi Aware、Thread (若已啟用)</string>
+    <string name="reconnect_attempts_description">Kill-switch 在這些嘗試用盡時觸發</string>
+    <string name="auto_fallback_title">自動切換到可用伺服器:</string>
+    <string name="auto_fallback_enable">連線中斷時切換伺服器</string>
+    <string name="auto_fallback_favorites_note">連線中斷時將僅在收藏伺服器中選擇</string>
+    <string name="auto_fallback_threshold_label">切換伺服器前的嘗試次數:</string>
+    <string name="auto_fallback_threshold_value">"%d"</string>
+
+    <string name="bypass_methods_title">繞過封鎖方法</string>
+    <string name="bypass_methods_info">設定繞過封鎖方法</string>
+
+    <string name="sni">網域偽裝 (預設)</string>
+    <string name="sni_radio_button_label">網域偽裝</string>
+    <string name="tls_handshake_obfuscation_radio_button_label">流量偽裝 (混淆)</string>
+    <string name="sni_reality_radio_button_label">網域偽裝 (SNI + REALITY)</string>
+
+    <string name="sni_reality_radio_button_label_chrome_149">網域偽裝 (Chrome 149)</string>
+    <string name="sni_reality_radio_button_label_chrome_148">網域偽裝 (Chrome 148)</string>
+    <string name="sni_reality_radio_button_label_chrome_147">網域偽裝 (Chrome 147)</string>
+    <string name="sni_reality_radio_button_label_chrome_146">網域偽裝 (Chrome 146)</string>
+    <string name="sni_reality_radio_button_label_chrome_145">網域偽裝 (Chrome 145)</string>
+
+    <string name="sni_reality_radio_button_label_firefox_151">網域偽裝 (Firefox 151)</string>
+    <string name="sni_reality_radio_button_label_firefox_150">網域偽裝 (Firefox 150)</string>
+    <string name="sni_reality_radio_button_label_firefox_149">網域偽裝 (Firefox 149)</string>
+
+    <string name="sni_reality_radio_button_label_yandex_26_4">網域偽裝 (Yandex 26.4)</string>
+    <string name="sni_reality_radio_button_label_yandex_26_3">網域偽裝 (Yandex 26.3)</string>
+    <string name="sni_reality_radio_button_label_yandex_25">網域偽裝 (Yandex 25)</string>
+    <string name="sni_reality_radio_button_label_yandex_24">網域偽裝 (Yandex 24)</string>
+
+    <string name="sni_reality_radio_button_label_safari_26_5">網域偽裝 (Safari 26.5)</string>
+    <string name="sni_reality_radio_button_label_safari_26_4">網域偽裝 (Safari 26.4)</string>
+
+    <string name="sni_reality_radio_button_label_additional_info">需要一個真實存在的網域 (否則可能發生錯誤)</string>
+    <string name="connecting_auto">正在選擇最佳伺服器...</string>
+
+    <string name="settings_per_app_russian_notice"><![CDATA[為安全起見，已知的間諜應用程式一律繞過 VPN。完整<a href="https://github.com/Lucian406/FptnClient-Android/blob/develop/app/src/main/res/raw/always_excluded_apps.txt">排除應用程式清單</a>可在 GitHub 上檢視。]]></string>
+    <string name="per_app_vpn_mode_title">個別應用程式 VPN 模式</string>
+    <string name="per_app_vpn_mode_info">僅允許的應用程式,或除所選外的全部</string>
+    <string name="routing_settings_title">路由設定</string>
+    <string name="routing_settings_info">網域、IP、分流、黑名單、地理資料和 DNS</string>
+    <string name="routing_domains_github_notice"><![CDATA[完整<a href="https://github.com/Lucian406/FptnClient-Android/blob/develop/app/src/main/res/raw/split_tunnel_domains.txt">網域清單</a>可在 GitHub 上檢視。]]></string>
+    <string name="per_app_vpn_settings_title">隧道設定</string>
+    <string name="all_app_mode_radio_button_label">已停用</string>
+    <string name="all_app_mode_radio_button_label_additional_info">所有應用程式都使用 VPN</string>
+    <string name="only_allowed_apps_mode_radio_button_label">僅允許的應用程式</string>
+    <string name="only_allowed_radio_button_label_additional_info">僅清單中的應用程式使用 VPN</string>
+    <string name="disallowed_apps_radio_button_label">所有應用程式使用 VPN,所選應用程式除外</string>
+    <string name="disallowed_apps_radio_button_label_additional_info">所有應用程式使用 VPN,所選應用程式除外</string>
+    <string name="per_app_vpn_no_apps_selected_title">未選擇任何應用程式</string>
+    <string name="per_app_vpn_no_apps_selected_message">未選擇用於隧道的應用程式。VPN 將啟用,但無流量透過。\n\n請選擇一個應用程式或更換模式。</string>
+    <string name="save_anyway">仍然儲存</string>
+
+    <string name="auto_sni_label">自動選擇 SNI</string>
+    <string name="sni_features_label">SNI 設定</string>
+    <string name="load_sni_from_file">載入 SNI</string>
+    <string name="delete_loaded_sni">刪除 SNI</string>
+    <string name="auto_select_sni">開始自動選擇</string>
+    <string name="loaded_sni_label">已載入的 SNI:</string>
+    <string name="select_server_for_autoselect">選擇用於 SNI 自動選擇的伺服器</string>
+    <string name="start_sni_checking_button_label">開始 SNI 檢查</string>
+    <string name="stop_sni_checking_button_label">停止 SNI 檢查</string>
+    <string name="pause_sni_checking_button_label">暫停</string>
+    <string name="resume_sni_checking_button_label">繼續</string>
+    <string name="stop_sni_checking_short_button_label">停止</string>
+    <string name="sni_checking_paused_label">已暫停</string>
+    <string name="sni_checking_paused_title">SNI 檢查已暫停</string>
+    <string name="sni_checking_paused_message">暫停於 %1$d/%2$d</string>
+    <string name="sni_searching_title">正在搜尋最佳 SNI</string>
+    <string name="sni_checking_title">正在檢查 SNI: %1$s</string>
+    <string name="sni_checking_progress">正在檢查 %1$d/%2$d</string>
+    <string name="sni_file_format_hint">檔案 .txt 或 .sni，每行一個站點</string>
+    <string name="sni_importing">正在匯入 SNI...</string>
+    <string name="sni_loaded_from_file">已載入 SNI：%1$d</string>
+    <string name="sni_import_error_title">SNI 匯入錯誤</string>
+    <string name="sni_import_error_not_supported_extension">僅支援 .txt 和 .sni 檔案</string>
+    <string name="sni_import_error_read">無法讀取檔案</string>
+    <string name="sni_import_error_empty">檔案為空</string>
+    <string name="sni_import_error_no_valid_sites">未找到有效站點。每行填寫一個站點。</string>
+    <string name="sni_import_error_sites_not_one_per_line">每個站點必須單獨佔一行</string>
+    <string name="sni_import_error_io">讀取檔案時出錯</string>
+    <string name="reset_checked_previously_checkbox_label">重置之前檢查過的?</string>
+    <string name="selected_server">已選伺服器</string>
+    <string name="checking_current_sni">正在檢查 SNI:</string>
+    <string name="load_default">載入預設值</string>
+    <string name="logs">日誌</string>
+    <string name="logs_copied">日誌已複製到剪貼簿</string>
+    <string name="logs_empty">沒有可複製的日誌</string>
+    <string name="view_and_copy_application_logs">檢視應用程式執行日誌</string>
+    <string name="send_log_file">傳送日誌檔案</string>
+    <string name="logs_error_no_directory">日誌目錄不存在。</string>
+    <string name="logs_error_no_files">沒有日誌檔案。</string>
+    <string name="logs_error_empty_file">日誌檔案為空。</string>
+    <string name="logs_error_read_failed">讀取日誌錯誤: %1$s</string>
+    <string name="clear_logs_button">清除日誌</string>
+    <string name="dialog_clear_logs_title">清除日誌</string>
+    <string name="dialog_clear_logs_message">這將刪除所有儲存的日誌檔案。是否繼續?</string>
+    <string name="logs_cleared">日誌已清除</string>
+
+    <!-- App-wide font scale -->
+    <string name="font_scale_title">字型大小</string>
+    <string name="font_scale_description">自訂應用程式中的文字大小。預設使用系統大小</string>
+    <string name="font_scale_use_system">使用系統字型大小</string>
+    <string name="font_scale_custom_label">自訂大小</string>
+
+    <string name="search_apps_hint">搜尋應用程式…</string>
+    <string name="show_system_apps_label">顯示系統應用程式</string>
+    <string name="change_language">更改語言</string>
+    <string name="language_settings_description">應用程式語言：%1$s</string>
+    <string name="language_dialog_title">選擇語言</string>
+    <string name="language_system_default">系統預設</string>
+    <string name="per_app_sort_mode_title">應用程式排序</string>
+    <string name="per_app_sort_alphabetical">依字母順序</string>
+    <string name="per_app_sort_enabled_first">已啟用的應用程式優先</string>
+
+    <string name="sni_found_title">SNI 已找到</string>
+    <string name="sni_found_message">已找到可用的 SNI: </string>
+    <string name="sni_not_found_title">未找到 SNI</string>
+    <string name="sni_not_found_message">未找到適用於該伺服器的可用 SNI: </string>
+    <string name="traffic_download">下載</string>
+    <string name="traffic_upload">上傳</string>
+
+    <string name="vpn_switch_title">另一個 VPN 處於活動狀態</string>
+    <string name="vpn_switch_message">另一個 VPN 目前正在執行。是否切換到 FPTN VPN?</string>
+    <string name="vpn_switch_button">切換</string>
+
+    <string name="vpn_setup_error_title">VPN 設定錯誤</string>
+    <string name="vpn_setup_error_message">連線需:\n\n- 授予 VPN 權限\n- 在系統設定中為其他 VPN 應用程式停用 Always-on VPN</string>
+    <string name="open_vpn_settings">開啟 VPN 設定</string>
+
+    <string name="backups_title">設定備份</string>
+    <string name="backups_info">將所有 FPTN 設定儲存到檔案或從備份恢復</string>
+    <string name="backup_save_title">儲存設定</string>
+    <string name="backup_save_description">將所有設定匯出為檔案。可儲存在本裝置或分享</string>
+    <string name="backup_save_button">儲存</string>
+    <string name="backup_share_button">分享</string>
+    <string name="backup_restore_title">恢復設定</string>
+    <string name="backup_restore_description">從之前儲存的檔案載入設定。目前設定將被覆寫</string>
+    <string name="backup_restore_button">從檔案載入</string>
+    <string name="backup_saved_success">設定已儲存到檔案</string>
+    <string name="backup_save_error">儲存設定失敗</string>
+    <string name="backup_restore_success">設定已恢復</string>
+    <string name="backup_restore_error">載入設定失敗: 備份檔案無效</string>
+    <string name="backup_restore_confirm_title">恢復設定?</string>
+    <string name="backup_restore_confirm_message">目前設定將被所選檔案中的設定取代。</string>
+
+    <string name="connection_strategy_title">連線策略</string>
+    <string name="connection_strategy_rolling">滾動隧道</string>
+    <string name="connection_strategy_dual">雙重滾動隧道</string>
+    <string name="connection_strategy_triple">三重滾動隧道</string>
+    <string name="token_management_title">令牌管理</string>
+    <string name="token_management_description">管理您的 FPTN 令牌。切換伺服器的可見性</string>
+    <string name="token_add">新增令牌</string>
+    <string name="token_add_hint">在此貼上令牌</string>
+    <string name="token_delete">刪除</string>
+    <string name="token_delete_title">刪除令牌</string>
+    <string name="token_delete_confirmation">您確定要刪除令牌 \"%1$s\" 及其所有伺服器嗎?</string>
+    <string name="token_updated_at">更新於: %1$s</string>
+    <string name="token_error_exists">具有此使用者名稱的令牌已存在。請在"更新令牌"部分更新它。</string>
+    <string name="token_error_invalid">令牌格式無效。</string>
+    <string name="token_error_unknown">發生未知錯誤。</string>
+    <string name="token_error_title">錯誤</string>
+    <string name="token_error_not_found">沒有已儲存的令牌與該令牌的使用者名稱符合。如需新增新令牌,請使用"令牌管理"。</string>
+
+    <!-- Auto-start on boot -->
+    <string name="auto_start_on_boot_title">裝置開機時自動啟動</string>
+    <string name="auto_start_on_boot_description">VPN在裝置啟動時自動連線。需要VPN權限和電池最佳化豁免</string>
+    <string name="auto_start_on_boot_enable">裝置開機時連線VPN</string>
+    <string name="auto_start_on_boot_hint_before">在某些裝置上（</string>
+    <string name="auto_start_on_boot_hint_oems">小米、華為、三星等</string>
+    <string name="auto_start_on_boot_hint_after">）您需要在裝置設定中手動允許自動啟動</string>
+    <string name="keep_device_awake_title">保持裝置喚醒</string>
+    <string name="keep_device_awake_description">VPN 連線期間保持 CPU 喚醒（wakelock）。適用於小米/HyperOS 及其他會在背景停止 VPN 的韌體。可能會封鎖裝置休眠並增加耗電。</string>
+    <string name="keep_device_awake_enable">VPN 連線時保持裝置喚醒</string>
+
+    <!-- Share button -->
+    <string name="share_button_title">分享按鈕</string>
+    <string name="share_button_hide_description">隱藏底部導航欄中的分享按鈕</string>
+    <string name="hide_share_button_enable">隱藏分享按鈕</string>
+    <string name="token_import_from_file">從檔案匯入</string>
+    <string name="token_import_error_not_txt">僅支援 .txt 檔案</string>
+    <string name="token_import_error_read">無法讀取檔案</string>
+    <string name="token_import_error_empty">檔案為空</string>
+    <string name="token_import_error_io">讀取檔案時出錯</string>
+
+    <!-- Domain list management dialog -->
+    <string name="domain_list_rules_loading">正在統計規則…</string>
+    <string name="domain_list_rules_count">規則：%1$s</string>
+    <string name="domain_list_rules_count_wildcards">規則：%1$s（萬用字元：%2$s）</string>
+    <string name="domain_list_edit_text">編輯文字</string>
+    <string name="large_list_editor_loading">正在載入清單…</string>
+    <string name="large_list_editor_range">第 %1$s–%2$s 行，共 %3$s 行</string>
+    <string name="large_list_editor_jump_hint">行號</string>
+    <string name="large_list_editor_jump_button">跳轉</string>
+    <string name="large_list_editor_prev">上一頁</string>
+    <string name="large_list_editor_next">下一頁</string>
+    <string name="large_list_editor_saving">正在儲存…</string>
+    <string name="large_list_editor_save_error">無法儲存清單</string>
+    <string name="large_list_editor_search_hint">搜尋短語</string>
+    <string name="large_list_editor_search_button">查詢</string>
+    <string name="large_list_editor_searching">正在搜尋…</string>
+    <string name="large_list_editor_search_found">已找到：第 %1$s 行</string>
+    <string name="large_list_editor_search_not_found">未找到</string>
+    <string name="large_list_editor_search_prev">上一個符合項目</string>
+    <string name="large_list_editor_search_next">下一個符合項目</string>
+    <string name="domain_list_edit_too_large">清單過大，無法以文字編輯 — 請從檔案匯入</string>
+    <string name="domain_list_clear">清空清單</string>
+    <string name="domain_list_clear_confirm_title">清空清單？</string>
+    <string name="domain_list_clear_confirm_text">所有規則將被刪除。</string>
+    <string name="domain_list_clear_confirm_button">清空</string>
+    <string name="domain_list_importing">正在匯入…</string>
+    <string name="domain_list_imported">已匯入規則：%1$s</string>
+    <string name="domain_list_imported_skipped">已匯入規則：%1$s，跳過無效行：%2$s</string>
+    <string name="domain_list_import_hint">從 .txt 檔案匯入：每行一條規則。支援以 # 或 ! 開頭的註釋行以及 hosts 格式行（0.0.0.0 domain）。</string>
+    <string name="domain_list_import_error_title">匯入錯誤</string>
+    <string name="domain_list_import_error_read">無法讀取檔案</string>
+    <string name="domain_list_import_error_no_valid_rules">檔案中未找到有效規則</string>
+    <string name="domain_list_import_error_io">讀取檔案時出錯</string>
+    <string name="ip_routing_direct_title">直連 IP</string>
+    <string name="ip_routing_blocked_title">已封鎖的 IP</string>
+    <string name="ip_routing_direct_list_link">開啟直連 IP 清單</string>
+    <string name="ip_routing_blocked_list_link">開啟已封鎖的 IP 清單</string>
+    <string name="ip_routing_direct_enable">啟用直連 IP</string>
+    <string name="ip_routing_blocked_enable">啟用 IP 封鎖</string>
+    <string name="ip_routing_direct_description">發往“直連 IP”清單中 IP 的流量繞過 VPN。</string>
+    <string name="ip_routing_blocked_description">發往“已封鎖的 IP”清單中 IP 的流量將被攔截。</string>
+    <string name="ip_routing_formats_description">支援格式：1.1.1.1、192.168.1.0/24、1.1.1.1-1.1.1.10、2001:db8::1、2001:db8::/32、2001:db8::1-2001:db8::10。\n地理指令：import_geoip:CATEGORY（來自 geoip.dat 的 IP 範圍）。</string>
+    <string name="ip_list_rules_count">規則：%1$s</string>
+    <string name="ip_list_rules_count_ranges">規則：%1$s（範圍：%2$s）</string>
+    <string name="ip_list_hint">1.1.1.1\n192.168.1.0/24\n1.1.1.1-1.1.1.10\n2001:db8::1\n2001:db8::/32\n2001:db8::1-2001:db8::10</string>
+    <string name="ip_list_import_hint">從 .txt 檔案匯入：每行一條規則。支援格式：1.1.1.1、192.168.1.0/24、1.1.1.1-1.1.1.10、2001:db8::1、2001:db8::/32、2001:db8::1-2001:db8::10。以 # 或 ! 開頭的行是註釋。</string>
+    <string name="geo_data_title">地理資料</string>
+    <string name="geo_data_enabled">啟用地理資料</string>
+    <string name="geo_data_source_label">地理資料來源</string>
+    <string name="geo_source_online">線上</string>
+    <string name="geo_source_offline">離線</string>
+    <string name="geo_source_none">未選擇地理資料來源</string>
+    <string name="geo_local_description">選擇本地 geoip.dat 和 geosite.dat 檔案。</string>
+    <string name="geo_local_geoip_label">GeoIP 檔案</string>
+    <string name="geo_local_geosite_label">GeoSite 檔案</string>
+    <string name="geo_local_choose_geoip">選擇 geoip.dat</string>
+    <string name="geo_local_choose_geosite">選擇 geosite.dat</string>
+    <string name="geo_local_file_selected">檔案：%1$s</string>
+    <string name="geo_local_file_loaded">檔案已載入</string>
+    <string name="geo_local_importing">正在載入檔案…</string>
+    <string name="geo_local_loaded">本地檔案已載入</string>
+    <string name="geo_local_picker_unavailable">系統檔案選擇器不可用</string>
+    <string name="geo_data_disabled">地理資料已停用</string>
+    <string name="geo_auto_update_label">地理檔案自動更新</string>
+    <string name="geo_auto_update_never">不更新</string>
+    <string name="geo_auto_update_1h">每 1 小時</string>
+    <string name="geo_auto_update_6h">每 6 小時</string>
+    <string name="geo_auto_update_12h">每 12 小時</string>
+    <string name="geo_auto_update_24h">每 24 小時</string>
+    <string name="geoip_url_label">GeoIP URL</string>
+    <string name="geosite_url_label">GeoSite URL</string>
+    <string name="geoip_url_hint">https://…/geoip.dat</string>
+    <string name="geosite_url_hint">https://…/geosite.dat</string>
+    <string name="geo_data_description">地理檔案用於 import_geoip: 和 import_geosite: 規則。</string>
+    <string name="geo_data_checking">正在檢查地理資料…</string>
+    <string name="geo_data_loaded">地理資料已載入</string>
+    <string name="geo_data_partially_loaded">地理資料部分載入</string>
+    <string name="geo_data_not_loaded">地理資料未載入</string>
+    <string name="geo_data_updating">正在更新…</string>
+    <string name="geo_data_update_button">更新</string>
+    <string name="geo_data_updated_at">更新時間：%1$s</string>
+    <string name="geo_data_updated">地理資料已更新</string>
+    <string name="geo_data_error_invalid_url">無效 URL</string>
+    <string name="geo_data_error_network">網路錯誤</string>
+    <string name="geo_data_error_http">HTTP 錯誤</string>
+    <string name="geo_data_error_invalid_file">檔案不是有效的地理資料庫</string>
+    <string name="geo_data_error_busy">更新已在進行中</string>
+    <string name="geo_data_error_io">讀寫錯誤</string>
+    <string name="geo_directive_no_categories">地理檔案未載入</string>
+    <string name="geo_update_notification_channel_name">地理資料更新</string>
+    <string name="geo_update_notification_group_name">地理資料</string>
+    <string name="geo_update_notification_success_title">地理資料已更新</string>
+    <string name="geo_update_notification_success_text">自動更新完成：geoip.dat 和 geosite.dat 已是最新。</string>
+    <string name="geo_update_notification_error_title">地理資料更新失敗</string>
+    <string name="geo_update_notification_error_text">自動更新失敗：%1$s</string>
+
+    <!-- Themes -->
+    <string name="change_theme">更改主題</string>
+    <string name="theme_settings_title">更改主題</string>
+    <string name="theme_settings_description">應用程式主題：%1$s</string>
+    <string name="themes_title">主題</string>
+    <string name="themes_subtitle">選擇預設或建立自己的主題</string>
+    <string name="theme_section_builtin">內建主題</string>
+    <string name="theme_section_custom">自訂主題</string>
+    <string name="theme_no_custom">複製內建主題或建立新主題。</string>
+    <string name="theme_create_new">建立新主題</string>
+    <string name="theme_copy">複製</string>
+    <string name="theme_edit">編輯</string>
+    <string name="theme_rename">重新命名</string>
+    <string name="theme_delete">刪除</string>
+    <string name="theme_delete_title">刪除主題？</string>
+    <string name="theme_delete_message">刪除“%1$s”？此操作無法撤銷。</string>
+    <string name="theme_delete_confirm">刪除</string>
+    <string name="theme_editor_title">編輯主題</string>
+    <string name="theme_name_label">主題名稱</string>
+    <string name="theme_name_hint">輸入主題名稱</string>
+    <string name="theme_name_empty_error">主題名稱不能為空</string>
+    <string name="theme_name_length_hint">最多 %1$d 個字元</string>
+    <string name="theme_colors_section">顏色</string>
+    <string name="theme_color_background">背景</string>
+    <string name="theme_color_card">卡片和麵板</string>
+    <string name="theme_color_text_primary">主要文字</string>
+    <string name="theme_color_text_secondary">次要文字</string>
+    <string name="theme_color_hint">黃色提示和錯誤</string>
+    <string name="theme_color_accent">強調色和選中項</string>
+    <string name="theme_color_button_text">按鈕文字</string>
+    <string name="theme_color_focus">焦點高亮</string>
+    <string name="theme_color_input_background">輸入框背景</string>
+    <string name="theme_color_input_text">輸入框文字</string>
+    <string name="theme_color_placeholder">輸入框佔位符</string>
+    <string name="theme_color_secondary_button">次要按鈕</string>
+    <string name="theme_reset_colors">重置顏色</string>
+    <string name="theme_color_picker_title">選擇顏色：%1$s</string>
+    <string name="theme_color_hex_hint">#RRGGBB</string>
+    <string name="theme_color_format_hint">支援的格式：#RRGGBB、#AARRGGBB</string>
+    <string name="theme_color_hex_invalid">請輸入 #RRGGBB 或 #AARRGGBB 格式的顏色</string>
+    <string name="theme_color_apply">套用</string>
+    <string name="theme_done">完成</string>
+    <string name="theme_back">返回</string>
+    <string name="theme_selected">已選擇</string>
+    <string name="theme_builtin_badge">內建</string>
+    <string name="theme_custom_badge">自訂</string>
+    <string name="theme_default_copy_name">“%1$s”的副本</string>
+    <string name="theme_new_default_name">我的主題 %1$d</string>
+    <string name="theme_name_counter">%1$d/%2$d</string>
+    <string name="theme_default_name">預設紫色</string>
+    <string name="theme_midnight_name">午夜藍</string>
+    <string name="theme_ocean_name">海洋</string>
+    <string name="theme_forest_name">森林</string>
+    <string name="theme_sunset_name">日落</string>
+    <string name="theme_nord_name">北歐</string>
+    <string name="theme_dracula_name">德古拉</string>
+    <string name="theme_solarized_name">日光</string>
+    <string name="theme_rose_name">玫瑰</string>
+    <string name="theme_amber_name">琥珀</string>
+    <string name="theme_mono_name">黑白</string>
+    <string name="theme_light_name">淺色</string>
+    <string name="theme_oled_name">OLED 純黑</string>
+    <string name="theme_amoled_name">AMOLED</string>
+    <string name="theme_dark_name">深色</string>
+    <string name="theme_gruvbox_name">Gruvbox</string>
+    <string name="theme_tokyo_night_name">Tokyo Night</string>
+    <string name="theme_catppuccin_name">Catppuccin Mocha</string>
+    <string name="theme_one_dark_name">One Dark</string>
+    <string name="theme_monokai_name">Monokai</string>
+    <string name="theme_ayu_dark_name">Ayu Dark</string>
+    <string name="theme_everforest_name">Everforest</string>
+    <string name="theme_kanagawa_name">Kanagawa</string>
+    <string name="theme_rose_pine_name">Rosé Pine</string>
+    <string name="theme_night_owl_name">Night Owl</string>
+    <string name="theme_synthwave_name">Synthwave \'84</string>
+    <string name="theme_cyberpunk_name">賽博朋克</string>
+    <string name="theme_espresso_name">濃縮咖啡</string>
+    <string name="theme_bordeaux_name">波爾多</string>
+    <string name="theme_sakura_name">櫻花</string>
+    <string name="theme_sepia_name">復古棕</string>
+    <string name="theme_mint_name">薄荷</string>
+    <string name="theme_lavender_name">薰衣草</string>
+    <string name="theme_high_contrast_name">高對比度</string>
+    <string name="theme_terminal_name">終端綠</string>
+    <string name="theme_vaporwave_name">蒸汽波</string>
+    <string name="theme_matrix_name">矩陣</string>
+    <string name="theme_arctic_name">北極</string>
+    <string name="theme_crimson_name">緋紅</string>
+    <string name="theme_nebula_name">星雲</string>
+    <string name="theme_copper_name">銅色</string>
+    <string name="theme_solarized_light_name">日光淺色</string>
+    <string name="file_picker_unavailable">系統檔案選擇器不可用</string>
+    <string name="no_app_to_open_link">未找到可開啟此連結的應用程式</string>
+    <string name="no_app_to_share">未找到可分享的應用程式</string>
+    <string name="no_app_to_handle_action">未找到可處理此操作的應用程式</string>
+</resources>
