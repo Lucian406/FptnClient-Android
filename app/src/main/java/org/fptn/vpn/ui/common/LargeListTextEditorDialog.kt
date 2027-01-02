@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -825,7 +823,21 @@ fun LargeListTextEditorDialog(
                         }
                         if (suggestions.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
-                            LazyColumn(
+                            DirectiveSuggestionList(
+                                suggestions = suggestions,
+                                onSuggestionClick = { suggestion ->
+                                    val replacement = suggestion.replacement
+                                    val token = currentToken(pageTextState.text, pageTextState.selection)
+                                    if (replacement != null && token != null) {
+                                        val cursor = token.start + replacement.length
+                                        pageTextState.edit {
+                                            replace(token.start, token.end, replacement)
+                                            selection = TextRange(cursor)
+                                        }
+                                        suppressSuggestions = true
+                                        runCatching { fieldFocusRequester.requestFocus() }
+                                    }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 220.dp)
@@ -834,26 +846,7 @@ fun LargeListTextEditorDialog(
                                         shape = RoundedCornerShape(8.dp),
                                     )
                                     .padding(vertical = 4.dp),
-                            ) {
-                                items(suggestions) { suggestion ->
-                                    DirectiveSuggestionRow(
-                                        suggestion = suggestion,
-                                        onClick = {
-                                            val replacement = suggestion.replacement
-                                            val token = currentToken(pageTextState.text, pageTextState.selection)
-                                            if (replacement != null && token != null) {
-                                                val cursor = token.start + replacement.length
-                                                pageTextState.edit {
-                                                    replace(token.start, token.end, replacement)
-                                                    selection = TextRange(cursor)
-                                                }
-                                                suppressSuggestions = true
-                                                runCatching { fieldFocusRequester.requestFocus() }
-                                            }
-                                        },
-                                    )
-                                }
-                            }
+                            )
                         }
                         Spacer(Modifier.height(10.dp))
                         Spacer(Modifier.height(4.dp))

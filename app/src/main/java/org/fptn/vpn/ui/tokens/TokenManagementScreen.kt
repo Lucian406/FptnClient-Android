@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import org.fptn.vpn.ui.common.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -123,14 +123,15 @@ fun TokenManagementScreen(
                 .background(AppTheme.colors.background)
                 .padding(paddingValues)
         ) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                itemsIndexed(tokens) { index, token ->
-                    val visibleCount = tokens.count { it.isVisible }
+                val visibleCount = tokens.count { it.isVisible }
+                tokens.forEachIndexed { index, token ->
                     val isLastVisibleToken = token.isVisible && visibleCount == 1
 
                     TokenCard(

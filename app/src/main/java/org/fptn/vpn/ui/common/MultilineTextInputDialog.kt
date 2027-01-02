@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -67,7 +64,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -736,7 +732,23 @@ fun MultilineTextInputDialog(
                             }
                             if (suggestions.isNotEmpty()) {
                                 Spacer(Modifier.height(4.dp))
-                                LazyColumn(
+                                DirectiveSuggestionList(
+                                    suggestions = suggestions,
+                                    onSuggestionClick = { suggestion ->
+                                        val replacement = suggestion.replacement
+                                        val token = currentToken(textFieldState.text, textFieldState.selection)
+                                        if (replacement != null && token != null) {
+                                            val cursor = token.start + replacement.length
+                                            textFieldState.edit {
+                                                replace(token.start, token.end, replacement)
+                                                selection = TextRange(cursor)
+                                            }
+                                            suppressSuggestions = true
+                                            currentMatch = null
+                                            searchState = PhraseSearchState.Idle
+                                            runCatching { fieldFocusRequester.requestFocus() }
+                                        }
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(max = 260.dp)
@@ -745,28 +757,7 @@ fun MultilineTextInputDialog(
                                             shape = RoundedCornerShape(8.dp),
                                         )
                                         .padding(vertical = 4.dp),
-                                ) {
-                                    items(suggestions) { suggestion ->
-                                        DirectiveSuggestionRow(
-                                            suggestion = suggestion,
-                                            onClick = {
-                                                val replacement = suggestion.replacement
-                                                val token = currentToken(textFieldState.text, textFieldState.selection)
-                                                if (replacement != null && token != null) {
-                                                    val cursor = token.start + replacement.length
-                                                    textFieldState.edit {
-                                                        replace(token.start, token.end, replacement)
-                                                        selection = TextRange(cursor)
-                                                    }
-                                                    suppressSuggestions = true
-                                                    currentMatch = null
-                                                    searchState = PhraseSearchState.Idle
-                                                    runCatching { fieldFocusRequester.requestFocus() }
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
                     }
@@ -809,40 +800,6 @@ fun MultilineTextInputDialog(
             }
         },
     )
-}
-
-@Composable
-internal fun DirectiveSuggestionRow(
-    suggestion: DirectiveSuggestion,
-    onClick: () -> Unit,
-) {
-    val selectable = suggestion.replacement != null
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .tvFocusHighlight(cornerRadius = 8.dp)
-            .clickable(enabled = selectable, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = suggestion.label,
-            color = if (selectable) AppTheme.colors.textPrimary else AppTheme.colors.textPrimary.copy(alpha = 0.6f),
-            fontSize = 14.sp,
-            lineHeight = 17.sp,
-            fontWeight = if (suggestion.detail == null) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
-        )
-        suggestion.detail?.let { detail ->
-            Text(
-                text = detail,
-                color = AppTheme.colors.textPrimary.copy(alpha = 0.6f),
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
 }
 
 internal fun currentToken(text: CharSequence, selection: TextRange): TokenRange? {
