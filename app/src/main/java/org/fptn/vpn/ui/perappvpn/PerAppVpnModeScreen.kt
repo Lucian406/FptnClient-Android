@@ -53,6 +53,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
@@ -109,6 +114,7 @@ fun PerAppVpnModeScreen(
     var pendingFocusSlot by remember { mutableStateOf(0) }
     var pendingScrollIndex by remember { mutableStateOf<Int?>(null) }
     var pendingScrollOffset by remember { mutableStateOf(0) }
+    var pendingKeyPackage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context.packageManager)
@@ -175,7 +181,37 @@ fun PerAppVpnModeScreen(
         pendingFocus = false
     }
 
+    LaunchedEffect(displayApps, pendingKeyPackage) {
+        val targetPackage = pendingKeyPackage ?: return@LaunchedEffect
+        val targetIndex = displayApps.indexOfFirst { it.packageName == targetPackage }
+        if (targetIndex < 0) {
+            pendingKeyPackage = null
+            return@LaunchedEffect
+        }
+        val visibleItems = listState.layoutInfo.visibleItemsInfo
+        if (visibleItems.none { it.index == targetIndex }) {
+            val firstVisible = visibleItems.firstOrNull()?.index ?: listState.firstVisibleItemIndex
+            val lastVisible = visibleItems.lastOrNull()?.index ?: firstVisible
+            val visibleCount = (lastVisible - firstVisible + 1).coerceAtLeast(1)
+            val desiredFirst = if (targetIndex > lastVisible) {
+                (targetIndex - visibleCount + 1).coerceAtLeast(0)
+            } else {
+                targetIndex
+            }
+            listState.scrollToItem(desiredFirst)
+        }
+        repeat(3) {
+            withFrameNanos { }
+            val requester = focusRequesters.getOrPut(targetPackage) { FocusRequester() }
+            if (runCatching { requester.requestFocus() }.isSuccess) {
+                return@LaunchedEffect
+            }
+        }
+        pendingKeyPackage = null
+    }
+
     fun onToggle(app: AppInfo) {
+        pendingKeyPackage = null
         val hadFocus = focusedPackage == app.packageName
         val oldIndex = displayApps.indexOfFirst { it.packageName == app.packageName }
         val nextPackage = displayApps.drop(oldIndex + 1)
@@ -389,7 +425,27 @@ fun PerAppVpnModeScreen(
                 } else {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxWidth().height(400.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(400.dp)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                val direction = when (event.key) {
+                                    Key.DirectionDown -> 1
+                                    Key.DirectionUp -> -1
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                                val currentPackage = pendingKeyPackage ?: focusedPackage
+                                    ?: return@onPreviewKeyEvent false
+                                val currentIndex = displayApps.indexOfFirst { it.packageName == currentPackage }
+                                if (currentIndex < 0) return@onPreviewKeyEvent false
+                                val targetIndex = currentIndex + direction
+                                if (targetIndex !in displayApps.indices) {
+                                    return@onPreviewKeyEvent pendingKeyPackage != null
+                                }
+                                pendingKeyPackage = displayApps[targetIndex].packageName
+                                true
+                            },
                     ) {
                         items(displayApps, key = { it.packageName }) { app ->
                             val requester = focusRequesters.getOrPut(app.packageName) { FocusRequester() }
@@ -400,6 +456,9 @@ fun PerAppVpnModeScreen(
                                 onFocusChanged = { isFocused ->
                                     if (isFocused) {
                                         focusedPackage = app.packageName
+                                        if (pendingKeyPackage == app.packageName) {
+                                            pendingKeyPackage = null
+                                        }
                                     } else if (focusedPackage == app.packageName) {
                                         focusedPackage = null
                                     }
