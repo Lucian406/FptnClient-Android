@@ -249,6 +249,7 @@ fun LogsScreen(
                         ) {
                             BasicTextField(
                                 state = textFieldState,
+                                readOnly = true,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 4.dp)
