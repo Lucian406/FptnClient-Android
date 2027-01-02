@@ -100,7 +100,7 @@ fun PerAppVpnModeScreen(
     val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var focusedPackage by remember { mutableStateOf<String?>(null) }
     var pendingFocusPackage by remember { mutableStateOf<String?>(null) }
-    var pendingFocusRequest by remember { mutableStateOf(false) }
+    var pendingFocusSlot by remember { mutableStateOf(0) }
     var pendingScrollIndex by remember { mutableStateOf<Int?>(null) }
     var pendingScrollOffset by remember { mutableStateOf(0) }
 
@@ -109,10 +109,11 @@ fun PerAppVpnModeScreen(
     }
 
     // derivedStateOf tracks the Compose-state isAllowed/isDisallowed flags read by isActive,
-    // so toggling an app re-sorts the list immediately in ENABLED_FIRST mode. When the toggle
-    // came from D-pad/keyboard focus, the moved row is scrolled into view and focus is restored
-    // by package name (not by index) so same-labelled apps cannot swap under the user. Touch
-    // toggles keep the viewport in place instead of following the row to the top of the list.
+    // so toggling an app re-sorts the list immediately in ENABLED_FIRST mode. Every toggle,
+    // touch or D-pad/keyboard, keeps the viewport in place instead of following the moved row
+    // to the top of the list. If the toggled row had focus and re-sorting moved it off-screen,
+    // focus moves to the row now occupying the same visible slot so D-pad navigation can
+    // continue without a scroll jump.
     val displayApps by remember(apps, mode, searchQuery, sortMode) {
         derivedStateOf {
             val filtered = apps.filter {
@@ -135,39 +136,42 @@ fun PerAppVpnModeScreen(
     }
 
     LaunchedEffect(displayApps, pendingFocusPackage, pendingScrollIndex) {
+        val restoreIndex = pendingScrollIndex
+        if (restoreIndex != null) {
+            val targetIndex = restoreIndex.coerceIn(0, (displayApps.size - 1).coerceAtLeast(0))
+            listState.scrollToItem(targetIndex, pendingScrollOffset)
+        }
         val packageName = pendingFocusPackage
-        if (packageName != null) {
-            val index = displayApps.indexOfFirst { it.packageName == packageName }
-            if (index < 0) {
-                pendingFocusPackage = null
-                pendingFocusRequest = false
-                return@LaunchedEffect
-            }
-            val requester = focusRequesters.getOrPut(packageName) { FocusRequester() }
-            listState.scrollToItem(index)
-            if (pendingFocusRequest) {
-                repeat(3) {
-                    withFrameNanos { }
+        if (packageName != null && displayApps.any { it.packageName == packageName }) {
+            repeat(3) {
+                withFrameNanos { }
+                val visibleItems = listState.layoutInfo.visibleItemsInfo
+                val movedVisible = visibleItems.any { it.key == packageName }
+                val targetPackage = if (movedVisible) {
+                    packageName
+                } else {
+                    visibleItems.getOrNull(pendingFocusSlot.coerceIn(0, (visibleItems.size - 1).coerceAtLeast(0)))
+                        ?.key as? String
+                }
+                if (targetPackage != null) {
+                    val requester = focusRequesters.getOrPut(targetPackage) { FocusRequester() }
                     if (runCatching { requester.requestFocus() }.isSuccess) {
+                        pendingScrollIndex = null
                         pendingFocusPackage = null
-                        pendingFocusRequest = false
                         return@LaunchedEffect
                     }
                 }
             }
-            pendingFocusPackage = null
-            pendingFocusRequest = false
-            return@LaunchedEffect
         }
-        val restoreIndex = pendingScrollIndex ?: return@LaunchedEffect
         pendingScrollIndex = null
-        val targetIndex = restoreIndex.coerceIn(0, (displayApps.size - 1).coerceAtLeast(0))
-        listState.scrollToItem(targetIndex, pendingScrollOffset)
+        pendingFocusPackage = null
     }
 
     fun onToggle(app: AppInfo) {
         val hadFocus = focusedPackage == app.packageName
-        val wasTopVisible = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key == app.packageName
+        val visibleItems = listState.layoutInfo.visibleItemsInfo
+        val wasTopVisible = visibleItems.firstOrNull()?.key == app.packageName
+        val visibleSlot = visibleItems.indexOfFirst { it.key == app.packageName }
         val topIndex = listState.firstVisibleItemIndex
         val topOffset = listState.firstVisibleItemScrollOffset
         when (mode) {
@@ -179,8 +183,9 @@ fun PerAppVpnModeScreen(
         if (sortMode == PerAppSortMode.ENABLED_FIRST && mode != PerAppVpnMode.OFF) {
             if (hadFocus) {
                 pendingFocusPackage = app.packageName
-                pendingFocusRequest = true
-            } else if (wasTopVisible) {
+                pendingFocusSlot = visibleSlot.coerceAtLeast(0)
+            }
+            if (wasTopVisible) {
                 pendingScrollIndex = topIndex
                 pendingScrollOffset = topOffset
             }
