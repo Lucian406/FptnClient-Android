@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +64,7 @@ import org.fptn.vpn.enums.DomainCheckStrategy
 import org.fptn.vpn.enums.ModePriority
 import org.fptn.vpn.services.tile.FptnTileService
 import org.fptn.vpn.services.vpn.FptnService
+import org.fptn.vpn.ui.common.AppSwitch
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.CountryFlagsState
@@ -834,7 +834,7 @@ private fun SwitchRow(text: String, checked: Boolean, enabled: Boolean = true, o
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f)
         )
-        Switch(
+        AppSwitch(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,

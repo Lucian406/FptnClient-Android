@@ -34,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -67,6 +66,7 @@ import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.enums.PerAppSortMode
 import org.fptn.vpn.enums.PerAppVpnMode
+import org.fptn.vpn.ui.common.AppSwitch
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.HtmlLinkText
@@ -372,7 +372,7 @@ fun PerAppVpnModeScreen(
                         lineHeight = 17.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(
+                    AppSwitch(
                         checked = showSystemApps,
                         onCheckedChange = {
                             showSystemApps = it
@@ -584,7 +584,7 @@ private fun AppRow(
                 .weight(1f)
                 .padding(start = 10.dp),
         )
-        Switch(
+        AppSwitch(
             checked = checked,
             onCheckedChange = { onToggle() },
             enabled = !forcedExcluded,

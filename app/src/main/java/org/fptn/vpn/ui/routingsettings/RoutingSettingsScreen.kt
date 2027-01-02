@@ -34,7 +34,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -76,6 +75,7 @@ import org.fptn.vpn.network.IndexPrebuilder
 import org.fptn.vpn.network.geo.GeoDataParser.DataType
 import org.fptn.vpn.network.geo.GeoDataStore
 import org.fptn.vpn.network.iprouting.IpRoutingStore
+import org.fptn.vpn.ui.common.AppSwitch
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.DialogFocusRestore
@@ -1527,7 +1527,7 @@ private fun IpSwitchRow(
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f),
         )
-        Switch(
+        AppSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
@@ -1553,7 +1553,7 @@ private fun SwitchRow(text: String, checked: Boolean, enabled: Boolean = true, o
             lineHeight = 17.sp,
             modifier = Modifier.weight(1f)
         )
-        Switch(
+        AppSwitch(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,

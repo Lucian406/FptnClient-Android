@@ -20,7 +20,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.fptn.vpn.R
 import org.fptn.vpn.database.entity.TokenEntity
+import org.fptn.vpn.ui.common.AppSwitch
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.LegacyPillButton
 import org.fptn.vpn.ui.common.MultilineTextInputDialog
@@ -361,7 +361,7 @@ private fun TokenCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Switch(
+                AppSwitch(
                     checked = token.isVisible,
                     onCheckedChange = onVisibilityChange,
                     enabled = !isLastVisibleToken,

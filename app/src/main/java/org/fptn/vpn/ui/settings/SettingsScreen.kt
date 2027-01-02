@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import org.fptn.vpn.ui.common.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elvishew.xlog.XLog
 import org.fptn.vpn.R
 import org.fptn.vpn.ui.common.AppLanguageState
+import org.fptn.vpn.ui.common.AppSwitch
 import org.fptn.vpn.ui.common.BottomNavBar
 import org.fptn.vpn.ui.common.ClearFocusAfterDialog
 import org.fptn.vpn.ui.common.FocusHighlightGate
@@ -701,7 +701,7 @@ private fun PermissionRow(icon: Int, label: String, granted: Boolean, onRequest:
                 .weight(1f)
                 .padding(start = 8.dp),
         )
-        Switch(
+        AppSwitch(
             checked = granted,
             onCheckedChange = { if (!granted) onRequest() },
             interactionSource = switchInteractions,
